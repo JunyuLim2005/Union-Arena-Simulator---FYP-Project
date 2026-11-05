@@ -1,0 +1,350 @@
+# Review package: 0413f359..5794ba2b
+
+## Commits
+5794ba2b test: cover remaining English download statuses
+373bb58c feat: make card download UI English
+
+## Files changed
+ Assets/CardContent/Runtime/UI/CardDownloadView.cs  | 22 +++++------
+ .../CardContentBootstrapSceneBuilderTests.cs       | 38 +++++++++++++------
+ .../Tests/PlayMode/CardDownloadViewTests.cs        | 43 +++++++++++++++-------
+ 3 files changed, 66 insertions(+), 37 deletions(-)
+
+## Diff
+diff --git a/Assets/CardContent/Runtime/UI/CardDownloadView.cs b/Assets/CardContent/Runtime/UI/CardDownloadView.cs
+index fc25d5d1..f8ccf9d8 100644
+--- a/Assets/CardContent/Runtime/UI/CardDownloadView.cs
++++ b/Assets/CardContent/Runtime/UI/CardDownloadView.cs
+@@ -217,21 +217,21 @@ namespace FYP.CardContent
+             bool downloading = progress.State == CardContentState.Downloading;
+             bool consent = progress.State ==
+                 CardContentState.AwaitingMobileConsent;
+             bool retry = progress.State == CardContentState.InsufficientSpace ||
+                 progress.State == CardContentState.RetryableFailure ||
+                 progress.State == CardContentState.FatalFirstInstallFailure;
+             bool ready = progress.State == CardContentState.Ready ||
+                 progress.State == CardContentState.ReadyWithOldVersion;
+             string bundle = downloading &&
+                 !string.IsNullOrWhiteSpace(progress.CurrentBundleName)
+-                    ? "当前资源包：" + progress.CurrentBundleName
++                    ? "Current bundle: " + progress.CurrentBundleName
+                     : string.Empty;
+             long downloaded = Math.Max(0, progress.DownloadedBytes);
+             long total = Math.Max(0, progress.TotalBytes);
+             float normalized = total == 0 ? 0 :
+                 Mathf.Clamp01((float)((double)downloaded / total));
+             return new CardDownloadPresentation(
+                 StatusFor(progress.State), bundle,
+                 FormatBytes(downloaded) + " / " + FormatBytes(total),
+                 (Math.Max(0, speedBytesPerSecond) / BytesPerMiB)
+                     .ToString("0.00") + " MiB/s",
+@@ -245,21 +245,21 @@ namespace FYP.CardContent
+                 throw new ArgumentNullException(nameof(result));
+             CardDownloadPresentation presentation = FromProgress(
+                 new CardContentProgress(result.State), 0);
+             if (!ShowsFailureDetail(result.State) ||
+                 string.IsNullOrWhiteSpace(result.ErrorMessage))
+             {
+                 return presentation;
+             }
+ 
+             return new CardDownloadPresentation(
+-                presentation.StatusText + "\n详细信息：" +
++                presentation.StatusText + "\nDetails: " +
+                 result.ErrorMessage.Trim(),
+                 presentation.BundleText,
+                 presentation.BytesText,
+                 presentation.SpeedText,
+                 presentation.Progress01,
+                 presentation.ShowMobileConsent,
+                 presentation.ShowRetry,
+                 presentation.ShowExit);
+         }
+ 
+@@ -268,37 +268,37 @@ namespace FYP.CardContent
+             return state == CardContentState.InsufficientSpace ||
+                    state == CardContentState.RetryableFailure ||
+                    state == CardContentState.FatalFirstInstallFailure;
+         }
+ 
+         private static string StatusFor(CardContentState state)
+         {
+             switch (state)
+             {
+                 case CardContentState.Checking:
+-                    return "正在检查卡图内容…";
++                    return "Checking card image resources...";
+                 case CardContentState.AwaitingMobileConsent:
+-                    return "检测到移动网络，确认后开始下载。";
++                    return "Mobile data detected. Confirm to start downloading.";
+                 case CardContentState.InsufficientSpace:
+-                    return "存储空间不足，无法下载卡图内容。";
++                    return "Not enough storage space to download card content.";
+                 case CardContentState.Downloading:
+-                    return "正在下载卡图资源…";
++                    return "Downloading card image resources...";
+                 case CardContentState.Validating:
+-                    return "正在验证卡图内容…";
++                    return "Validating card image resources...";
+                 case CardContentState.Ready:
+-                    return "卡图内容已准备完成。";
++                    return "Card content is ready.";
+                 case CardContentState.ReadyWithOldVersion:
+-                    return "更新失败，继续使用已安装的卡图版本。";
++                    return "Update failed. Using the installed card content.";
+                 case CardContentState.RetryableFailure:
+-                    return "卡图更新失败，请重试。";
++                    return "Card content update failed. Please retry.";
+                 case CardContentState.FatalFirstInstallFailure:
+-                    return "首次安装必须完成卡图下载，请重试。";
++                    return "The first installation requires card content. Please retry.";
+                 default:
+                     throw new ArgumentOutOfRangeException(nameof(state), state,
+                         "Unknown card-content state.");
+             }
+         }
+ 
+         private static string FormatBytes(long bytes)
+         {
+             if (bytes >= BytesPerGiB)
+                 return (bytes / BytesPerGiB).ToString("0.00") + " GiB";
+diff --git a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+index 0e1aba39..9fea6f8d 100644
+--- a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
++++ b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+@@ -1,15 +1,19 @@
+ using System.IO;
+ using System.Linq;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEditor;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.UI;
+ 
+ namespace FYP.CardContent.Tests.EditMode
+ {
+     public sealed class CardContentBootstrapSceneBuilderTests
+     {
+         private const string BattleScenePath =
+             "Assets/Scenes/UA/UA Battle Zone.unity";
+ 
+         [Test]
+         public void SharedBuildSceneOrderMatchesIndependentExpectedContract()
+@@ -37,34 +41,44 @@ namespace FYP.CardContent.Tests.EditMode
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, scenes.Select(scene => scene.path));
+         }
+ 
+         [Test]
+-        public void CardContentChineseUiTextIsCoveredByTheConfiguredFont()
++        public void BuiltBootstrapSceneUsesEnglishUiCopy()
+         {
+-            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset");
++            FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
++            Scene scene = EditorSceneManager.OpenScene(
++                FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.ScenePath,
++                OpenSceneMode.Single);
++            GameObject[] roots = scene.GetRootGameObjects();
++            string[] copy = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<TMP_Text>(true))
++                .Select(text => text.text)
++                .Concat(roots.SelectMany(root =>
++                    root.GetComponentsInChildren<Text>(true))
++                    .Select(text => text.text))
++                .ToArray();
+ 
+-            Assert.That(font, Is.Not.Null);
+-            Assert.That(font.atlasPopulationMode,
+-                Is.EqualTo(AtlasPopulationMode.Dynamic));
+-            Assert.That(font.sourceFontFile, Is.Not.Null);
+-            const string text =
+-                "卡图内容准备正在检查检测到移动网络确认后开始下载是否继续重试退出当前资源包验证已就绪更新失败使用安装的版本存储空间不足无法首次必须完成";
+-            foreach (char character in text.Distinct())
+-                Assert.That(font.sourceFontFile.HasCharacter(character),
+-                    Is.True, "Missing glyph: " + character);
++            Assert.That(copy, Does.Contain("Checking card image resources..."));
++            Assert.That(copy, Does.Contain("Confirm download"));
++            Assert.That(copy, Does.Contain("Retry"));
++            Assert.That(copy, Does.Contain("Exit"));
++            foreach (string value in copy.Where(value =>
++                         !string.IsNullOrWhiteSpace(value)))
++                Assert.That(value, Does.Not.Match(
++                    "[\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}]"),
++                    value);
+         }
+ 
+         [Test]
+         public void BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder()
+         {
+             byte[] battleBefore = File.ReadAllBytes(BattleScenePath);
+             byte[] comparisonBefore = File.ReadAllBytes(
+                 FYP.CardContent.Editor.CardContentBuildSceneOrder
+                     .CardContentComparisonScenePath);
+ 
+diff --git a/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs b/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
+index 47364bcb..02ffb3fa 100644
+--- a/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
++++ b/Assets/CardContent/Tests/PlayMode/CardDownloadViewTests.cs
+@@ -30,38 +30,38 @@ namespace FYP.CardContent.Tests.PlayMode
+         [Test]
+         public void FatalResultShowsTheRealFailureDetail()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromResult(new CardContentResult(
+                     CardContentState.FatalFirstInstallFailure,
+                     errorMessage:
+                         "Invalid path in AssetBundleProvider: '<undefined>'."));
+ 
+             Assert.That(presentation.StatusText, Is.EqualTo(
+-                "首次安装必须完成卡图下载，请重试。\n" +
+-                "详细信息：Invalid path in AssetBundleProvider: '<undefined>'."));
++                "The first installation requires card content. Please retry.\n" +
++                "Details: Invalid path in AssetBundleProvider: '<undefined>'."));
+         }
+ 
+         [Test]
+-        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndChineseStatus()
++        public void DownloadingPresentationShowsZeroTotalCurrentBundleAndEnglishStatus()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromProgress(
+                     new CardContentProgress(CardContentState.Downloading, 0,
+                         2 * MiB, message: "network detail",
+                         currentBundleName: "cards-ua44bt.bundle"),
+                     speedBytesPerSecond: 0);
+ 
+             Assert.That(presentation.StatusText,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+             Assert.That(presentation.BundleText,
+-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
++                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
+             Assert.That(presentation.BytesText,
+                 Is.EqualTo("0 B / 2.00 MiB"));
+             Assert.That(presentation.SpeedText, Is.EqualTo("0.00 MiB/s"));
+             Assert.That(presentation.Progress01, Is.Zero);
+             Assert.That(presentation.ShowMobileConsent, Is.False);
+             Assert.That(presentation.ShowRetry, Is.False);
+             Assert.That(presentation.ShowExit, Is.True);
+         }
+ 
+         [Test]
+@@ -76,52 +76,67 @@ namespace FYP.CardContent.Tests.PlayMode
+                     speedBytesPerSecond: 2.5 * MiB);
+ 
+             Assert.That(presentation.BytesText,
+                 Is.EqualTo("512.00 MiB / 3.00 GiB"));
+             Assert.That(presentation.SpeedText, Is.EqualTo("2.50 MiB/s"));
+             Assert.That(presentation.Progress01,
+                 Is.EqualTo(1f / 6f).Within(0.0001f));
+         }
+ 
+         [TestCase(CardContentState.AwaitingMobileConsent,
+-            "检测到移动网络，确认后开始下载。", true, false, true)]
++            "Mobile data detected. Confirm to start downloading.", true, false, true)]
+         [TestCase(CardContentState.InsufficientSpace,
+-            "存储空间不足，无法下载卡图内容。", false, true, true)]
++            "Not enough storage space to download card content.", false, true, true)]
+         [TestCase(CardContentState.RetryableFailure,
+-            "卡图更新失败，请重试。", false, true, true)]
++            "Card content update failed. Please retry.", false, true, true)]
+         [TestCase(CardContentState.FatalFirstInstallFailure,
+-            "首次安装必须完成卡图下载，请重试。", false, true, true)]
+-        public void BlockingProgressMapsChineseStatusAndButtonVisibility(
++            "The first installation requires card content. Please retry.", false, true, true)]
++        public void BlockingProgressMapsEnglishStatusAndButtonVisibility(
+             CardContentState state, string status, bool consent, bool retry,
+             bool exit)
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromProgress(
+                     new CardContentProgress(state, message: "network detail"),
+                     speedBytesPerSecond: 0);
+ 
+             Assert.That(presentation.StatusText, Is.EqualTo(status));
+             Assert.That(presentation.ShowMobileConsent, Is.EqualTo(consent));
+             Assert.That(presentation.ShowRetry, Is.EqualTo(retry));
+             Assert.That(presentation.ShowExit, Is.EqualTo(exit));
+         }
+ 
++        [TestCase(CardContentState.Checking,
++            "Checking card image resources...")]
++        [TestCase(CardContentState.Validating,
++            "Validating card image resources...")]
++        [TestCase(CardContentState.Ready, "Card content is ready.")]
++        public void ProgressMapsEnglishStatus(CardContentState state,
++            string status)
++        {
++            CardDownloadPresentation presentation =
++                CardDownloadPresentation.FromProgress(
++                    new CardContentProgress(state), speedBytesPerSecond: 0);
++
++            Assert.That(presentation.StatusText, Is.EqualTo(status));
++        }
++
+         [Test]
+         public void ReadyWithOldVersionExplainsFallbackAndHidesActions()
+         {
+             CardDownloadPresentation presentation =
+                 CardDownloadPresentation.FromResult(new CardContentResult(
+                     CardContentState.ReadyWithOldVersion,
+                     errorMessage: "offline"));
+ 
+             Assert.That(presentation.StatusText,
+-                Is.EqualTo("更新失败，继续使用已安装的卡图版本。"));
++                Is.EqualTo("Update failed. Using the installed card content."));
+             Assert.That(presentation.ShowMobileConsent, Is.False);
+             Assert.That(presentation.ShowRetry, Is.False);
+             Assert.That(presentation.ShowExit, Is.False);
+         }
+ 
+         [UnityTest]
+         public IEnumerator ViewMapsEventsComputesSpeedAndUnsubscribesWhenDisabled()
+         {
+             double now = 10;
+             ViewFixture fixture = CreateView(() => now);
+@@ -130,33 +145,33 @@ namespace FYP.CardContent.Tests.PlayMode
+                 CardContentState.Downloading, 0, 4 * MiB,
+                 message: "network detail",
+                 currentBundleName: "cards-ua44bt.bundle"));
+             now = 11;
+             fixture.Bootstrapper.ProgressChanged.Invoke(new CardContentProgress(
+                 CardContentState.Downloading, 2 * MiB, 4 * MiB,
+                 message: "network detail",
+                 currentBundleName: "cards-ua44bt.bundle"));
+ 
+             Assert.That(fixture.Status.text,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+             Assert.That(fixture.Bundle.text,
+-                Is.EqualTo("当前资源包：cards-ua44bt.bundle"));
++                Is.EqualTo("Current bundle: cards-ua44bt.bundle"));
+             Assert.That(fixture.Bytes.text,
+                 Is.EqualTo("2.00 MiB / 4.00 MiB"));
+             Assert.That(fixture.Speed.text, Is.EqualTo("2.00 MiB/s"));
+             Assert.That(fixture.Slider.value, Is.EqualTo(0.5f));
+ 
+             fixture.View.gameObject.SetActive(false);
+             fixture.Bootstrapper.ProgressChanged.Invoke(new CardContentProgress(
+                 CardContentState.RetryableFailure));
+             Assert.That(fixture.Status.text,
+-                Is.EqualTo("正在下载卡图资源…"));
++                Is.EqualTo("Downloading card image resources..."));
+ 
+             fixture.View.gameObject.SetActive(true);
+             now = 12;
+             fixture.Bootstrapper.ProgressChanged.Invoke(
+                 new CardContentProgress(CardContentState.Downloading, 0,
+                     4 * MiB, message: "network detail",
+                     currentBundleName: "cards-uapr.bundle"));
+             now = 13;
+             fixture.Bootstrapper.ProgressChanged.Invoke(
+                 new CardContentProgress(CardContentState.Downloading, 2 * MiB,

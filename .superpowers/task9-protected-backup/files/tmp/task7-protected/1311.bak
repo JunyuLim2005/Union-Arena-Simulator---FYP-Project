@@ -1,0 +1,20 @@
+param([Parameter(Mandatory=$true)][string]$CheckName)
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-4'
+$manifest = @(Get-Content -Raw -LiteralPath (Join-Path $taskRoot 'protected-manifest.json') | ConvertFrom-Json)
+$result = @()
+foreach ($item in $manifest) {
+ $original = Join-Path $projectPath $item.Path
+ $observed = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ $restored = $observed -ne $item.Hash
+ if ($restored) {
+  if ((Get-FileHash -LiteralPath $item.Backup -Algorithm SHA256).Hash -ne $item.Hash) { throw ('Backup mismatch: ' + $item.Path) }
+  Copy-Item -LiteralPath $item.Backup -Destination $original -Force
+ }
+ $final = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ if ($final -ne $item.Hash) { throw ('Protected file mismatch: ' + $item.Path) }
+ $result += [pscustomobject]@{Path=$item.Path; Expected=$item.Hash; Observed=$observed; Restored=$restored; Final=$final}
+}
+$result | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot ($CheckName + '-protected.json'))
+'Protected hashes match: ' + $result.Count + '; exact backups restored: ' + @($result | Where-Object Restored).Count

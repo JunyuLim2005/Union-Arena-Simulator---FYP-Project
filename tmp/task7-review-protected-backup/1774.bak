@@ -1,0 +1,40 @@
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-5'
+Set-Location -LiteralPath $projectPath
+if (Test-Path -LiteralPath (Join-Path $taskRoot 'protected-manifest.json')) { throw 'Entry manifest already exists' }
+$status = @(git -c core.quotepath=false status --short)
+$status | Set-Content -LiteralPath (Join-Path $taskRoot 'entry-status.txt')
+git rev-parse HEAD | Set-Content -LiteralPath (Join-Path $taskRoot 'entry-head.txt')
+git branch --show-current | Set-Content -LiteralPath (Join-Path $taskRoot 'entry-branch.txt')
+$dirty = @(git -c core.quotepath=false diff --name-only) + @(git -c core.quotepath=false diff --cached --name-only) + @(git -c core.quotepath=false ls-files --others --exclude-standard)
+$dirty = @($dirty | Sort-Object -Unique)
+$protected = @()
+foreach ($relative in $dirty) {
+ $original = Join-Path $projectPath $relative
+ if (-not (Test-Path -LiteralPath $original -PathType Leaf)) { throw ('Missing protected entry: ' + $relative) }
+ $backup = Join-Path $taskRoot ('protected-backups/' + $relative)
+ New-Item -ItemType Directory -Path (Split-Path -Parent $backup) -Force | Out-Null
+ Copy-Item -LiteralPath $original -Destination $backup -Force
+ $hash = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ if ((Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash -ne $hash) { throw 'Backup hash mismatch' }
+ $protected += [pscustomobject]@{Path=$relative; Hash=$hash; Backup=$backup}
+}
+$protected | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot 'protected-manifest.json')
+$clean = @()
+foreach ($relative in @(git -c core.quotepath=false ls-files)) {
+ if ($dirty -contains $relative) { continue }
+ $original = Join-Path $projectPath $relative
+ if (-not (Test-Path -LiteralPath $original -PathType Leaf)) { continue }
+ $backup = $null
+ if ($relative -match '^Assets/Scenes/' -or $relative -match '^Assets/TextMesh Pro/' -or $relative -match '^ProjectSettings/' -or $relative -match '^Assets/AddressableAssetsData/') {
+  $backup = Join-Path $taskRoot ('clean-backups/' + $relative)
+  New-Item -ItemType Directory -Path (Split-Path -Parent $backup) -Force | Out-Null
+  Copy-Item -LiteralPath $original -Destination $backup -Force
+ }
+ $hash = (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash
+ if ($backup -and (Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash -ne $hash) { throw 'Clean backup hash mismatch' }
+ $clean += [pscustomobject]@{Path=$relative; Hash=$hash; Backup=$backup}
+}
+$clean | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot 'clean-manifest.json')
+'Protected backups: ' + $protected.Count + '; clean tracked hashes: ' + $clean.Count + '; clean backups: ' + @($clean | Where-Object Backup).Count

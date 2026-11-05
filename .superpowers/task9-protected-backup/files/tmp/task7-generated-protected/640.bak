@@ -1,0 +1,102 @@
+# Task 2 report
+
+Status: DONE_WITH_CONCERNS
+
+Commit: `9cf62d4d1dedceeb23b46cc74cd4ec33d6466292`
+
+Commit message: `fix: defer active trigger target through damage animation`
+
+Baseline: `4fae3741`, branch `animation-branch`.
+
+## Files changed and committed
+
+- `Assets/Tests/EditMode/AttackResolutionTests.cs`: added `ActiveTriggerFinishesBeforeOpposingAttackEndDecisionOpens` to lock defender-owned Active Trigger target resolution before opposing attacker-owned Attack End activation.
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`: added `ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation`; extended the existing fixture with optional `targetRuleId`, preserving all confirmation-only branches.
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`: split flow retention (`IsLifeTriggerFlow`) from panel-delay policy (`ShouldDeferLifeTriggerPanel`). A pending trigger plus effect session retains the existing sequence. Sideline and activation confirmations open immediately; the target panel stays deferred and the completion callback presents the latest accepted session.
+
+No domain engine, new presenter state, or timeout was added. The commit contains exactly these three files: 110 insertions, 8 deletions.
+
+## Characterization command and evidence
+
+Exact command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+The initial restricted-sandbox invocation stalled at `Licensing is not yet initialized`, producing no test result. Its exact task-owned Unity batch process was verified by process ID and command line, stopped, and its waiting shell was interrupted. All subsequent Unity runs used `sandbox_permissions=require_escalated`.
+
+First elevated run with the brief's exact single-life fixture:
+
+- Log: `Logs/UnityTests-EditMode-20261013T110040561Z.log`.
+- Total 519; passed 516; failed 3; process exit code 1.
+- The new characterization failed at `PendingAttackEndQueue` expected not null after target resolution (`AttackResolutionTests.cs:835`). `ReplaceLifeWithTrigger` clears life and adds only one card, so this attack is lethal. The engine correctly ends the match instead of beginning Attack End, as the existing lethal regression requires.
+- The other two failures were unrelated scene-copy audit tests listed below.
+
+Minimal fixture correction: use `ReplaceLifeWithTriggers(state, 0, 2, TriggerKind.Active)` and select `life.CandidateTokens.First()`. This leaves one life after damage and tests the intended nonlethal ordering. No helper or engine change was needed.
+
+Second elevated run with the same exact command:
+
+- Log: `Logs/UnityTests-EditMode-20261013T110428414Z.log`.
+- Total 519; passed 517; failed 2; process exit code 1 because of the same unrelated audit failures.
+- `FYP.UA.MatchCore.Tests.AttackResolutionTests.ActiveTriggerFinishesBeforeOpposingAttackEndDecisionOpens`: **Passed**, duration 0.087214 seconds.
+- The test confirms Player 0 owns the Active Trigger target session with no pending Attack End queue, then resolving the target creates the activation session owned by Player 1.
+
+The two existing UI audit failures reside under the same MatchCore test assembly; the assembly filter was not ignored:
+
+1. `FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.EveryActualSceneOwnedUiStringUsesSentenceCase`: the battle scene contains `Your Energy: ` at the player energy information path.
+2. `FYP.UA.Tests.EditMode.UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase("Assets/Scenes/UA/UA Battle Zone.unity","Opponent AP 0/0")`: the expected scene string is absent.
+
+Those scene/audit files were not modified by this task. The same failures appeared in both elevated runs; they remain outside the three-file scope.
+
+## PlayMode RED command and evidence
+
+Exact command, run elevated before any presenter production edit:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+- Log: `Logs/UnityTests-PlayMode-20261013T110846460Z.log`.
+- Total 683; passed 682; failed 1; process exit code 1.
+- Only failure: `FYP.UA.Networking.Tests.UACombatAnimationTests.ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation`.
+- Exact assertion: `The target Panel must remain behind the active damage sequence.` Expected `False`, actual `True`, at `UACombatAnimationTests.cs:3621`.
+- Cause: the activation-confirmation snapshot does not satisfy the original `IsLifeTriggerSession` check, clearing `deferredTriggerSequence`. The subsequent target snapshot opens the card panel while damage animation is still running.
+
+## PlayMode GREEN command and evidence
+
+Exact command, run elevated after the minimal presenter change:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+- Log: `Logs/UnityTests-PlayMode-20261013T111535384Z.log`.
+- Total 683; passed 683; failed 0; process exit code 0.
+- Runner output: `Unity PlayMode tests passed: 683`.
+- `ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation`: **Passed**, duration 3.026215 seconds. The consumed confirmation closes; the target remains hidden until animation completion, then the authoritative target session is open and interactive.
+- `LifeCardSidelineConfirmationOpensWithoutNewCombatCue`: **Passed**, duration 3.024939 seconds.
+- `LifeTriggerActivationConfirmationOpensWithoutNewCombatCue`: **Passed**, duration 3.013982 seconds.
+- `CancellationCannotReplaceNewLifeTriggerConfirmation`: **Passed**, duration 0.019921 seconds.
+
+## Named Attack End regression evidence
+
+`FYP.UA.Networking.Tests.UABattlePresenterTests.AttackEndActivationUsesEnglishYesNoAndRecovers`: **Passed** in the GREEN XML, duration 0.028322 seconds.
+
+Inspected the existing test: it changes activation session `Owner` to Player 1 while the local adapter is Player 0, applies revision 4, and asserts the dialog is closed with `Only the authoritative session owner may see the dialog.` Its English yes/no, recovery, disable/re-enable, and next-authoritative-snapshot behavior also remains covered by the passing test.
+
+## Self-review and cleanup
+
+- Confirmed production diff matches the specified helper split and keeps completion/cancellation callbacks authoritative through `latestAcceptedSnapshot`.
+- Confirmed the Active target transition occurs immediately after confirmation-open assertions, before the confirmation-only animation wait; thus RED reproduces the actual overlap rather than testing after completion.
+- Confirmed the original confirmation-only assertions and branches remain present.
+- Confirmed all callers of the replaced helper are confined to the updated presenter logic; no stale `IsLifeTriggerSession` references remain.
+- Scoped `git diff --check` and staged `git diff --cached --check` passed.
+- Verified staged names and post-commit `git show --stat` contain exactly the three specified files.
+- Restored tracked `TestResults-EditMode.xml` and `TestResults-PlayMode.xml` to HEAD before staging, as requested. The sandbox initially denied creation of `.git/index.lock`; the same narrowly scoped restore, stage, and commit commands succeeded elevated. No automatic approval rejection occurred.
+- Unity transiently touched the TMP font asset and project settings, but content diffs were empty after the run; no remaining change or commit in those files. The runner removed its temporary PlayMode scene.
+- All original unrelated dirty `.plastic`, `.superpowers` scratch files, and untracked directories were preserved. This requested report is outside the commit.
+
+## Concerns
+
+The requested regression and full Networking assembly are GREEN, but the full MatchCore assembly still has the two unrelated battle-scene copy audit failures. The brief's exact single-life characterization required the documented two-life fixture correction to exercise nonlethal Attack End ordering. No remaining concern was found in the presenter change itself.

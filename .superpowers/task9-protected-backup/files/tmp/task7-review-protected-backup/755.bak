@@ -1,0 +1,47 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261006001627
+Username: YUU\Inori
+RunAs User: YUU\Inori
+Configuration Name: 
+Machine: YUU (Microsoft Windows NT 10.0.26200.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\.superpowers\sdd\draw-animation-task-4-deploy.ps1
+Process ID: 34960
+PSVersion: 5.1.26100.9549
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9549
+BuildVersion: 10.0.26100.9549
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-deploy-20261005T161626735Z.log
+Before={"CardsCount":244,"CardsBytes":3678520170,"ActiveVersionSha256":"D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7","ZipExists":false}
+Backup=D:\FYP-PlayerBackup-20261005T161626735Z; BackupFiles=365; BackupHashMismatches=0
+{
+    "CompletedUtc":  "2026-10-05T16:16:44.9454611Z",
+    "Backup":  "D:\\FYP-PlayerBackup-20261005T161626735Z",
+    "BackupFiles":  365,
+    "StagingFiles":  365,
+    "DeployedFiles":  365,
+    "Sha256Mismatches":  0,
+    "Before":  {
+                   "CardsCount":  244,
+                   "CardsBytes":  3678520170,
+                   "ActiveVersionSha256":  "D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7",
+                   "ZipExists":  false
+               },
+    "After":  {
+                  "CardsCount":  244,
+                  "CardsBytes":  3678520170,
+                  "ActiveVersionSha256":  "D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7",
+                  "ZipExists":  false
+              },
+    "HashManifest":  "C:\\Users\\Inori\\Unity\\FYP\\.superpowers\\sdd\\draw-animation-task-4-deploy-20261005T161626735Z-deployed-hashes.csv",
+    "BackupManifest":  "C:\\Users\\Inori\\Unity\\FYP\\.superpowers\\sdd\\draw-animation-task-4-deploy-20261005T161626735Z-backup-hashes.csv"
+}
+**********************
+Windows PowerShell transcript end
+End time: 20261006001644
+**********************

@@ -1,0 +1,16 @@
+param([string]$TestFilter = 'FYP.UA.Networking.Tests.UABattlePresenterTests.DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip;FYP.UA.Networking.Tests.UABattlePresenterTests.DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations')
+$ErrorActionPreference = 'Stop'
+$taskProject = 'C:\Users\Inori\Unity\FYP'
+$taskResults = Join-Path $taskProject '.superpowers\sdd\draw-animation-task-3-review-focused.xml'
+$taskLog = Join-Path $taskProject 'Logs\UnityTests-DrawReview-Focused.log'
+$taskEditor = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+if (Test-Path -LiteralPath $taskResults) { Remove-Item -LiteralPath $taskResults }
+$taskArguments = @('-batchmode', '-nographics', '-projectPath', $taskProject,
+    '-runTests', '-testPlatform', 'PlayMode', '-assemblyNames', 'FYP.UA.Networking.Tests',
+    '-testFilter', $TestFilter, '-testResults', $taskResults, '-logFile', $taskLog)
+$taskCommandLine = ($taskArguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+$taskProcess = Start-Process -FilePath $taskEditor -ArgumentList $taskCommandLine -Wait -PassThru -WindowStyle Hidden
+if ($taskProcess.ExitCode -ne 0) { exit $taskProcess.ExitCode }
+[xml]$taskXml = Get-Content -Raw -LiteralPath $taskResults
+Write-Output "Focused PlayMode: total=$($taskXml.'test-run'.total) passed=$($taskXml.'test-run'.passed) failed=$($taskXml.'test-run'.failed)"
+if ([int]$taskXml.'test-run'.failed -ne 0 -or [int]$taskXml.'test-run'.total -eq 0) { exit 1 }

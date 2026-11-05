@@ -1,0 +1,251 @@
+### Task 1: Shared Settings Persistence and Windows Startup Policy
+
+**Files:**
+- Create: `Assets/Script/Network/Presentation/UASettings.cs`
+- Modify: `Assets/Script/Network/Presentation/AssemblyInfo.cs`
+- Create: `Assets/Tests/PlayMode/UASettingsTests.cs`
+- Modify: `Assets/Script/WindowsPlayerResolution.cs`
+- Modify: `Assets/Script/Editor/Tests/WindowsPlayerResolutionTests.cs`
+
+**Interfaces:**
+- Produces: `UADisplayMode`, immutable `UADisplaySettings`, `UASettings.BgmVolume`, `UASettings.SfxVolume`, `UASettings.ConfirmedDisplay`, `UASettings.SaveDisplay(UADisplaySettings)`, `UASettings.ToFullScreenMode(UADisplayMode)`, and `UASettings.ResetForTests()`.
+- Produces: `WindowsPlayerResolution.ApplyForTests(Action<int,int,FullScreenMode>)` for display-safe EditMode verification.
+- Consumes: Unity `PlayerPrefs`, `Mathf.Clamp01`, and `FullScreenMode` only.
+
+- [ ] **Step 1: Write failing persistence and validation tests**
+
+Create `UASettingsTests.cs` with a fixture that calls `UASettings.ResetForTests()` in both `[SetUp]` and `[TearDown]`. Add these exact assertions:
+
+```csharp
+[Test]
+public void DefaultsMatchCurrentProductPolicy()
+{
+    Assert.That(UASettings.BgmVolume, Is.EqualTo(0.25f));
+    Assert.That(UASettings.SfxVolume, Is.EqualTo(0.80f));
+    Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(
+        new UADisplaySettings(UADisplayMode.Borderless, 1920, 1080)));
+}
+
+[Test]
+public void VolumeSettersClampPersistAndBroadcast()
+{
+    float observedBgm = -1f;
+    float observedSfx = -1f;
+    UASettings.BgmVolumeChanged += value => observedBgm = value;
+    UASettings.SfxVolumeChanged += value => observedSfx = value;
+
+    UASettings.BgmVolume = 2f;
+    UASettings.SfxVolume = -1f;
+
+    Assert.That(UASettings.BgmVolume, Is.EqualTo(1f));
+    Assert.That(UASettings.SfxVolume, Is.Zero);
+    Assert.That(observedBgm, Is.EqualTo(1f));
+    Assert.That(observedSfx, Is.Zero);
+    Assert.That(PlayerPrefs.GetFloat(UASettings.BgmVolumeKey), Is.EqualTo(1f));
+    Assert.That(PlayerPrefs.GetFloat(UASettings.SfxVolumeKey), Is.Zero);
+}
+
+[Test]
+public void DisplayIsSavedOnlyThroughValidatedConfirmation()
+{
+    var selected = new UADisplaySettings(UADisplayMode.Windowed, 1600, 900);
+    UASettings.SaveDisplay(selected);
+    Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(selected));
+
+    PlayerPrefs.SetInt(UASettings.DisplayModeKey, 99);
+    PlayerPrefs.SetInt(UASettings.ResolutionWidthKey, 1366);
+    PlayerPrefs.SetInt(UASettings.ResolutionHeightKey, 768);
+    Assert.That(UASettings.ConfirmedDisplay, Is.EqualTo(
+        new UADisplaySettings(UADisplayMode.Borderless, 1920, 1080)));
+}
+
+[Test]
+public void UnsupportedDisplayCannotBeSaved()
+{
+    Assert.Throws<ArgumentOutOfRangeException>(() => UASettings.SaveDisplay(
+        new UADisplaySettings(UADisplayMode.Windowed, 1366, 768)));
+}
+```
+
+- [ ] **Step 2: Run the PlayMode assembly and verify the new tests fail**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: compilation/test failure because `UASettings`, `UADisplayMode`, and `UADisplaySettings` do not exist.
+
+- [ ] **Step 3: Implement the minimal validated settings service**
+
+Create `UASettings.cs` in namespace `FYP.UA.Presentation`. Use these exact public shapes and validation rules:
+
+```csharp
+using System;
+using UnityEngine;
+
+namespace FYP.UA.Presentation
+{
+    public enum UADisplayMode { Windowed = 0, Borderless = 1 }
+
+    public readonly struct UADisplaySettings : IEquatable<UADisplaySettings>
+    {
+        public UADisplaySettings(UADisplayMode mode, int width, int height)
+        {
+            Mode = mode;
+            Width = width;
+            Height = height;
+        }
+
+        public UADisplayMode Mode { get; }
+        public int Width { get; }
+        public int Height { get; }
+        public bool Equals(UADisplaySettings other) =>
+            Mode == other.Mode && Width == other.Width && Height == other.Height;
+        public override bool Equals(object obj) =>
+            obj is UADisplaySettings other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine((int)Mode, Width, Height);
+        public static bool operator ==(UADisplaySettings left, UADisplaySettings right) => left.Equals(right);
+        public static bool operator !=(UADisplaySettings left, UADisplaySettings right) => !left.Equals(right);
+    }
+
+    public static class UASettings
+    {
+        internal const string BgmVolumeKey = "ua.settings.bgmVolume";
+        internal const string SfxVolumeKey = "ua.settings.sfxVolume";
+        internal const string DisplayModeKey = "ua.settings.displayMode";
+        internal const string ResolutionWidthKey = "ua.settings.resolutionWidth";
+        internal const string ResolutionHeightKey = "ua.settings.resolutionHeight";
+        public const float DefaultBgmVolume = 0.25f;
+        public const float DefaultSfxVolume = 0.80f;
+        public static readonly UADisplaySettings DefaultDisplay =
+            new UADisplaySettings(UADisplayMode.Borderless, 1920, 1080);
+
+        public static event Action<float> BgmVolumeChanged;
+        public static event Action<float> SfxVolumeChanged;
+
+        public static float BgmVolume
+        {
+            get => Mathf.Clamp01(PlayerPrefs.GetFloat(BgmVolumeKey, DefaultBgmVolume));
+            set => SaveVolume(BgmVolumeKey, value, BgmVolumeChanged);
+        }
+
+        public static float SfxVolume
+        {
+            get => Mathf.Clamp01(PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume));
+            set => SaveVolume(SfxVolumeKey, value, SfxVolumeChanged);
+        }
+
+        public static UADisplaySettings ConfirmedDisplay
+        {
+            get
+            {
+                var value = new UADisplaySettings(
+                    (UADisplayMode)PlayerPrefs.GetInt(DisplayModeKey, (int)DefaultDisplay.Mode),
+                    PlayerPrefs.GetInt(ResolutionWidthKey, DefaultDisplay.Width),
+                    PlayerPrefs.GetInt(ResolutionHeightKey, DefaultDisplay.Height));
+                return IsSupported(value) ? value : DefaultDisplay;
+            }
+        }
+
+        public static void SaveDisplay(UADisplaySettings value)
+        {
+            if (!IsSupported(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            PlayerPrefs.SetInt(DisplayModeKey, (int)value.Mode);
+            PlayerPrefs.SetInt(ResolutionWidthKey, value.Width);
+            PlayerPrefs.SetInt(ResolutionHeightKey, value.Height);
+            PlayerPrefs.Save();
+        }
+
+        public static FullScreenMode ToFullScreenMode(UADisplayMode mode) =>
+            mode == UADisplayMode.Windowed
+                ? FullScreenMode.Windowed
+                : FullScreenMode.FullScreenWindow;
+
+        public static bool IsSupported(UADisplaySettings value) =>
+            (value.Mode == UADisplayMode.Windowed || value.Mode == UADisplayMode.Borderless) &&
+            (value.Width == 1280 && value.Height == 720 ||
+             value.Width == 1600 && value.Height == 900 ||
+             value.Width == 1920 && value.Height == 1080);
+
+        internal static void ResetForTests()
+        {
+            foreach (string key in new[] { BgmVolumeKey, SfxVolumeKey, DisplayModeKey,
+                         ResolutionWidthKey, ResolutionHeightKey })
+                PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+            BgmVolumeChanged = null;
+            SfxVolumeChanged = null;
+        }
+
+        private static void SaveVolume(string key, float value, Action<float> changed)
+        {
+            float clamped = Mathf.Clamp01(value);
+            PlayerPrefs.SetFloat(key, clamped);
+            PlayerPrefs.Save();
+            changed?.Invoke(clamped);
+        }
+    }
+}
+```
+
+Add the existing predefined Editor test assembly as a friend in `AssemblyInfo.cs` so its startup-policy tests can call `ResetForTests()` without exposing test cleanup in the production API:
+
+```csharp
+[assembly: InternalsVisibleTo("Assembly-CSharp-Editor")]
+```
+
+- [ ] **Step 4: Replace the fixed startup policy with confirmed settings and a test seam**
+
+In `WindowsPlayerResolution.cs`, preserve the runtime initialization attribute and Windows-only guard, but route through this method:
+
+```csharp
+using System;
+using FYP.UA.Presentation;
+using UnityEngine;
+
+internal static class WindowsPlayerResolution
+{
+    internal static void ApplyForTests(Action<int, int, FullScreenMode> setter)
+    {
+        if (setter == null) throw new ArgumentNullException(nameof(setter));
+        UADisplaySettings settings = UASettings.ConfirmedDisplay;
+        setter(settings.Width, settings.Height,
+            UASettings.ToFullScreenMode(settings.Mode));
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Apply()
+    {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        ApplyForTests((width, height, mode) =>
+            Screen.SetResolution(width, height, mode));
+#endif
+    }
+}
+```
+
+Replace the reflection assertions for removed `Width`, `Height`, and `Mode` fields with reflection invocation of `ApplyForTests`. Call `UASettings.ResetForTests()` in `[SetUp]` and `[TearDown]`; assert the default call is `(1920,1080,FullScreenWindow)`, then save Windowed 1600×900 and assert `(1600,900,Windowed)`. Keep `StandalonePlayerSettingsMatchFixedResolutionPolicy` unchanged because it verifies the build-time fallback, not the player preference.
+
+- [ ] **Step 5: Run targeted tests and commit**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: both commands report zero failures; no real resolution change occurs.
+
+Commit only Task 1 files and their Unity-generated `.meta` files:
+
+```powershell
+git add -- 'docs/superpowers/plans/2026-10-27-settings-scene.md' 'Assets/Script/Network/Presentation/UASettings.cs' 'Assets/Script/Network/Presentation/UASettings.cs.meta' 'Assets/Script/Network/Presentation/AssemblyInfo.cs' 'Assets/Tests/PlayMode/UASettingsTests.cs' 'Assets/Tests/PlayMode/UASettingsTests.cs.meta' 'Assets/Script/WindowsPlayerResolution.cs' 'Assets/Script/Editor/Tests/WindowsPlayerResolutionTests.cs'
+git commit -m "feat: persist audio and display settings"
+```
+
+---
+

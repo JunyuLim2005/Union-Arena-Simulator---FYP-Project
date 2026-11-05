@@ -1,0 +1,64 @@
+<style>
+  .battlefield { position: relative; height: 245px; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg,#e9eef5 0 49%,#dce5f0 49% 100%); border: 1px solid #b7c4d4; color:#334155; font-size:11px; }
+  .zone { position:absolute; border:1px dashed #94a3b8; border-radius:7px; background:rgba(255,255,255,.6); display:flex; align-items:center; justify-content:center; }
+  .enemy-front { left:23%; right:23%; top:34px; height:37px; }
+  .enemy-energy { left:23%; right:23%; top:78px; height:30px; }
+  .player-energy { left:23%; right:23%; bottom:51px; height:30px; }
+  .player-front { left:23%; right:23%; bottom:91px; height:37px; }
+  .life { left:2%; width:17%; top:34px; bottom:36px; writing-mode:vertical-rl; }
+  .hand { right:2%; width:17%; bottom:15px; height:45px; }
+  .ap { left:2%; width:17%; bottom:15px; height:31px; }
+  .spot { border:3px solid #2563eb; background:#eff6ff; box-shadow:0 0 0 999px rgba(15,23,42,.42),0 0 18px #60a5fa; z-index:3; }
+  .coach { position:absolute; z-index:5; background:#fff; border:1px solid #cbd5e1; border-left:5px solid #2563eb; border-radius:10px; padding:10px 12px; box-shadow:0 8px 24px rgba(15,23,42,.22); text-align:left; }
+  .coach strong { display:block; color:#0f172a; font-size:12px; margin-bottom:4px; }
+  .coach span { color:#475569; line-height:1.35; }
+  .chip { display:inline-block; margin-top:6px; padding:3px 7px; border-radius:999px; background:#dbeafe; color:#1d4ed8; font-weight:700; }
+  .topbar { position:absolute; z-index:5; top:8px; left:8px; right:8px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; box-shadow:0 5px 16px rgba(15,23,42,.18); text-align:left; }
+  .arrow { position:absolute; z-index:6; color:#2563eb; font-size:30px; font-weight:900; }
+  .sidecoach { position:absolute; z-index:5; top:8px; bottom:8px; right:8px; width:38%; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:left; box-shadow:0 6px 18px rgba(15,23,42,.18); }
+  .step { padding:5px 0; border-bottom:1px solid #e2e8f0; color:#64748b; }
+  .step.active { color:#1d4ed8; font-weight:700; }
+  .tinybtn { margin-top:7px; padding:5px 9px; color:#fff; background:#2563eb; border-radius:5px; display:inline-block; }
+</style>
+
+<h2>教学提示层应该怎样出现？</h2>
+<p class="subtitle">三种方案都复用现有 Battle Zone。请选择你觉得最容易理解、又不会遮住战场的布局。</p>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="battlefield">
+        <div class="zone life">LIFE</div><div class="zone ap">AP 2/3</div><div class="zone hand">HAND</div>
+        <div class="zone enemy-front">Opponent Front Line</div><div class="zone enemy-energy">Opponent Energy Line</div>
+        <div class="zone player-front">Your Front Line</div><div class="zone player-energy spot">Your Energy Line</div>
+        <div class="coach" style="left:22%;bottom:8px;width:51%"><strong>STEP 3 · Build your energy</strong><span>Play the highlighted character to your Energy Line.</span><br><span class="chip">Complete the action to continue</span></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>A · 聚光目标＋浮动教练卡（推荐）</h3><p>只照亮当前合法目标；说明卡靠近目标，完成真实动作后自动消失。</p></div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="battlefield">
+        <div class="zone life">LIFE</div><div class="zone ap">AP 2/3</div><div class="zone hand">HAND</div>
+        <div class="zone enemy-front">Opponent Front Line</div><div class="zone enemy-energy">Opponent Energy Line</div>
+        <div class="zone player-front">Your Front Line</div><div class="zone player-energy" style="border:3px solid #2563eb;background:#eff6ff">Your Energy Line</div>
+        <div class="topbar"><strong>STEP 3/8 · Play a character to your Energy Line</strong><br><span style="color:#64748b">Energy is a requirement. AP is the cost you pay.</span></div>
+        <div class="arrow" style="left:49%;bottom:37px">↓</div>
+      </div>
+    </div>
+    <div class="card-body"><h3>B · 顶部教学横幅＋箭头</h3><p>战场遮挡最少，但提示离目标较远，在小分辨率下文字空间有限。</p></div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="battlefield">
+        <div class="zone life" style="right:41%;width:14%">LIFE</div><div class="zone ap" style="width:14%">AP</div>
+        <div class="zone enemy-front" style="right:42%">Opponent Front</div><div class="zone enemy-energy" style="right:42%">Opponent Energy</div>
+        <div class="zone player-front" style="right:42%">Your Front</div><div class="zone player-energy" style="right:42%;border:3px solid #2563eb;background:#eff6ff">Your Energy</div>
+        <div class="sidecoach"><strong>Tutorial · 3/8</strong><div class="step">✓ Know the battlefield</div><div class="step">✓ Understand AP</div><div class="step active">→ Build your energy</div><div class="step">Move to the Front Line</div><div class="step">Attack</div><span class="tinybtn">Show hint</span></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>C · 固定右侧步骤面板</h3><p>进度最清楚，但长期压缩战场，可能影响 16:9 以下窗口与卡牌选择。</p></div>
+  </div>
+</div>

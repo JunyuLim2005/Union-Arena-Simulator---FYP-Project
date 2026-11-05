@@ -11,9 +11,12 @@ namespace FYP.UA.Presentation
         public const string SceneName = "UA Main Menu";
         public const string NetworkSceneName = "UA Network Bootstrap";
         public const string DeckBuilderSceneName = "UA Deck Builder Scene";
+        public const string SettingsSceneName = "UA Settings";
+        public const string TutorialSceneName = "UA Tutorial Bootstrap";
 
         [SerializeField] private Button playButton;
         [SerializeField] private Button onlineBattleButton;
+        [SerializeField] private Button tutorialButton;
         [SerializeField] private string onlineLobbySceneName = "UA Online Lobby";
         [SerializeField] private Button deckBuilderButton;
         [SerializeField] private Button settingsButton;
@@ -31,22 +34,18 @@ namespace FYP.UA.Presentation
 
         private void WireControls()
         {
-            if (wired || playButton == null || onlineBattleButton == null || deckBuilderButton == null ||
+            if (wired || playButton == null || onlineBattleButton == null ||
+                tutorialButton == null || deckBuilderButton == null ||
                 settingsButton == null || exitButton == null)
                 return;
             playButton.onClick.AddListener(() => loadScene(NetworkSceneName));
+            tutorialButton.onClick.AddListener(() => loadScene(TutorialSceneName));
             onlineBattleButton.onClick.AddListener(() => loadScene(onlineLobbySceneName));
             deckBuilderButton.onClick.AddListener(
                 () => loadScene(DeckBuilderSceneName));
-            settingsButton.onClick.AddListener(ShowSettingsStatus);
+            settingsButton.onClick.AddListener(() => loadScene(SettingsSceneName));
             exitButton.onClick.AddListener(() => quit());
             wired = true;
-        }
-
-        private void ShowSettingsStatus()
-        {
-            if (statusText != null)
-                statusText.text = "Settings are coming soon";
         }
 
         private static void QuitApplication()

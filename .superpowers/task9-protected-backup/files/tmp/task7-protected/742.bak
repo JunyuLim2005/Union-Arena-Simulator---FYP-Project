@@ -1,0 +1,158 @@
+# 抽卡动画 Task 3 实现报告
+
+## 最终状态
+
+Task 3 已完成实现及两个 Important review 修复，最新完整 Networking PlayMode **489/489 GREEN**；实现与修复均已提交并核对边界。工作分支 `animation-branch`，任务基线 `73d957f5`。最新修复提交 `01b187a6`，重新独立 review 由主任务随后调度。
+
+## 实现与边界
+
+- 修改 `UABattlePresenter.cs`，消费 Task 1 Planner 与 Task 2 的同一 Controller 和逐 cue 回调；没有增加动画系统，没有修改领域层、DrawTop、网络命令或游戏顺序。
+- combat cue 继续在 reconcile 前准备，以保留已移出战斗区域的视觉；Draw cue 在前后快照间规划，在 reconcile 后准备，使新增手牌目标已经存在。
+- 隐藏字典由各 Draw sequence 的 closure 独立持有，只处理 DestinationKey；真实卡片 alpha=0、不可点击，逐 cue 完成时只恢复对应卡，完成/取消时恢复本序列全部卡。
+- 新增 `deferredDrawSequence` 身份守卫。普通后续快照即使没有新增 Draw 仍隐藏 ExtraDraw/Effect；旧 sequence 只能恢复自己的卡，不可打开新 Panel。
+- combat sequence 在前，Draw sequence 在后。共同恢复函数只读取 `latestAcceptedSnapshot`，并等待 Draw 与 life-trigger 延后身份都清空；combat 结束不能提前打开仍由 Draw 延后的 Panel。
+- BeginRecovery、recovery ApplySnapshot、ResetForNewMatch、OnDisable、OnDestroy 均在 CancelAll 前失效 Draw/trigger 身份；取消 closure 仍恢复其卡片，不能重新打开旧 Panel。
+- disable/re-enable 仅为确实被 Draw lifecycle 中断的 Panel 记录恢复标志，并兼顾 Controller 与 Presenter 的 OnDisable 调用顺序。保留普通 AttackEnd 原有的“re-enable 等下一权威快照”行为。
+- 停用/恢复期间不规划新 Draw。隐藏 CanvasGroup 在后续 reconcile 和交互刷新后仍不可点击；Unity 缺失组件使用显式 `== null` 检查。
+- 复用同一个恢复 helper 恢复 life 与 Draw 卡片，取消入口复用完成收尾，遵循 ponytail，不增加额外接口/抽象。
+
+## TDD 与运行方式
+
+先写 Presenter 测试、观察有效 RED，之后才修改生产代码。每次都使用指定的沙箱外、仅当前 process 的执行策略绕过：
+
+```powershell
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests
+```
+
+调用使用 `sandbox_permissions=require_escalated`，原因仅为 Unity Licensing Client 需要 AppData 配置。未修改持久执行策略。
+
+### RED 证据
+
+1. 初始测试 run：486 total / 479 passed / 7 failed。两条测试触及原 fixture 不含 CanvasGroup，属于无效 RED；先在测试 fixture 加入 CanvasGroup/真实 Graphic prefab，生产代码保持原样。
+2. 修正 fixture 的有效 RED：486 total / 479 passed / 7 failed，所有失败均为预期断言，未出现测试错误。Controller.IsPlaying 为 false、Effect Panel 提前打开、隐藏卡 alpha 实际为 1。
+3. 增加 combat→draw→Panel 时序测试后的最终有效 RED：487 total / 479 passed / 8 failed，全部为预期断言。
+   - 日志：`Logs/UnityTests-PlayMode-20261005T152226400Z.log`。
+   - XML：`.superpowers/sdd/draw-animation-task-3-red.xml`（scratch，不提交）。
+   - 新增测试正常完成、最新快照与 lifecycle 的要求均在生产集成前失败。
+
+### 第一轮 GREEN 尝试与回归根因
+
+第一轮为 487 total / 484 passed / 3 failed；8 条新增 Presenter 测试全部通过，另外三条旧回归提供了有效 RED：
+
+1. `ApDrawSnapshotDoesNotReparentOrMoveLifeCards`：缺失 CanvasGroup 的 Unity fake-null 经 `??` 判断未创建组件，导致 MissingComponentException。改为与现有 life 隐藏路径一致的显式 Unity null 检查。
+2. `AttackEndActivationUsesEnglishYesNoAndRecovers`：OnEnable 若泛化恢复所有 Effect，违反普通 AttackEnd 等下一快照的既有约束。增加仅在 Draw lifecycle 被取消时记录的恢复标志。
+3. `DamageTwoThenImpactOneChoosesOneOriginalLifeAfterWonBlock`：LAN acceptance 测试同一帧连续推动多轮阶段，在 Draw 队列仍运行时直接调用 Effect Presenter 的 SelectLifeCards。批准规格要求 Effect 接收 null 直到 Draw 完成，因此当前没有 session，不产生客户端命令。
+
+第一轮日志：`Logs/UnityTests-PlayMode-20261005T152600815Z.log`；XML 保留于 `.superpowers/sdd/draw-animation-task-3-green-first.xml`，不提交。
+
+主任务明确授权加入第三个任务文件 `UALanFullMatchAcceptanceTests.cs`：将真实受影响的 client SelectLifeCards 流程改为条件等待同一 Controller 队列完成；warmup helper 变为 IEnumerator，两处原调用 yield；host 直接命令保持原流程。20 秒只是失败上限，每帧检查并在实际结束后立即继续。没有任意长 sleep，没有禁用 Controller，没有绕过生产 Panel 延后。
+
+### 最终 GREEN
+
+修复上述三条有效回归后，重新执行完整 Networking PlayMode：**487 total / 487 passed / 0 failed / 0 skipped**，运行命令 exit code 0，输出 `Unity PlayMode tests passed: 487`。
+
+- 日志：`Logs/UnityTests-PlayMode-20261005T153136412Z.log`。
+- XML：`.superpowers/sdd/draw-animation-task-3-green.xml`（scratch，不提交）。
+- 8 条新增 Presenter 测试全部 Passed；`ApDrawSnapshotDoesNotReparentOrMoveLifeCards`、`AttackEndActivationUsesEnglishYesNoAndRecovers`、`DamageTwoThenImpactOneChoosesOneOriginalLifeAfterWonBlock` 均读取 XML 确认 Passed。
+- 生产修正后仅此完整回归已通过；未再修改生产代码或测试代码，提交内容与已测内容一致。
+
+## 新增测试与取消/恢复覆盖
+
+1. `DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion`：revision 1 deck20 旧卡→revision 2 deck19 新卡+ExtraDraw；立即隐藏卡/Panel、Controller 正在播放；1.7 秒后卡与 Panel 恢复，输入属性恢复。
+2. `NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes`：Draw 期间接受无新 Draw 的 revision3 Effect，只在完成后打开最新 session 一次；后续 reconcile 仍维持卡不可点击。
+3. `RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce`：BeginRecovery 取消并恢复隐藏卡，recovery 快照立即显示新 session；1.7 秒后旧 callback 不重复打开。
+4. `CancelledDrawRestoresLatestEffectPanelExactlyOnce`：直接 CancelAll 恢复卡与最新 session，仅一次。
+5. `DisabledDrawRestoresCardAndLatestEffectOnReenable`：Presenter disable 恢复卡，停用时接受新快照，re-enable 仅显示最新 session，不被旧 callback 重开。
+6. `NewMatchCancelsDrawWithoutOpeningOldEffect`：新 match 清队列，旧 Effect 从未被打开。
+7. `OlderDrawCompletionDoesNotOpenPanelBeforeNewerDraw`：两个快照的 Draw sequence 排队，前一结束只恢复其卡，第二仍隐藏且 Panel 不打开；最后仅显示最新 session。
+8. `CombatCompletesBeforeDrawAndCannotOpenDeferredPanel`：同快照发生 combat 与 Draw，combat 完成后 life 已显露、Draw 卡仍隐藏、trigger Panel 仍隐藏；最后 Draw 完成才显示 session 一次。
+
+既有整套 Networking 测试继续覆盖 controller 缺视觉 fallback、逐 cue 回调、life-trigger 延后/取消/旧 callback、旧 recovery/new-match、攻击结束 Panel、LAN 同步/重连及稳定 life 视觉等行为。
+
+## 文件与提交
+
+仅提交：
+
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs`（主任务追加授权）
+
+提交：`b51927ca72e77e8d0407fa31f01ac47616df7ea8`。
+
+主题：`feat: defer draw cards and panels until animation`。
+
+提交统计：3 files changed, 396 insertions(+), 52 deletions(-)。`git show --stat --oneline HEAD` 核对只包含上述三个获准文件；提交后 staging 为空，三个任务文件无未提交改动。
+
+首次 sandbox 内 Git index 写入报 Permission denied；依照任务明确提交授权，使用沙箱外执行完成仅三个文件的暂存与提交。没有自动审批拒绝，没有修改系统策略。
+
+`.superpowers/sdd` scratch、`Assets/AddressableAssetsData/link.xml*`、`TestResults-PlayMode.xml`、无关文件均不暂存/提交。未还原或删除已有用户变动。
+
+## 自检与担忧
+
+- 逐项比对 task brief：Planner 前后快照时序、reconcile 后 Draw Prepare、DestinationKey 独立字典、逐 cue 恢复、Panel 最新状态与序列身份、combat 先于 Draw、所有指定 lifecycle 的先失效后取消均落实。
+- 任务三个文件的 `git diff --check` 已通过。全工作树检查还报告既有无关 `.superpowers/sdd/task-2-brief.md:334` EOF 空行；不修改该 scratch。
+- 尚无已知未解决产品正确性问题；最终完整结果为 487/487 GREEN。
+- 本轮是 batch PlayMode 自动验证，未进行真实玩家画面观感验收。用于时序测试的 1.7/3.3 秒与现有 Controller 1.5 秒 Draw、3 秒单 life combat 相配；极端低帧率时可能需要使用条件超时等待优化测试稳定性。
+- OnDestroy、直接 recovery ApplySnapshot 的失效逻辑已检查；新增专门 Draw 测试直接覆盖 BeginRecovery+recovery、disable、new match 与 CancelAll，销毁与 stale recovery 还由已有 suite 覆盖，未额外制造冗余测试。
+
+## Task 3 独立 review 的两个 Important 修复
+
+### 根因与修正
+
+review 基线为 Task 3 提交 `b51927ca`。逐条查阅代码后确认两项反馈都成立：
+
+1. `CreateProxy` 仅复制 Prepare 时的 sprite，`PlayDraw` 在开始时又保存这份 face。新 definition 的 CardArtBinder 冷加载即便在翻面前完成，移动代理仍持有 placeholder。
+2. Presenter reconcile 同帧 Prepare 时，真实 HorizontalLayoutGroup 和 UABattleRelativeLayout 的 LateUpdate/layout rebuild 还没完成。Draw destination 被代理固定为旧几何，两张同帧新增卡可能重叠。
+
+最小修正在 `UACombatAnimationController.cs`：
+
+- 既有 proxy 附带原 `SourceRect` 与 `SourceImage` 引用，不创建额外绑定或下载请求。
+- Draw 的原有 0.35 秒 lift 结束后，进入 flight 前从 SourceRect 获取当前布局后的中心位置和实际 scale。这也覆盖等待在队列中的 Draw，以及 UABattleRelativeLayout 已在此前帧完成的变化。
+- 实际翻面时读取 SourceImage 当前 sprite，避免 Prepare 时保存旧 placeholder。若原源对象已销毁，继续使用原捕获 proxy 的 geometry/sprite。
+- 没有增加等待下载、第二套动画/布局系统，也没有调用全局强制重建。Draw 原时长 0.35+0.60+0.55=1.5 秒、opponent 保持卡背、缺视觉 fallback、逐 cue/sequence 回调、Panel 身份与 lifecycle 路径保持。
+
+### 严格 TDD 证据
+
+先只修改测试，再运行完整指定命令，未先写生产修正：
+
+```powershell
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests
+```
+
+有效 RED：**489 total / 487 passed / 2 failed**，两条均为预期断言，编译成功，没有测试错误：
+
+- `DrawFlightUsesFaceLoadedAfterPrepareBeforeFlip`：由 Presenter 真正启动注入 DeferredArtLoader 的 CardArtBinder；Prepare 时未完成加载，之后真实 Image 已获得 face，但在 flip 后 moving proxy 仍是 placeholder，`Is.SameAs(face)` 失败。
+- `DrawProxiesFinishAtDistinctRebuiltHandLayoutDestinations`：使用真实 Canvas 与 HorizontalLayoutGroup、同帧新增两张 Draw；之后真实 layout 得到不同目标中心，第二张代理终点与实际中心差 **100px**，`<0.1px` 断言失败。
+
+RED 日志：`Logs/UnityTests-PlayMode-20261005T154525319Z.log`；XML：`.superpowers/sdd/draw-animation-task-3-review-red.xml`。命令 exit code 1（预期）。
+
+写最小生产修正后，先执行聚焦测试：
+
+```powershell
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\.superpowers\sdd\run-draw-review-tests.ps1
+```
+
+脚本只是 scratch 的 Unity `-testFilter` runner，过滤上述两条测试，仍为 `PlayMode`、`FYP.UA.Networking.Tests`，没有修改持久执行策略；使用已确认 Editor `D:\Unity\6000.3.9f1\Editor\Unity.exe`，Start-Process `-Wait -WindowStyle Hidden`。输出：**`Focused PlayMode: total=2 passed=2 failed=0`**，exit code 0。日志：`Logs/UnityTests-DrawReview-Focused.log`；XML：`.superpowers/sdd/draw-animation-task-3-review-focused.xml`。
+
+随后运行完整指定 Networking PlayMode 命令：第一次结果 **489 total / 488 passed / 1 failed**，唯一失败是既有 `FailedPublicArtLoadFallsBackToSleeveWithoutFallback` 未在其单帧等待内观察到预期异步 warning；两个新增回归以及 Draw/combat/lifecycle 均通过。日志：`Logs/UnityTests-PlayMode-20261005T155003242Z.log`；XML：`.superpowers/sdd/draw-animation-task-3-review-green-first.xml`。
+
+保持生产及测试代码原样，再执行同一完整命令，最终输出 **`Unity PlayMode tests passed: 489`**，exit code 0，XML 确认 **489 total / 489 passed / 0 failed / 0 skipped**。先前单帧 warning 测试以及两个新回归都明确为 Passed，没有隐藏该失败或修改该旧测试。
+
+最终完整 GREEN 日志：`Logs/UnityTests-PlayMode-20261005T155325922Z.log`；XML：`.superpowers/sdd/draw-animation-task-3-review-green.xml`。完成后未再修改生产/测试代码，提交内容与已测内容一致。
+
+### 修复文件、提交与自检
+
+本次修复仅需要两个文件：
+
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+之前已授权的 Presenter 与 LAN acceptance 修改继续保留在 `b51927ca`，本次没有修改领域层、网络层、CardArtBinder 或 UABattleRelativeLayout。scratch runner、RED/GREEN XML、报告、TestResults、link.xml 均不提交。
+
+修复提交：`01b187a61cf0495f2c2a4768cca38387e7a1f66d`。
+
+主题：`fix: sample current draw art and layout during playback`。
+
+提交统计：2 files changed, 121 insertions(+), 4 deletions(-)。`git diff --cached --name-only` 在提交前确认只包含上述两个文件；提交前 staged diff check 通过；`git show --stat --oneline HEAD` 确认边界；提交后 staging 为空，两任务文件没有剩余未提交修改。scratch/TestResults/link.xml*/原有无关变动没有提交或清理。
+
+担忧：没有已知新正确性问题；若卡图在实际翻面之后才加载，当前动画仍保持翻面时可用图，1.5 秒后会露出真实卡。没有为等图片而改变已批准时长。既有只等待一帧的失败卡图 warning 测试本轮出现一次时序波动，原样重跑通过；应在未来专门稳定该异步断言。未进行真人画面观感验收。

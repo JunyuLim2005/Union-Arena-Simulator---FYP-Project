@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Failed(Child)" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 16:37:42Z" end-time="2026-10-29 16:37:58Z" duration="15.9992141">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1137" result="Failed" site="Child" start-time="2026-10-29 16:37:42Z" end-time="2026-10-29 16:37:58Z" duration="15.999214" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1194" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="170" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.977162" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="2800" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1195" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="170" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.974551" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1196" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="170" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.972485" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1199" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="167" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.969838" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1035" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="93" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.966008" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1047" name="TutorialVerifierRejectsBrokenAuthoredContracts" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="8" result="Failed" site="Child" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:58Z" duration="15.955316" total="8" passed="7" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1039" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;bootstrap reference&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;bootstrap reference&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="926402004" result="Passed" start-time="2026-10-29 16:37:43Z" end-time="2026-10-29 16:37:45Z" duration="2.750710" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1040" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;preparing copy&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;preparing copy&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1463379236" result="Passed" start-time="2026-10-29 16:37:45Z" end-time="2026-10-29 16:37:47Z" duration="1.888031" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1041" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;overlay active&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;overlay active&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1457644176" result="Passed" start-time="2026-10-29 16:37:47Z" end-time="2026-10-29 16:37:49Z" duration="1.850951" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1042" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;blocker reference&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;blocker reference&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1407217931" result="Passed" start-time="2026-10-29 16:37:49Z" end-time="2026-10-29 16:37:51Z" duration="1.825302" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1043" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;border raycast&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;border raycast&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2141775602" result="Passed" start-time="2026-10-29 16:37:51Z" end-time="2026-10-29 16:37:53Z" duration="1.878564" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1044" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;target reference&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;target reference&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1422371079" result="Passed" start-time="2026-10-29 16:37:53Z" end-time="2026-10-29 16:37:55Z" duration="1.998490" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1045" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;button caption&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;button caption&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1171104918" result="Passed" start-time="2026-10-29 16:37:55Z" end-time="2026-10-29 16:37:57Z" duration="1.828044" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1046" name="TutorialVerifierRejectsBrokenAuthoredContracts(&quot;duplicate coach&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts(&quot;duplicate coach&quot;)" methodname="TutorialVerifierRejectsBrokenAuthoredContracts" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="417136762" result="Failed" start-time="2026-10-29 16:37:57Z" end-time="2026-10-29 16:37:58Z" duration="1.913992" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: <System.Reflection.TargetInvocationException>
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsBrokenAuthoredContracts (System.String fault) [0x00234] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:79
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

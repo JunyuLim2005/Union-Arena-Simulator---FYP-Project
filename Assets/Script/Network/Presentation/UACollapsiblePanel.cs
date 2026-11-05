@@ -13,6 +13,8 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     public bool IsOpen { get; private set; }
     public bool IsCollapsed { get; private set; }
     public string OperationId { get; private set; }
+    public RectTransform ContentRect => fullContent != null ? fullContent.transform as RectTransform : null;
+    public RectTransform InteractionRect => IsCollapsed ? statusBar : ContentRect;
 
     [SerializeField] private GameObject fullContent;
     [SerializeField] private Graphic backdrop;
@@ -271,12 +273,18 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         if (collapseButton == null)
         {
             Transform existing = fullContent.transform.Find("Collapse Button");
-            collapseButton = existing != null ? existing.GetComponent<Button>() :
-                CreateButton(fullContent.transform, "Collapse Button", "Minimize");
-            RectTransform rect = (RectTransform)collapseButton.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
-            rect.anchoredPosition = new Vector2(-12f, -12f);
-            rect.sizeDelta = new Vector2(120f, 40f);
+            bool generated = existing == null;
+            collapseButton = generated
+                ? CreateButton(fullContent.transform, "Collapse Button",
+                    "Minimize")
+                : existing.GetComponent<Button>();
+            if (generated)
+            {
+                RectTransform rect = (RectTransform)collapseButton.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+                rect.anchoredPosition = new Vector2(-12f, -12f);
+                rect.sizeDelta = new Vector2(120f, 40f);
+            }
             collapseButton.onClick.AddListener(Collapse);
         }
         if (statusBar == null)

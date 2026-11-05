@@ -1,0 +1,546 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+Built from '6000.3/staging' branch; Version is '6000.3.9f1 (7a9955a4f2fa) revision 8034645'; Using compiler version '194234433'; Build Type 'Release'
+[Licensing::IpcConnector] Channel LicenseClient-Inori doesn't exist
+OS: 'Windows 11  (10.0.26300) Core' Language: 'zh' Physical Memory: 32595 MB
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
+System  architecture: x64
+Process architecture: x64
+Date: 2026-10-26T17:09:09Z
+[Licensing::Module] Successfully launched the LicensingClient (PId: 22232)
+
+COMMAND LINE ARGUMENTS:
+D:\Unity\6000.3.9f1\Editor\Unity.exe
+-batchmode
+-nographics
+-projectPath
+C:\Users\Inori\Unity\FYP
+-executeMethod
+FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate
+-quit
+-logFile
+C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\builder-persistent.log
+Successfully changed project path to: C:\Users\Inori\Unity\FYP
+C:/Users/Inori/Unity/FYP
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+Player connection [44836]  Target information:
+
+Player connection [44836]  * "[IP] 26.210.234.13 [Port] 55504 [Flags] 2 [Guid] 768518921 [EditorId] 768518921 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [44836]  * "[IP] 25.35.47.92 [Port] 55504 [Flags] 2 [Guid] 768518921 [EditorId] 768518921 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [44836]  * "[IP] 192.168.0.11 [Port] 55504 [Flags] 2 [Guid] 768518921 [EditorId] 768518921 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [44836] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [44836] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Inori" at "2026-10-26T17:09:10.3090365Z"
+[Package Manager] Connected to IPC stream "Upm-39780" after 0.7 seconds.
+[Licensing::Module] Licensing is not yet initialized.
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.17.4+4293ba1
+  Session Id:              9652b46497474231acb533d4466820b9
+  Correlation Id:          bd8dc84188baa7d8394ea6f030c457b0
+  External correlation Id: 3359679164454003503
+  Machine Id:              Yt7AQYca1nJVsQamd8sOBDkQsX8=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Inori" (connect: 0.57s, validation: 0.09s, handshake: 3.56s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Inori-notifications" at "2026-10-26T17:09:13.963511Z"
+[Licensing::Module] Connected to LicensingClient (PId: 22232, launch time: 0.01, total connection time: 4.22s)
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:07:55Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.02
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:07:55Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+[Licensing::Module] Licensing Background thread has ended after 4.31s
+[Licensing::Module] Licensing is initialized (took 3.23s).
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:07:55Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Library Redirect Path: Library/
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Active build profile path: `Assets/Settings/Build Profiles/Windows.asset`
+Got setting from build profile YAML, name `m_BuildTarget`, value `19`
+Got setting from build profile YAML, name `m_Subtarget`, value `2`
+Refreshing native plugins compatible for Editor in 0.98 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 6000.3.9f1 (7a9955a4f2fa)
+[Subsystems] Discovering subsystems at path D:/Unity/6000.3.9f1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Inori/Unity/FYP/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Initialize mono
+Mono path[0] = 'D:/Unity/6000.3.9f1/Editor/Data/Managed'
+Mono path[1] = 'D:/Unity/6000.3.9f1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/Unity/6000.3.9f1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56780
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:07:55Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/MetroSupport/UnityEditor.UWP.Extensions.dll
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:07:55Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/AndroidPlayer/UnityEditor.Android.Extensions.dll
+Registered in 0.015150 seconds.
+- Loaded All Assemblies, in  0.799 seconds
+Native extension for Android target not found
+Android Extension - Scanning For ADB Devices 3646 ms
+Native extension for UWP target not found
+Native extension for WindowsStandalone target not found
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  4.427 seconds
+Domain Reload Profiling: 5228ms
+	BeginReloadAssembly (275ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (12ms)
+	RebuildCommonClasses (55ms)
+	RebuildNativeTypeToScriptingClass (14ms)
+	initialDomainReloadingComplete (78ms)
+	LoadAllAssembliesAndSetupDomain (379ms)
+		LoadAssemblies (263ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (371ms)
+			TypeCache.Refresh (367ms)
+				TypeCache.ScanAssembly (341ms)
+			BuildScriptInfoCaches (0ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (4428ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (4364ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (3946ms)
+			SetLoadedEditorAssemblies (6ms)
+			BeforeProcessingInitializeOnLoad (134ms)
+			ProcessInitializeOnLoadAttributes (203ms)
+			ProcessInitializeOnLoadMethodAttributes (75ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-02T18:09:20Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Application.AssetDatabase Initial Refresh Start
+Package Manager log level set to [2]
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 72 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.ai.navigation@2.0.10 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ai.navigation@c33a115e9883)
+    com.unity.addressables@2.7.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.addressables@45e9abf44299)
+    com.unity.collab-proxy@2.11.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.collab-proxy@e566cd3e7623)
+    com.unity.ide.rider@3.0.39 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ide.rider@4504839d03f7)
+    com.unity.ide.visualstudio@2.0.26 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ide.visualstudio@a99d56dec63f)
+    com.unity.inputsystem@1.18.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.inputsystem@57d0e36f6123)
+    com.unity.multiplayer.playmode@1.6.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.playmode@d6d235962e24)
+    com.unity.multiplayer.tools@2.2.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.tools@8395f16a9a9a)
+    com.unity.netcode.gameobjects@2.7.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.netcode.gameobjects@bd2a018756ed)
+    com.unity.services.multiplayer@2.4.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.multiplayer@cf2613f41536)
+    com.unity.nuget.newtonsoft-json@3.2.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.nuget.newtonsoft-json@4dfd81071c64)
+    com.unity.timeline@1.8.10 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.timeline@7f8b2fb101b6)
+    com.unity.transport@2.7.4 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.transport@98ef8bfec34d)
+    com.unity.visualscripting@1.9.9 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.visualscripting@191c0d7e3b69)
+    com.unity.mathematics@1.3.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.mathematics@19a9377c4ffa)
+    com.unity.collections@2.6.8 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.collections@84e8eb3fc12e)
+    com.unity.services.qos@1.5.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.qos@49c69eeeb35e)
+    com.unity.services.core@1.18.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.core@3464cb68d709)
+    com.unity.services.wire@1.5.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.wire@af86088a4eac)
+    com.unity.services.deployment@1.7.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.deployment@c07c64f9804b)
+    com.unity.services.authentication@3.8.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.authentication@6613d5ec6ae8)
+    com.unity.nuget.mono-cecil@1.11.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.nuget.mono-cecil@ecb9724e46ff)
+    com.unity.profiling.core@1.0.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.profiling.core@8a49f7027d06)
+    com.unity.scriptablebuildpipeline@2.5.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.scriptablebuildpipeline@418957ab75a6)
+    com.unity.test-framework.performance@3.2.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.test-framework.performance@0840f58e4562)
+    com.unity.searcher@4.9.4 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.searcher@d45a78918735)
+    com.unity.services.deployment.api@1.1.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.deployment.api@9becf6da0f1a)
+    com.unity.burst@1.8.29 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.burst@6bb9aca3ef38)
+  Built-in packages:
+    com.unity.multiplayer.center@1.0.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.center@f01f4ba8d00a)
+    com.unity.render-pipelines.universal@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.universal@7327e77c1cc2)
+    com.unity.test-framework@1.6.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d)
+    com.unity.ugui@2.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ugui@bb329a87fcdc)
+    com.unity.modules.accessibility@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.accessibility)
+    com.unity.modules.adaptiveperformance@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.adaptiveperformance)
+    com.unity.modules.ai@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.ai)
+    com.unity.modules.androidjni@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.androidjni)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.animation)
+    com.unity.modules.assetbundle@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.assetbundle)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.audio)
+    com.unity.modules.cloth@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.cloth)
+    com.unity.modules.director@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.director)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.imageconversion)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.imgui)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.jsonserialize)
+    com.unity.modules.particlesystem@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.particlesystem)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.physics)
+    com.unity.modules.physics2d@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.physics2d)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.screencapture)
+    com.unity.modules.terrain@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.terrain)
+    com.unity.modules.terrainphysics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.terrainphysics)
+    com.unity.modules.tilemap@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.tilemap)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.ui)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.uielements)
+    com.unity.modules.umbra@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.umbra)
+    com.unity.modules.unityanalytics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unityanalytics)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequest)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestaudio)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequesttexture)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestwww)
+    com.unity.modules.vectorgraphics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vectorgraphics)
+    com.unity.modules.vehicles@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vehicles)
+    com.unity.modules.video@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.video)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vr)
+    com.unity.modules.wind@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.wind)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.xr)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.subsystems)
+    com.unity.modules.hierarchycore@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.hierarchycore)
+    com.unity.ext.nunit@2.0.5 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ext.nunit@d8c07649098d)
+    com.unity.render-pipelines.core@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.core@04ab0eefa0c3)
+    com.unity.shadergraph@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.shadergraph@f80b792d4861)
+    com.unity.render-pipelines.universal-config@17.0.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.universal-config@8dc1aab4af1d)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.05 seconds
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+Starting: D:\Unity\6000.3.9f1\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Inori/Unity/FYP
+DisplayProgressbar: Compiling Scripts
+ExitCode: 0 Duration: 4s573ms
+[1427/1891  0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[1887/1891  1s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+[1888/1891  2s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 137 defines and 395 references
+
+processors: Unity.Jobs.CodeGen.JobsILPostProcessor, Unity.Multiplayer.Tools.NetStats.CodeGen.AssemblyProcessorMain, Unity.Netcode.Editor.CodeGen.INetworkMessageILPP, Unity.Netcode.Editor.CodeGen.INetworkSerializableILPP, Unity.Netcode.Editor.CodeGen.NetworkBehaviourILPP, Unity.Netcode.Editor.CodeGen.RuntimeAccessModifiersILPP, zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running Unity.Jobs.CodeGen.JobsILPostProcessor
+
+running Unity.Multiplayer.Tools.NetStats.CodeGen.AssemblyProcessorMain
+
+running Unity.Netcode.Editor.CodeGen.INetworkMessageILPP
+
+running Unity.Netcode.Editor.CodeGen.INetworkSerializableILPP
+
+running Unity.Netcode.Editor.CodeGen.NetworkBehaviourILPP
+
+running Unity.Netcode.Editor.CodeGen.RuntimeAccessModifiersILPP
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[1889/1891  0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[1890/1891  0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (4.52 seconds), 5 items updated, 1891 evaluated
+AssetDatabase: script compilation time: 5.322244s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  1.745 seconds
+Refreshing native plugins compatible for Editor in 4.08 ms, found 3 plugins.
+Native extension for Android target not found
+Native extension for UWP target not found
+Native extension for WindowsStandalone target not found
+Refreshing native plugins compatible for Editor in 4.61 ms, found 3 plugins.
+ScheduleIndexationOnStartup MainProcess:True IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  5.930 seconds
+Domain Reload Profiling: 7666ms
+	BeginReloadAssembly (487ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (56ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (175ms)
+	RebuildCommonClasses (84ms)
+	RebuildNativeTypeToScriptingClass (19ms)
+	initialDomainReloadingComplete (68ms)
+	LoadAllAssembliesAndSetupDomain (1076ms)
+		LoadAssemblies (706ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (556ms)
+			TypeCache.Refresh (370ms)
+				TypeCache.ScanAssembly (341ms)
+			BuildScriptInfoCaches (168ms)
+			ResolveRequiredComponents (13ms)
+	FinalizeReload (5930ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (5503ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (64ms)
+			SetLoadedEditorAssemblies (8ms)
+			BeforeProcessingInitializeOnLoad (314ms)
+			ProcessInitializeOnLoadAttributes (4049ms)
+			ProcessInitializeOnLoadMethodAttributes (1066ms)
+			AfterProcessingInitializeOnLoad (2ms)
+			EditorAssembliesLoaded (1ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (55ms)
+Refreshing native plugins compatible for Editor in 4.72 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=afa15e9deeb1b4648a18406e3a6e4d5e): Total: 15.613 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=7561 ms
+		Asset DB Callback time: managed=695 ms, native=69 ms
+		Scripting: domain reloads=1, domain reload time=1746 ms, compile time=5325 ms, other=215 ms
+		Project Asset Count: scripts=2203, non-scripts=14021
+		Asset File Changes: new=0, changed=1, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeCustomDependenciesCallbacks: 0.002ms
+	InvokePackagesCallback: 58.570ms
+	ApplyChangesToAssetFolders: 0.922ms
+	Scan: 434.373ms
+	OnSourceAssetsModified: 1.437ms
+	CategorizeAssetsWithTransientArtifact: 135.159ms
+	ProcessAssetsWithTransientArtifactChanges: 148.936ms
+	CategorizeAssets: 314.393ms
+	ImportOutOfDateAssets: 5966.293ms (625.305ms without children)
+		CompileScripts: 5324.689ms
+		ReloadNativeAssets: 0.388ms
+		UnloadImportedAssets: 5.404ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 6.369ms
+		InitializingProgressBar: 0.001ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.002ms
+		OnDemandSchedulerStart: 4.136ms
+	PostProcessAllAssets: 700.310ms
+	Hotreload: 7.579ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.003ms
+	UnloadStreamsBegin: 2.266ms
+	PersistCurrentRevisions: 1.469ms
+	UnloadStreamsEnd: 0.003ms
+	GenerateScriptTypeHashes: 7.086ms
+	Untracked: 7841.302ms
+
+Application.AssetDatabase Initial Refresh End
+Scanning for USB devices : 6.726ms
+Initializing Unity extensions:
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-FYP
+Unloading 21 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 9903 unused Assets / (3.0 MB). Loaded Objects now: 11047.
+Memory consumption went from 274.3 MB to 271.3 MB.
+Total: 20.805900 ms (FindLiveObjects: 0.844600 ms CreateObjectMapping: 1.433700 ms MarkObjects: 13.177700 ms  DeleteObjects: 5.348100 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 10 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            32.998 ms
+	Integration:            826.483 ms
+	Integration of assets:  0.018 ms
+	Thread Wait Time:       0.012 ms
+	Total Operation Time:   859.512 ms
+Unloading 3 unused Assets / (1.1 KB). Loaded Objects now: 11338.
+Memory consumption went from 278.6 MB to 278.6 MB.
+Total: 22.055700 ms (FindLiveObjects: 1.001800 ms CreateObjectMapping: 1.276200 ms MarkObjects: 19.696200 ms  DeleteObjects: 0.079400 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: 'a63e2ff9e1844ce4725eeb224b7f3299') in 0.011449 seconds
+Refreshing native plugins compatible for Editor in 10.60 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=3d902d8e0541c874ea409b12b322ddf0): Total: 0.450 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+	Summary:
+		Imports: total=1 (actual=1, local cache=0, cache server=0)
+		Asset DB Process Time: managed=3 ms, native=406 ms
+		Asset DB Callback time: managed=7 ms, native=31 ms
+		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
+		Project Asset Count: scripts=2203, non-scripts=14021
+		Asset File Changes: new=0, changed=1, moved=0, deleted=0
+		Scan Filter Count: 4
+	InvokeCustomDependenciesCallbacks: 0.001ms
+	InvokePackagesCallback: 0.001ms
+	ApplyChangesToAssetFolders: 0.309ms
+	Scan: 48.406ms
+	OnSourceAssetsModified: 1.362ms
+	CategorizeAssetsWithTransientArtifact: 0.029ms
+	ProcessAssetsWithTransientArtifactChanges: 0.187ms
+	CategorizeAssets: 307.790ms
+	ImportOutOfDateAssets: 26.184ms (1.727ms without children)
+		ImportManagerImport: 16.724ms (4.359ms without children)
+			ImportInProcess: 12.301ms
+			UpdateCategorizedAssets: 0.064ms
+		ReloadNativeAssets: 0.449ms
+		UnloadImportedAssets: 0.376ms
+		ReloadImportedAssets: 0.000ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 4.894ms
+		InitializingProgressBar: 0.012ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.003ms
+		OnDemandSchedulerStart: 2.000ms
+	PostProcessAllAssets: 19.788ms
+	Hotreload: 18.600ms
+	GatherAllCurrentPrimaryArtifactRevisions: 1.792ms
+	UnloadStreamsBegin: 0.103ms
+	PersistCurrentRevisions: 1.952ms
+	UnloadStreamsEnd: 0.003ms
+	Untracked: 23.968ms
+
+Asset Pipeline Refresh (id=148e48d474897dc4e9878c68eb6e2367): Total: 0.027 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            7.562 ms
+	Integration:            322.491 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   330.076 ms
+Unloading 164 unused Assets / (65.1 KB). Loaded Objects now: 11348.
+Memory consumption went from 285.5 MB to 285.4 MB.
+Total: 19.039500 ms (FindLiveObjects: 1.036300 ms CreateObjectMapping: 0.741000 ms MarkObjects: 16.513100 ms  DeleteObjects: 0.746300 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            8.886 ms
+	Integration:            286.015 ms
+	Integration of assets:  0.007 ms
+	Thread Wait Time:       0.021 ms
+	Total Operation Time:   294.929 ms
+Unloading 2 unused Assets / (2.2 KB). Loaded Objects now: 11348.
+Memory consumption went from 284.9 MB to 284.9 MB.
+Total: 17.677400 ms (FindLiveObjects: 1.442800 ms CreateObjectMapping: 1.877300 ms MarkObjects: 14.256800 ms  DeleteObjects: 0.097600 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: 'a63e2ff9e1844ce4725eeb224b7f3299') in 0.0017866 seconds
+Refreshing native plugins compatible for Editor in 5.55 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=7d6f26fbd47ced84a848c0d1b2bf224f): Total: 0.064 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=f817d7337103f3a4387e129e968686af): Total: 0.019 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.901 ms
+	Integration:            293.561 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.017 ms
+	Total Operation Time:   299.482 ms
+Unloading 164 unused Assets / (34.2 KB). Loaded Objects now: 11348.
+Memory consumption went from 285.5 MB to 285.4 MB.
+Total: 22.774300 ms (FindLiveObjects: 1.051000 ms CreateObjectMapping: 0.746500 ms MarkObjects: 20.571100 ms  DeleteObjects: 0.403700 ms)
+
+UA Settings repeat-build validation passed.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+FYP.UA.Editor.UASettingsSceneBuilder:BuildTwiceAndValidate () (at Assets/Script/Editor/UASettingsSceneBuilder.cs:135)
+
+(Filename: Assets/Script/Editor/UASettingsSceneBuilder.cs Line: 135)
+
+Batchmode quit successfully invoked - shutting down!
+Curl error 42: Callback aborted
+Killing ADB server in 0.0799459 seconds.
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Inori-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Inori channel disconnected successfully.
+AcceleratorClientConnectionCallback - disconnected - :0
+Cleanup mono
+Exiting batchmode successfully now!
+Exiting without the bug reporter. Application will terminate with return code 0

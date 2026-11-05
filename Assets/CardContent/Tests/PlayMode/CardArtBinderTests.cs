@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
@@ -180,6 +181,71 @@ namespace FYP.CardContent.Tests.PlayMode
             Assert.That(loader.TotalLoadCount, Is.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator Bind_same_loaded_address_keeps_the_existing_lease()
+        {
+            Sprite loaded = CreateSprite(Color.cyan);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject host, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            binder.Bind(image, "cards/reused");
+            loader.Succeed("cards/reused", loaded);
+            yield return WaitUntil(() => image.sprite == loaded);
+
+            binder.Bind(image, "cards/reused");
+
+            Assert.That(image.sprite, Is.SameAs(loaded));
+            Assert.That(loader.LoadCount("cards/reused"), Is.EqualTo(1));
+            Assert.That(loader.ReleaseCount, Is.Zero);
+            host.SetActive(false);
+            Assert.That(loader.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator Bind_same_in_flight_address_keeps_the_existing_request()
+        {
+            Sprite loaded = CreateSprite(Color.cyan);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject _, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            binder.Bind(image, "cards/pending");
+            object firstRequest = GetField(binder, "bindCancellation");
+            binder.Bind(image, "cards/pending");
+
+            Assert.That(
+                GetField(binder, "bindCancellation"),
+                Is.SameAs(firstRequest));
+            Assert.That(loader.LoadCount("cards/pending"), Is.EqualTo(1));
+            loader.Succeed("cards/pending", loaded);
+            yield return WaitUntil(() => image.sprite == loaded);
+        }
+
+        [UnityTest]
+        public IEnumerator Bind_same_address_retries_after_the_previous_load_failed()
+        {
+            Sprite loaded = CreateSprite(Color.cyan);
+            var loader = new DeferredSpriteLoader();
+            var provider = new CardSpriteProvider(loader);
+            (GameObject _, Image image, CardArtBinder binder) =
+                CreateBinder(provider, placeholder: null);
+
+            LogAssert.Expect(
+                LogType.Warning,
+                new Regex("Failed to load card art 'cards/retry': load failed"));
+            binder.Bind(image, "cards/retry");
+            loader.Fail("cards/retry", new InvalidOperationException("load failed"));
+            yield return WaitUntil(() => !binder.IsLoading);
+
+            binder.Bind(image, "cards/retry");
+            Assert.That(loader.LoadCount("cards/retry"), Is.EqualTo(2));
+            loader.Succeed("cards/retry", loaded, requestIndex: 1);
+            yield return WaitUntil(() => image.sprite == loaded);
+        }
+
         private (GameObject Host, Image Image, CardArtBinder Binder) CreateBinder(
             CardSpriteProvider provider,
             Sprite placeholder)
@@ -209,6 +275,15 @@ namespace FYP.CardContent.Tests.PlayMode
             FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, "Expected serialized/runtime field: " + name);
             field.SetValue(target, value);
+        }
+
+        private static object GetField(object target, string name)
+        {
+            FieldInfo field = target.GetType().GetField(
+                name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "Expected runtime field: " + name);
+            return field.GetValue(target);
         }
 
         private static IEnumerator WaitUntil(Func<bool> condition)
@@ -262,6 +337,12 @@ namespace FYP.CardContent.Tests.PlayMode
             {
                 loads[address][requestIndex]
                     .TrySetResult(new SpriteHandle(sprite));
+            }
+
+            public void Fail(string address, Exception exception,
+                int requestIndex = 0)
+            {
+                loads[address][requestIndex].TrySetException(exception);
             }
         }
     }

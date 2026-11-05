@@ -1,266 +1,255 @@
-### Task 2: Online Lobby 静态与运行时文案全英文
+### Task 2: Tutorial Step Model and Player Command Gate
 
 **Files:**
-- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
-- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
-- Modify: `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`
-- Modify: `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`
-- Modify: `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
-- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
-- Modify: `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs`
-- Modify: `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs`
-- Modify: `Assets/Script/Network/Online/UAOnlineSession.cs`
-- Modify: `Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs`
-- Modify: `Assets/Scenes/UA/UA Online Lobby.unity`
+- Create: `Assets/Script/Network/Domain/Tutorial/UATutorialStep.cs`
+- Create: `Assets/Script/Network/Domain/Tutorial/UATutorialDirector.cs`
+- Create: `Assets/Tests/EditMode/UATutorialDirectorTests.cs`
 
 **Interfaces:**
-- Consumes: 现有 `UAOnlineSessionState`、`UAOnlineErrorCode`、`UAOnlineRoomStatus` 和房间状态字符串。
-- Produces: Online Lobby 的稳定英文静态文字、运行时状态、区域、牌组验证与错误讯息；网络行为不变。
+- Consumes: `PlayerSnapshot`, `MatchCommand`, fixed definition ids from `UATutorialDeckOrder`.
+- Produces: `UATutorialDirector.View`, `TryContinue`, `EvaluatePlayerCommand`, `ObserveAcceptedSnapshot`, `NotifyRejected`, `RetryStep`.
+- Produces: immutable `UATutorialViewState` used by Host and Overlay.
 
-- [ ] **Step 1: 更新 Online Lobby 测试预期，形成 RED**
+- [ ] **Step 1: Write failing gate and progression tests**
 
-在 `UANetworkSceneBuilderTests` 把 Builder 恢复标题的预期与 finally 恢复值改为
-`Online lobby`。牌组名称 `牌组甲`／`牌组乙` 属于用户资料，可保留以证明用户输入不会被翻译。
-
-在 `UAOnlineSessionTests` 的错误映射 TestCase 使用：
+Cover these exact behaviors:
 
 ```csharp
-[TestCase(UAOnlineErrorCode.InitializationFailed, "Unable to initialize online services")]
-[TestCase(UAOnlineErrorCode.SignInFailed, "Anonymous sign-in failed")]
-[TestCase(UAOnlineErrorCode.QueryFailed, "Unable to retrieve the room list")]
-[TestCase(UAOnlineErrorCode.RoomClosed, "The room is closed")]
-[TestCase(UAOnlineErrorCode.RoomFull, "The room is full")]
-[TestCase(UAOnlineErrorCode.IncompatibleVersion, "Game or card data versions are incompatible")]
-[TestCase(UAOnlineErrorCode.RelayFailed, "Unable to create the Relay connection")]
-[TestCase(UAOnlineErrorCode.ConnectionFailed, "Unable to connect to the host")]
-[TestCase(UAOnlineErrorCode.Timeout, "Connection timed out")]
-[TestCase(UAOnlineErrorCode.HostLeft, "The host disconnected. The match has ended.")]
-[TestCase(UAOnlineErrorCode.ServiceUnavailable, "Online services are temporarily unavailable")]
-[TestCase(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid")]
-```
-
-在 `UAOnlineLobbyUITests` 精确替换：
-
-```text
-没有已储存的牌组 -> No saved decks
-正在连接线上服务 -> Connecting to online services
-无法初始化线上服务 -> Unable to initialize online services
-刷新 -> Refresh
-重试 -> Retry
-等待玩家 -> Waiting for player
-房间已经满员 -> The room is full
-无法取得房间列表 -> Unable to retrieve the room list
-自动（QoS） -> Automatic (QoS)
-验证牌组 -> Validating decks
-等待 Ready -> Waiting for ready
-房间状态更新中 -> Updating room status
-```
-
-把 `SharedRoomStatusIsDisplayedAsStableChinese` 改名为
-`SharedRoomStatusIsDisplayedAsStableEnglish`，并使用以下 source／expected：
-
-```csharp
-[TestCase("Host connected — waiting for opponent", "Waiting for opponent")]
-[TestCase("Connecting to host", "Connecting to host")]
-[TestCase("Opponent connected — validating deck", "Validating opponent deck")]
-[TestCase("Connected — waiting for host to validate deck", "Waiting for host deck validation")]
-[TestCase("Host ready — waiting for opponent", "Ready — waiting for opponent")]
-[TestCase("Ready — waiting for host", "Ready — waiting for host")]
-[TestCase("Opponent deck accepted", "Opponent deck accepted")]
-[TestCase("Deck accepted — ready available", "Deck accepted — ready is available")]
-[TestCase("Client ready", "Opponent is ready")]
-[TestCase("Both players ready — starting match", "Both players are ready — starting match")]
-[TestCase("Host authorized match — waiting for scene synchronization", "Waiting for battle scene synchronization")]
-[TestCase("Host scene failed to start — both players remain in room", "Battle scene failed to load. Please ready up again.")]
-[TestCase("Client disconnected", "Opponent disconnected")]
-[TestCase("Host disconnected", "Host disconnected")]
-[TestCase("untrusted SDK details", "Updating room status")]
-```
-
-同步把 `UANetworkBuildVerifierTests` 和 `UANetworkBootstrapTests` 的区域预期改为
-`Automatic (QoS)`，满员／关闭预期改为 `The room is full`／`The room is closed`。
-
-- [ ] **Step 2: 运行 Online 相关测试并确认 RED**
-
-Run:
-
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'Assembly-CSharp-Editor'
-```
-
-Expected: exit 非 0；失败由当前中文 Online Lobby／Session／Adapter 实际值与英文预期不一致导致。
-
-- [ ] **Step 3: 把 Online Lobby Builder 静态文字改为英文**
-
-在 `UANetworkSceneBuilder.BuildOnlineLobby` 使用以下精确 copy：
-
-```text
-线上大厅 -> Online lobby
-玩家名称 -> Player name
-牌组 -> Deck
-选择牌组 -> Select a deck
-房间名称 -> Room name
-我的房间 -> My room
-建立房间 -> Create room
-公开房间 -> Public rooms
-刷新 -> Refresh
-暂无房间 -> No rooms available
-房主 -> Host
-人数 -> Players
-状态 -> Status
-区域 -> Region
-等待房间 -> Waiting room
-自动分配 -> Automatic
-房间玩家 -> Room players
-等待玩家 -> Waiting for player
-等待准备 -> Waiting for ready
-准备 -> Ready
-离开房间 -> Leave room
-正在连接线上服务 -> Connecting to online services
-返回 -> Back
-```
-
-保留 GameObject 名称、布局、色彩与 Scene Build Settings 顺序不变。
-
-- [ ] **Step 4: 把 Session 与 Adapter 错误改为相同英文映射**
-
-在 `UAOnlineSession.Message` 与 `UgsOnlinePlatformAdapter.Message` 分别使用完整 switch：
-
-```csharp
-switch (code)
+[Test]
+public void FirstEnergyAllowsOnlyFirst069IntoEnergyLine()
 {
-    case UAOnlineErrorCode.InitializationFailed:
-        return "Unable to initialize online services";
-    case UAOnlineErrorCode.SignInFailed:
-        return "Anonymous sign-in failed";
-    case UAOnlineErrorCode.QueryFailed:
-        return "Unable to retrieve the room list";
-    case UAOnlineErrorCode.RoomClosed:
-        return "The room is closed";
-    case UAOnlineErrorCode.RoomFull:
-        return "The room is full";
-    case UAOnlineErrorCode.IncompatibleVersion:
-        return "Game or card data versions are incompatible";
-    case UAOnlineErrorCode.RelayFailed:
-        return "Unable to create the Relay connection";
-    case UAOnlineErrorCode.ConnectionFailed:
-        return "Unable to connect to the host";
-    case UAOnlineErrorCode.Timeout:
-        return "Connection timed out";
-    case UAOnlineErrorCode.HostLeft:
-        return "The host disconnected. The match has ended.";
-    case UAOnlineErrorCode.ServiceUnavailable:
-        return "Online services are temporarily unavailable";
-    case UAOnlineErrorCode.InvalidInput:
-        return "The name or deck is invalid";
-    default:
-        throw new ArgumentOutOfRangeException(nameof(code));
+    TutorialFixture fixture = TutorialFixture.AtFirstMain();
+    UATutorialDirector director = fixture.DirectorAt(
+        UATutorialStep.PlayFirstEnergy);
+    string target = fixture.Local.Hand.Cards.First(card =>
+        card.DefinitionId == UATutorialDeckOrder.Eva069).InstanceId;
+
+    Assert.That(director.EvaluatePlayerCommand(
+        new PlayCharacterCommand(target, CardZone.EnergyLine),
+        fixture.Snapshot).Allowed, Is.True);
+    Assert.That(director.EvaluatePlayerCommand(
+        new PlayCharacterCommand(target, CardZone.FrontLine),
+        fixture.Snapshot).Allowed, Is.False);
+    Assert.That(director.EvaluatePlayerCommand(
+        new AdvancePhaseCommand(), fixture.Snapshot).Allowed, Is.False);
+}
+
+[Test]
+public void RejectedCommandNeverAdvancesAndThirdRejectShowsRecovery()
+{
+    TutorialFixture fixture = TutorialFixture.AtFirstMain();
+    UATutorialDirector director = fixture.DirectorAt(
+        UATutorialStep.PlayFirstEnergy);
+
+    director.NotifyRejected();
+    director.NotifyRejected();
+    director.NotifyRejected();
+
+    Assert.That(director.CurrentStep,
+        Is.EqualTo(UATutorialStep.PlayFirstEnergy));
+    Assert.That(director.View.ShowRecovery, Is.True);
+    Assert.That(director.View.Feedback,
+        Is.EqualTo("Follow the highlighted step."));
 }
 ```
 
-同时把 Adapter 的 `Region` 常量改为 `Automatic (QoS)`，并把晚到 host-left fallback
-字符串改为 `The host disconnected. The match has ended.`。
+Also test all player-controlled transitions: two Continue steps, first energy, end first turn, second-turn move, second energy, attack, opponent first Pass Block, opponent Life selection, `No Block`, second `BeginBlockSelection`, and final `DeclareBlock`.
 
-- [ ] **Step 5: 把 Owner 与 Lobby View 运行时文案改为英文**
+- [ ] **Step 2: Run MatchCore tests and verify RED**
 
-`UAOnlineBootstrapRuntimeOwner` 使用以下精确文案：
+Use the Task 1 EditMode command.
 
-```text
-玩家- -> Player-
-无法初始化线上服务 -> Unable to initialize online services
-请先返回房间列表 -> Return to the room list first
-无法读取牌组 -> Unable to read the deck
-牌组有效 — {count} 张卡 -> Deck valid — {count} cards
-无法验证牌组 -> Unable to validate the deck
-离开房间超时或失败，正在重试 -> Leaving the room timed out or failed. Retrying.
-牌组无效 — {card} 最多可放 {count} 张 -> Deck invalid — {card} allows at most {count} copies
-牌组不符合规则 -> The deck does not meet the rules
-战斗场景网络组件不完整，对局已结束 -> Battle scene networking is incomplete. The match has ended.
-```
+Expected: compilation fails because tutorial step and director types are absent.
 
-`UAOnlineLobbyUI` 的一般 copy 使用：
+- [ ] **Step 3: Add the immutable tutorial view contract**
 
-```text
-刷新 -> Refresh
-重试 -> Retry
-没有已储存的牌组 -> No saved decks
-没有可加入的房间 -> No joinable rooms
-正在连接线上服务 -> Connecting to online services
-自动（QoS） -> Automatic (QoS)
-名称或牌组无效 -> The name or deck is invalid
-线上服务暂时不可用 -> Online services are temporarily unavailable
-```
-
-并替换状态方法：
+Define these exact enums and properties:
 
 ```csharp
-private static string RoomStatus(UAOnlineRoomStatus value) => value switch
+public enum UATutorialStep
 {
-    UAOnlineRoomStatus.Creating => "Creating",
-    UAOnlineRoomStatus.WaitingForPlayer => "Waiting for player",
-    UAOnlineRoomStatus.ValidatingDecks => "Validating decks",
-    UAOnlineRoomStatus.WaitingForReady => "Waiting for ready",
-    UAOnlineRoomStatus.InMatch => "In match",
-    _ => "Closing"
-};
+    BoardOverview,
+    PhaseOrder,
+    PlayFirstEnergy,
+    EndFirstTurn,
+    OpponentFirstTurn,
+    MoveToFront,
+    PlaySecondEnergy,
+    PlayerAttack,
+    OpponentDirectAttack,
+    ObserveDrawTrigger,
+    OpponentBlockAttack,
+    Complete,
+    Failed
+}
+
+public enum UATutorialTargetKind
+{
+    None,
+    ContinueButton,
+    PhaseBar,
+    HandCard,
+    EnergyLine,
+    FrontLine,
+    NextPhaseButton,
+    OpponentLife,
+    PassBlockButton,
+    LocalFrontCard
+}
 ```
+
+`UATutorialViewState` must expose `LessonNumber`, `LessonCount` (always 8), `Title`, `Body`, `Hint`, `TargetKind`, `TargetInstanceId`, `InputBlocked`, `ShowContinue`, `ShowRecovery`, `ShowPause`, and `ShowSummary` through constructor-only properties.
+
+Use this constructor signature so Tasks 4 and 6 consume one stable contract:
 
 ```csharp
-private static string SharedRoomStatus(string value) => value switch
+public UATutorialViewState(
+    int lessonNumber,
+    int lessonCount,
+    string title,
+    string body,
+    string hint,
+    UATutorialTargetKind targetKind,
+    string targetInstanceId,
+    bool inputBlocked,
+    bool showContinue,
+    bool showRecovery,
+    bool showPause,
+    bool showSummary)
+```
+
+Map internal steps to the eight displayed lessons exactly:
+
+| Internal step | Display lesson |
+|---|---:|
+| `BoardOverview` | 1 |
+| `PhaseOrder` | 2 |
+| `PlayFirstEnergy`, `EndFirstTurn` | 3 |
+| `OpponentFirstTurn` | 4 |
+| `MoveToFront` | 5 |
+| `PlaySecondEnergy`, `PlayerAttack` | 6 |
+| `OpponentDirectAttack`, `ObserveDrawTrigger` | 7 |
+| `OpponentBlockAttack`, `Complete` | 8 |
+
+Use these English view strings as the Director's source of truth:
+
+| Lesson | Title | Primary body |
+|---:|---|---|
+| 1 | `Win the Battle` | `Reduce your opponent's Life to zero. Your Front Line attacks and blocks; your Energy Line provides energy.` |
+| 2 | `Turn Phases` | `A turn follows Start, Movement, Main, Attack, then End. This game displays the automatic Start processing as Draw.` |
+| 3 | `AP and Energy` | `Play the highlighted character to your Energy Line. AP is spent; energy remains as a requirement.` |
+| 4 | `Opponent Turn` | `Opponent is taking a turn…` |
+| 5 | `Movement` | `Move the highlighted character to your Front Line. It will stop providing Energy Line energy.` |
+| 6 | `Main and Attack` | `Play one Energy Line character, then attack with the highlighted Active Front Line character.` |
+| 7 | `Trigger` | `Choose No Block to see a Trigger. This tutorial will activate the Draw Trigger for you.` |
+| 8 | `Block and BP` | `Block with the highlighted character. An attacker wins when its BP is greater than or equal to the blocker's BP.` |
+
+The default wrong-action feedback is `Follow the highlighted step.` and the inactivity hint is `Need a hint? Look for the highlighted card.`. `Complete` uses title `Tutorial Complete`.
+
+Define the decision result used by Host:
+
+```csharp
+public sealed class UATutorialCommandDecision
 {
-    "Not connected" => "Not connected",
-    "Host connected" or "Host connected — waiting for opponent" =>
-        "Waiting for opponent",
-    "Connecting to host" => "Connecting to host",
-    "Opponent connected — validating deck" => "Validating opponent deck",
-    "Connected — waiting for host to validate deck" =>
-        "Waiting for host deck validation",
-    "Host ready — waiting for opponent" => "Ready — waiting for opponent",
-    "Ready — waiting for host" => "Ready — waiting for host",
-    "Opponent deck accepted" => "Opponent deck accepted",
-    "Deck accepted — ready available" => "Deck accepted — ready is available",
-    "Client ready" => "Opponent is ready",
-    "Both players ready — starting match" =>
-        "Both players are ready — starting match",
-    "Host authorized match — waiting for scene synchronization" =>
-        "Waiting for battle scene synchronization",
-    "Host scene failed to start — both players remain in room" =>
-        "Battle scene failed to load. Please ready up again.",
-    "Client disconnected" => "Opponent disconnected",
-    "Host disconnected" => "Host disconnected",
-    "Client disconnected — waiting for reconnect" =>
-        "Opponent disconnected — waiting for reconnection",
-    "Connection interrupted — reconnecting" =>
-        "Connection interrupted — reconnecting",
-    "Restoring match" => "Restoring match",
-    "Reconnected" => "Reconnected",
-    "Host disconnected — match ended" =>
-        "Host disconnected — match ended",
-    "Reconnect timed out — match ended safely" =>
-        "Reconnection timed out — match ended safely",
-    "Host ended the match" => "Host ended the match",
-    "Validating decks" or "Waiting for ready" or "Waiting for player" => value,
-    _ => "Updating room status"
-};
+    private UATutorialCommandDecision(bool allowed, string feedback)
+    {
+        Allowed = allowed;
+        Feedback = feedback ?? string.Empty;
+    }
+
+    public bool Allowed { get; }
+    public string Feedback { get; }
+
+    public static UATutorialCommandDecision Allow() =>
+        new UATutorialCommandDecision(true, string.Empty);
+
+    public static UATutorialCommandDecision Deny(string feedback) =>
+        new UATutorialCommandDecision(false, feedback);
+}
 ```
 
-- [ ] **Step 6: 运行 Online 测试确认 GREEN**
+`UATutorialDirector()` starts at `BoardOverview`. Add an internal test constructor `UATutorialDirector(UATutorialStep initialStep)` and expose `CurrentStep`, `View`, `TryContinue(PlayerSnapshot)`, `EvaluatePlayerCommand(MatchCommand, PlayerSnapshot)`, `ObserveAcceptedSnapshot(PlayerSnapshot)`, `NotifyRejected()` and `RetryStep()`.
 
-Run:
+In `UATutorialDirectorTests.cs`, define the fixture used above in the same file:
 
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'Assembly-CSharp-Editor'
+```csharp
+private sealed class TutorialFixture
+{
+    private readonly MatchCommandProcessor processor = new();
+    private int action;
+
+    private TutorialFixture(MatchState state)
+    {
+        State = state;
+    }
+
+    public MatchState State { get; }
+    public PlayerSnapshot Snapshot => PlayerSnapshotBuilder.Build(
+        State, new PlayerId(0));
+    public PlayerStateSnapshot Local => Snapshot.Players.Single(player =>
+        player.Id == new PlayerId(0));
+
+    public static TutorialFixture AtFirstMain()
+    {
+        EvaRedDeckDefinition source = EvaRedFixture.CreateDeck();
+        var fixture = new TutorialFixture(MatchSetupEngine.CreateOrdered(
+            "tutorial-director",
+            UATutorialDeckOrder.CreatePlayerZero(source),
+            UATutorialDeckOrder.CreatePlayerOne(source), 12012));
+        fixture.Submit(0, new DecideMulliganCommand(false));
+        fixture.Submit(1, new DecideMulliganCommand(false));
+        fixture.Submit(0, new DecideExtraDrawCommand(false));
+        fixture.Submit(0, new AdvancePhaseCommand());
+        return fixture;
+    }
+
+    public UATutorialDirector DirectorAt(UATutorialStep step) =>
+        new UATutorialDirector(step);
+
+    private void Submit(int seat, MatchCommand command)
+    {
+        CommandResult result = processor.Process(State, new PlayerId(seat),
+            new MatchCommandEnvelope(State.MatchId,
+                $"fixture-{++action}", State.Revision, command));
+        Assert.That(result.Accepted, Is.True, result.Reason.ToString());
+    }
+}
 ```
 
-Expected: 两个命令 exit 0；输出对应 `tests passed:`，Online 文案断言全部通过。
+- [ ] **Step 4: Implement state-specific command matching**
 
-- [ ] **Step 7: 提交 Online Lobby 英文化**
+`EvaluatePlayerCommand` returns `UATutorialCommandDecision.Allow()` only for the exact command shape required by the current step. Use type checks plus instance id, target zone and target phase checks; do not reimplement costs.
+
+For example:
+
+```csharp
+private UATutorialCommandDecision EvaluatePlayFirstEnergy(
+    MatchCommand command, PlayerSnapshot snapshot)
+{
+    string target = FirstLocalCard(snapshot, CardZone.Hand,
+        UATutorialDeckOrder.Eva069);
+    return command is PlayCharacterCommand play &&
+           play.HandInstanceId == target &&
+           play.TargetZone == CardZone.EnergyLine
+        ? UATutorialCommandDecision.Allow()
+        : UATutorialCommandDecision.Deny(
+            "Follow the highlighted step.");
+}
+```
+
+`ObserveAcceptedSnapshot` advances only when its authoritative predicate is true. For example, `PlayFirstEnergy` requires local Energy Line to contain `EVA-1-069C`, AP to be 0, and phase to remain Main. Never advance based on an attempted command alone.
+
+- [ ] **Step 5: Run tests and verify GREEN**
+
+Run the Task 1 EditMode command.
+
+Expected: director tests pass; the full MatchCore assembly remains green.
+
+- [ ] **Step 6: Commit Task 2**
 
 ```powershell
-git add -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs' 'Assets/Script/UAOnlineBootstrapRuntimeOwner.cs' 'Assets/Script/Network/Online/UAOnlineSession.cs' 'Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs' 'Assets/Tests/PlayMode/UAOnlineSessionTests.cs' 'Assets/Tests/PlayMode/UANetworkBootstrapTests.cs' 'Assets/Scenes/UA/UA Online Lobby.unity'
-git commit -m "feat: make online lobby UI English"
+git add -- 'Assets/Script/Network/Domain/Tutorial/UATutorialStep.cs' 'Assets/Script/Network/Domain/Tutorial/UATutorialDirector.cs' 'Assets/Tests/EditMode/UATutorialDirectorTests.cs'
+git commit -m "feat: add tutorial lesson director"
 ```
 
 ---

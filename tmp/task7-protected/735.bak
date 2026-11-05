@@ -1,0 +1,179 @@
+### Task 2：以 TDD 扩展统一动画控制器
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Test: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: Task 1 的 Draw cue、`DestinationKey`、`RevealDestinationFace`。
+- Produces: `Enqueue(..., Action<UACombatAnimationCue> onCueCompleted = null)`，每张 Draw 完成后通知 Presenter。
+- Produces: `PlayDraw` 的 0.35 秒升起、0.60 秒弧线/翻面、0.55 秒缩入演出；总计 1.50 秒。
+
+- [ ] **Step 1：添加完整路径、对手卡背、多张顺序与 fallback 的失败测试**
+
+测试必须分别约束：完整代理路径在 1 秒前不完成、1.35–2.2 秒内完成；本地 cue 在飞行中段将移动代理 sprite 换为目标卡图；对手 cue 始终保留牌库卡背；两张 cue 的逐 cue 回调顺序与 destination key 一致；缺少任一代理时存在文字为 `DRAW!` 的 TMP 标签且同样等待约 1.5 秒。
+
+核心断言如下：
+
+```csharp
+Assert.That(controller.IsPlaying, Is.True);
+yield return new WaitForSecondsRealtime(0.8f);
+Image moving = canvas.GetComponentsInChildren<Image>(true)
+    .Single(image => image.name == "Combat Proxy deck-back:0");
+Assert.That(moving.sprite, Is.SameAs(faceSprite));
+Assert.That(completed, Is.False);
+
+while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
+    yield return null;
+Assert.That(Time.realtimeSinceStartup - startedAt,
+    Is.InRange(1.35f, 2.2f));
+Assert.That(completedKeys, Is.EqualTo(new[] { "instance:drawn" }));
+Assert.That(controller.LiveProxyCount, Is.Zero);
+```
+
+- [ ] **Step 2：运行测试并确认 RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: Draw cue 未进入 prepared sequence、没有 `PlayDraw` 与逐 cue 回调，新增测试失败。
+
+- [ ] **Step 3：加入 Draw 时长、逐 cue 回调与队列分支**
+
+在 Controller 中加入：
+
+```csharp
+private const float DrawLiftDuration = 0.35f;
+private const float DrawFlightDuration = 0.60f;
+private const float DrawSettleDuration = 0.55f;
+private const float DrawTotalDuration = DrawLiftDuration +
+    DrawFlightDuration + DrawSettleDuration;
+```
+
+`UACombatPreparedSequence` 新增 `Action<UACombatAnimationCue> CueCompletion`；`Enqueue` 在现有两个回调之后新增可选参数，并在每个 cue coroutine 返回后调用一次：
+
+```csharp
+internal void Enqueue(UACombatPreparedSequence sequence,
+    Action onCompleted = null,
+    Action onCancelled = null,
+    Action<UACombatAnimationCue> onCueCompleted = null)
+{
+    // 保留现有空序列、inactive、入队与 runner 逻辑。
+    sequence.Completion = onCompleted;
+    sequence.Cancellation = onCancelled;
+    sequence.CueCompletion = onCueCompleted;
+    queue.Enqueue(sequence);
+    if (runner == null)
+        runner = StartCoroutine(PlayQueue());
+}
+```
+
+在 `Prepare` 的保留条件加入 `Draw`，在 `PlayQueue` switch 加入：
+
+```csharp
+case UACombatAnimationCueType.Draw:
+    yield return PlayDraw(cue);
+    break;
+```
+
+并在 switch 后加入：
+
+```csharp
+current.CueCompletion?.Invoke(cue.Cue);
+```
+
+`TakeCompletion` 与 `TakeCancellation` 都必须清除 `CueCompletion`，防止取消后的 stale 回调。
+
+- [ ] **Step 4：实现 1.5 秒 Draw coroutine 与 fallback**
+
+`PlayDraw` 必须按 key 查找代理，不能依赖代理数量或顺序；若牌库或目标代理缺失，显示 `DRAW!` 并等待总时长：
+
+```csharp
+private IEnumerator PlayDraw(UACombatPreparedCue prepared)
+{
+    UACombatVisualProxy deck = prepared.Proxies.FirstOrDefault(proxy =>
+        proxy.Key == "deck-back:" + prepared.Cue.AttackingPlayer.Value);
+    UACombatVisualProxy target = prepared.Proxies.FirstOrDefault(proxy =>
+        string.Equals(proxy.Key, prepared.Cue.DestinationKey,
+            StringComparison.Ordinal));
+    var color = new Color(0.35f, 0.86f, 1f, 1f);
+    if (deck?.Rect == null || target?.Rect == null)
+    {
+        StartCoroutine(Flash(Vector2.zero, color));
+        StartCoroutine(Popup("DRAW!", Vector2.zero, color,
+            DrawTotalDuration));
+        yield return Animate(DrawTotalDuration, _ => { });
+        yield break;
+    }
+
+    deck.Rect.gameObject.SetActive(true);
+    target.Rect.gameObject.SetActive(false);
+    Vector2 start = deck.Rect.anchoredPosition;
+    Vector2 destination = target.Rect.anchoredPosition;
+    Vector3 startScale = deck.Rect.localScale;
+    Vector3 destinationScale = target.Rect.localScale;
+    Sprite back = deck.Image.sprite;
+    Sprite face = target.Image.sprite;
+    float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat
+        ? 1f : -1f;
+    Vector2 lifted = start + Vector2.up * (55f * direction);
+
+    yield return Animate(DrawLiftDuration, t =>
+    {
+        deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            start, lifted, EaseOut(t));
+        deck.Rect.localScale = Vector3.LerpUnclamped(
+            startScale, startScale * 1.12f, EaseOut(t));
+    });
+
+    bool faceApplied = false;
+    yield return Animate(DrawFlightDuration, t =>
+    {
+        Vector2 linear = Vector2.LerpUnclamped(lifted, destination,
+            EaseOut(t));
+        deck.Rect.anchoredPosition = linear + Vector2.up *
+            (direction * Mathf.Sin(t * Mathf.PI) * 105f);
+        if (prepared.Cue.RevealDestinationFace)
+        {
+            if (!faceApplied && t >= 0.5f)
+            {
+                deck.Image.sprite = face;
+                faceApplied = true;
+            }
+            float width = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * t));
+            deck.Rect.localScale = new Vector3(
+                startScale.x * 1.12f * width,
+                startScale.y * 1.12f,
+                startScale.z);
+        }
+        else
+        {
+            deck.Image.sprite = back;
+        }
+    });
+
+    yield return Animate(DrawSettleDuration, t =>
+    {
+        deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
+            deck.Rect.anchoredPosition, destination, EaseOut(t));
+        deck.Rect.localScale = Vector3.LerpUnclamped(
+            startScale * 1.06f, destinationScale, EaseOut(t));
+        deck.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
+    });
+    deck.Rect.gameObject.SetActive(false);
+}
+```
+
+- [ ] **Step 5：运行测试、检查无战斗动画回归并提交 Task 2**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check
+git add -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs
+git commit -m "feat: animate draw cues through combat queue"
+```
+
+Expected: 新增 Draw 测试与既有 Attack/Block/LifeDamage 测试全部通过，0 failed。
+

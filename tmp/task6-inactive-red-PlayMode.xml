@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="11" result="Failed(Child)" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.5727376">
+  <test-suite type="TestSuite" id="2157" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.572738" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2149" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="993" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.549010" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36008" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2150" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="993" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.534830" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2151" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="993" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.518725" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2152" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="993" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.504831" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2153" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="993" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.490694" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2108" name="UATutorialBootstrapRuntimeOwnerTests" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" testcasecount="11" result="Failed" site="Child" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.471860" total="11" passed="9" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2117" name="BattleLoadReplacesAuthorityAndRestartDisposesHost" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.BattleLoadReplacesAuthorityAndRestartDisposesHost" methodname="BattleLoadReplacesAuthorityAndRestartDisposesHost" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1967041862" result="Failed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.262721" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests+<BattleLoadReplacesAuthorityAndRestartDisposesHost>d__11.MoveNext () [0x00103] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialBootstrapRuntimeOwnerTests.cs:225
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2119" name="BootstrapShowsExactPreparingCopyAndBindsBackOnce" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.BootstrapShowsExactPreparingCopyAndBindsBackOnce" methodname="BootstrapShowsExactPreparingCopyAndBindsBackOnce" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="225401283" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.011252" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2114" name="ExitLoadsMainMenuAndDisposesOwner" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.ExitLoadsMainMenuAndDisposesOwner" methodname="ExitLoadsMainMenuAndDisposesOwner" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="2077978134" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.004843" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2111" name="InvalidDeckDoesNotLoadBattle" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.InvalidDeckDoesNotLoadBattle" methodname="InvalidDeckDoesNotLoadBattle" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1921011303" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.007386" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Tutorial could not be prepared: The EVA tutorial deck is invalid.
+]]></output>
+                </test-case>
+                <test-case id="2118" name="MissingBattlePresentersDisableAuthorityAndClearDisposedHost" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.MissingBattlePresentersDisableAuthorityAndClearDisposedHost" methodname="MissingBattlePresentersDisableAuthorityAndClearDisposedHost" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="2135089912" result="Failed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.006712" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests+<MissingBattlePresentersDisableAuthorityAndClearDisposedHost>d__12.MoveNext () [0x000fd] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialBootstrapRuntimeOwnerTests.cs:267
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2110" name="MissingDeckDoesNotLoadBattle" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.MissingDeckDoesNotLoadBattle" methodname="MissingDeckDoesNotLoadBattle" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1168562978" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.003423" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Tutorial could not be prepared: Tutorial resources are missing.
+]]></output>
+                </test-case>
+                <test-case id="2112" name="RestartCreatesNewMatchAndReloadsBattle" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.RestartCreatesNewMatchAndReloadsBattle" methodname="RestartCreatesNewMatchAndReloadsBattle" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1941773905" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.009775" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2116" name="RestartFailureClearsPreviousSetupAndHost" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.RestartFailureClearsPreviousSetupAndHost" methodname="RestartFailureClearsPreviousSetupAndHost" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="2055144429" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:52Z" duration="0.003729" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Tutorial could not be prepared: Tutorial resources are missing.
+]]></output>
+                </test-case>
+                <test-case id="2113" name="RestartUsesValidatedProductionDeckAfterBootstrapDatabaseIsDestroyed" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.RestartUsesValidatedProductionDeckAfterBootstrapDatabaseIsDestroyed" methodname="RestartUsesValidatedProductionDeckAfterBootstrapDatabaseIsDestroyed" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1311597653" result="Passed" start-time="2026-10-29 11:57:52Z" end-time="2026-10-29 11:57:53Z" duration="0.121843" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2115" name="StartAfterExitDoesNotPrepareOrLoadBattle" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.StartAfterExitDoesNotPrepareOrLoadBattle" methodname="StartAfterExitDoesNotPrepareOrLoadBattle" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1918103118" result="Passed" start-time="2026-10-29 11:57:53Z" end-time="2026-10-29 11:57:53Z" duration="0.001627" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2109" name="ValidDeckCreatesOrderedStartedMatchAndLoadsBattle" fullname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests.ValidDeckCreatesOrderedStartedMatchAndLoadsBattle" methodname="ValidDeckCreatesOrderedStartedMatchAndLoadsBattle" classname="FYP.UA.Networking.Tests.UATutorialBootstrapRuntimeOwnerTests" runstate="Runnable" seed="1543977521" result="Passed" start-time="2026-10-29 11:57:53Z" end-time="2026-10-29 11:57:53Z" duration="0.004250" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,64 @@
+# Public Network Task 5 report
+
+Status: DONE_WITH_CONCERNS.
+Commit: `5145f6e9` (`feat: connect online rooms to shared match flow`).
+
+## TDD evidence
+
+- Standard RED: `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` with host licensing access. `TestResults-PlayMode.xml`: 847 total, 842 passed, 5 failed. Failures were the new 2/2 membership, unlisted Join, automatic reconnect, locked-match reconnect, and HostLeft reconnect assertions. The first sandbox run reached only Unity licensing and was not counted as RED.
+- Focused owner RED: `Logs/public-network-task-5-owner-red2.xml`, 1 failed because `UAOnlineBootstrapRuntimeOwner` did not exist. An earlier attempt had a test assembly compile error from directly referencing `Assembly-CSharp`; the test was corrected to discover the type at runtime before recording RED.
+- Focused display-name RED: `Logs/public-network-task-5-name-red.xml`, 1 failed because `TrySetDisplayName` did not exist.
+- Focused OnlineSession GREEN after initial implementation: `Logs/public-network-task-5-session-green.xml`, 40/40.
+- First full Networking GREEN: `TestResults-PlayMode.xml`, 849/849, including `RealNgoHostDropDuringMatchEndsClientWithoutMigration`.
+- Focused regression after replacing polling with direct task await: `Logs/public-network-task-5-session-final.xml`, 37/40. Three reconnect tests caught a synchronous SDK completion race in the public wait method. After the minimal correction: `Logs/public-network-task-5-session-final2.xml`, 40/40.
+- Final standard Networking PlayMode GREEN after the race correction and UGS cleanup adjustment: `TestResults-PlayMode.xml`, 849 total, 849 passed, 0 failed, 0 skipped. The 2/2 Join, HostLeft, owner Leave ordering, and `RealNgoHostDropDuringMatchEndsClientWithoutMigration` cases all passed.
+
+## Files
+
+- `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs` and `.meta`: scene owner, exact compatibility key, one generated display name per process, deck loading/validation, session exposure, external reconnect binding, battle-scene binding, and asynchronous Leave-before-Dispose/menu navigation. No Task 6 UI placeholder.
+- `Assets/Script/Network/Online/UAOnlineSession.cs`: Browsing-only display-name change; joinable listed-room preflight; successful 2/2 membership acceptance with ID/compatibility/status checks; one automatic reconnect flow preserving the same room/coordinator and reporting stable errors.
+- `Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs`: maps a deleted room during reconnect to HostLeft and treats already-gone sessions as successful cleanup on Leave.
+- `Assets/Script/Network/Transport/UALanConnectionService.cs`: rebinds NGO message handlers to the connected client after Sessions reconnect. Attached online transport never owns NGO shutdown.
+- `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`: Join preflight and 2/2, same bridge and callback ordering, HostLeft cleanup, owner menu order, display-name restriction.
+- Existing `UAReconnectTests` and the real NGO host-drop acceptance test remain unchanged; the full Networking suite executes them.
+
+## Lifecycle and scope review
+
+- Join checks the selected `Rooms` item with `CanJoin` before calling the SDK. Once the SDK grants membership, a 2/2 count is valid because the client occupies the second seat. SDK capacity remains authoritative.
+- Client disconnect starts one flow: Reconnecting → Sessions reconnect → rehook the existing NGO connection and room bridge → InRoom. The room bridge and coordinator are retained, so their reconnect token, last revision, and private Snapshot/EffectSession recovery remain authoritative. HostLeft clears membership and returns Browsing. No host migration was added.
+- Return to menu awaits `LeaveAsync`, then disposes binding/session and loads `UA Main Menu`. Destruction also awaits Leave before Dispose. No direct Online NGO Shutdown call was added.
+- Staging/commit scope is limited to the brief's files plus the generated owner `.meta`; protected dirty assets, scenes, generated tests, logs, solution, and progress files are left untouched.
+
+## Concerns
+
+- The owner is intentionally not scene-wired to a typed `UAOnlineLobbyUI` until Task 6 creates that component. A live two-player UGS smoke test remains needed after Task 6 scene/UI wiring.
+- Forced destruction with failed UGS Leave is handled by the reviewer follow-up below; the remaining operational concern is that a persistent UGS failure still needs a later explicit retry or a new owner startup.
+
+## Reviewer follow-up: reconnect ownership and forced destruction
+
+The reviewer identified two Important lifecycle issues in commit `5145f6e9`. This follow-up changes only `UAOnlineSession.cs`, `UAOnlineBootstrapRuntimeOwner.cs`, and `UAOnlineSessionTests.cs`.
+Follow-up commit: `536fe66a` (`fix: serialize reconnect and preserve destroy cleanup`).
+
+Focused RED used Unity 6000.3.9f1 with `-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UAOnlineSessionTests`; result and log were `Logs/public-network-task-5-review-red.xml` and `.log`. Unity exit code 2; 43 total, 40 passed, 3 failed. The observer calling `ReconnectAsync` synchronously got no task; observer Leave let reconnect finish before Leave; and forced owner destruction logged the expected Leave failure before the test could inspect ownership. After `LogAssert.Expect`, the owner-only run with `-testFilter FYP.UA.Networking.Tests.UAOnlineSessionTests.DestroyedOwnerRetainsFailedLeaveForExplicitRetry` (result `Logs/public-network-task-5-review-owner-red.xml`) exited 2, 1 failed at the absent pending-cleanup property. A fourth owner boundary test, `EmptyReplacementOwnerCannotErasePendingCleanup`, ran with the same command shape and `Logs/public-network-task-5-review-replacement-red.xml`; exit 2, 1 failed because an empty replacement erased pending cleanup.
+
+The minimal implementation gives `TryBeginReconnect` a task completion source and cancellation owner before publishing Reconnecting. A synchronous observer can await the task. Observer Leave cancels it; reconnect waits for the Leave task and never starts the Sessions SDK afterward. Pre-entry errors now raise the stable connection error and call Leave for cleanup; entry errors continue through existing translation and cleanup. The same room/coordinator retains reconnect token and snapshot revision.
+
+For forced destruction, one static pending session and one in-flight cleanup task own the membership independently of the destroyed Unity object. `OnDestroy` transfers the session before awaiting Leave. Failure keeps that session reachable; `RetryPendingCleanupAsync` or the next owner's Start retries the same Leave. Only successful Leave disposes and clears it. An owner with no session cannot erase the handoff. Normal ReturnToMainMenu still keeps its live owner on Leave failure for explicit retry.
+
+Focused GREEN used the class filter above with `Logs/public-network-task-5-review-green.xml` and `.log`: Unity exit 0, 44/44 passed.
+
+The first post-review standard full Networking command exited 1: `TestResults-PlayMode.xml` recorded 853 total, 850 passed, 3 failed. Failures were `UACombatAnimationTests.SurvivingBlockPairReturnsToOriginalPositions` (position assertion), `UALanFullMatchAcceptanceTests.AllowedInjectedSocketSeamCompletesFaultedLanMatch` (unhandled NullReferenceException plus teardown destroyed-object error), and `UALanFullMatchAcceptanceTests.DamageTwoThenImpactOneChoosesOneOriginalLifeAfterWonBlock` (privacy assertion). All new OnlineSession tests and `RealNgoHostDropDuringMatchEndsClientWithoutMigration` passed. The failures ran before the OnlineSession class. Log: `Logs/UnityTests-PlayMode-20261022T010211374Z.log`.
+
+A focused run of those three failures plus the real NGO Host Drop used a semicolon-separated `-testFilter` of their exact full names and `Logs/public-network-task-5-review-failure-focus.xml`: Unity exit 2, 4 total, 3 passed, 1 failed. Both LAN tests and Host Drop passed; the animation test failed this time with a destroyed `RectTransform` reference. The animation test executed first. This variance and execution order keep those failures outside the three-file Task 5 correction scope.
+
+The second standard full Networking command exited 0 and printed `Unity PlayMode tests passed: 853`. `TestResults-PlayMode.xml` confirms 853 total, 853 passed, 0 failed/skipped. All four reviewer regressions and `RealNgoHostDropDuringMatchEndsClientWithoutMigration` passed. Log: `Logs/UnityTests-PlayMode-20261022T011047641Z.log`. `git diff --check` on the three authorized files passed (Git printed only line-ending conversion warnings).
+
+## Reviewer follow-up: synchronous InRoom reconnect reentrancy
+
+The reviewer found that synchronous SDK/bridge completion publishes `InRoom` before the first reconnect task and cancellation owner are released. An `InRoom` observer could start a second reconnect and overwrite those owners, potentially cleaning up the successful room. Commit `9b43ea9b` (`fix: block reentrant online reconnect`) changes only `UAOnlineSession.cs` and `UAOnlineSessionTests.cs`.
+
+TDD RED: `TestResults-Task5-Reentrant-RED.xml`, Unity exit 2, 1 failed/0 passed. `InRoomObserverCannotRestartSynchronousReconnect` failed on `Expected: False; But was: True`. The first sandboxed Unity attempt crashed during Licensing Client initialization before executing tests and was not counted as RED; the recorded RED used host licensing access.
+
+The minimal guard rejects `TryBeginReconnect` while either the existing cancellation owner remains or its task has not completed. Ownership remains published through the `InRoom` observer notification. The test uses a synchronously completing fake platform/bridge and checks that the observer cannot restart, the SDK is called once, the first task succeeds, and the same room remains `InRoom` without Leave or bridge disposal.
+
+Focused OnlineSession GREEN: `TestResults-Task5-Reentrant-Focused-GREEN.xml`, Unity exit 0, 45/45. Full Networking PlayMode GREEN: `TestResults-Task5-Reentrant-Networking-GREEN.xml`, Unity exit 0, 854/854, 0 failed/skipped. `git diff --check` on the two product files passed with line-ending conversion warnings only; the commit contains only those files. Existing dirty scenes, assets, generated results, and progress were not staged.

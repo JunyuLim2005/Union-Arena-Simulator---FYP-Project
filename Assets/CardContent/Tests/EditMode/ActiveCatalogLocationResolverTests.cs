@@ -53,6 +53,26 @@ namespace FYP.CardContent.Tests.EditMode
                 out _), Is.False);
         }
 
+        [Test]
+        public void Version_changes_only_when_the_active_locator_changes()
+        {
+            var first = new FakeLocator("first", Location("first"));
+            var second = new FakeLocator("second", Location("second"));
+            var resolver = new ActiveCatalogLocationResolver();
+
+            Assert.That(resolver.Version, Is.Zero);
+            resolver.Activate(first);
+            Assert.That(resolver.Version, Is.EqualTo(1));
+            resolver.Activate(first);
+            Assert.That(resolver.Version, Is.EqualTo(1));
+            resolver.Activate(second);
+            Assert.That(resolver.Version, Is.EqualTo(2));
+            resolver.Deactivate(first);
+            Assert.That(resolver.Version, Is.EqualTo(2));
+            resolver.Deactivate(second);
+            Assert.That(resolver.Version, Is.EqualTo(3));
+        }
+
         private static IResourceLocation Location(string id)
         {
             return new ResourceLocationBase(

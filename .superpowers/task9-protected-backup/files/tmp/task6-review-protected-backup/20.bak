@@ -1,0 +1,198 @@
+### Task 2: Preserve trigger deferral across confirmation and Active Target snapshots
+
+**Files:**
+- Modify: `Assets/Tests/EditMode/AttackResolutionTests.cs:766-833,2467-2511,2657-2709`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs:3350-3439,3434-3715`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs:450-455,610-620`
+
+**Interfaces:**
+- Consumes: `PlayerSnapshot.PendingTriggerCheck`, `PlayerSnapshot.PendingEffectSession`, `UATriggerEngine.LifeCardSidelineRuleId`, and `UATriggerEngine.LifeTriggerActivationRuleId`.
+- Produces: `IsLifeTriggerFlow(PlayerSnapshot)` and `ShouldDeferLifeTriggerPanel(PlayerSnapshot)`; the existing deferred sequence is retained through immediate confirmation and releases the latest Active Trigger target panel when animation completes.
+
+- [ ] **Step 1: Lock the authoritative cross-player ordering**
+
+Add this characterization test to `AttackResolutionTests`:
+
+```csharp
+[Test]
+public void ActiveTriggerFinishesBeforeOpposingAttackEndDecisionOpens()
+{
+    var rule = new AttackEndProbeRule();
+    var registry = new EvaRedRuleRegistry(
+        new EvaRedCardRule[] { rule });
+    var commandProcessor = new MatchCommandProcessor(registry);
+    MatchState state = CreateAttackMatch();
+    state.ActivePlayer = new PlayerId(1);
+    ReplaceLifeWithTrigger(state, 0, TriggerKind.Active);
+    CardState target = AddFrontCharacter(
+        state, 0, "active-trigger-target", 1000);
+    state.Player(0).FrontLine.Remove(target);
+    target.Zone = CardZone.EnergyLine;
+    target.Slot = 0;
+    state.Player(0).EnergyLine.Add(target);
+    CardState attacker = AddFrontCharacter(state, 1,
+        "attack-end-attacker", 3000,
+        cardId: AttackEndProbeRule.ProbeCardId);
+
+    Assert.That(Process(commandProcessor, state, new PlayerId(1),
+        "cross-player-attack",
+        new DeclareAttackCommand(attacker.TopInstanceId)).Accepted, Is.True);
+    EffectSessionState life = state.PendingEffectSession;
+    Assert.That(Process(commandProcessor, state, new PlayerId(1),
+        "cross-player-life", new SelectLifeCardsCommand(life.Id,
+            new[] { life.CandidateTokens.Single() })).Accepted, Is.True);
+    EffectSessionState choose = state.PendingEffectSession;
+    Assert.That(Process(commandProcessor, state, new PlayerId(0),
+        "cross-player-choose", new ChooseCardsCommand(choose.Id,
+            new[] { choose.CandidateTokens.Single() })).Accepted, Is.True);
+    EffectSessionState confirm = state.PendingEffectSession;
+    Assert.That(Process(commandProcessor, state, new PlayerId(0),
+        "cross-player-confirm", new ChooseOptionCommand(confirm.Id,
+            confirm.CandidateTokens.Single())).Accepted, Is.True);
+
+    EffectSessionState active = state.PendingEffectSession;
+    Assert.That(active.Kind,
+        Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
+    Assert.That(active.Owner, Is.EqualTo(new PlayerId(0)));
+    Assert.That(state.PendingAttackEndQueue, Is.Null);
+
+    Assert.That(Process(commandProcessor, state, new PlayerId(0),
+        "cross-player-active", new ResolveTriggerTargetCommand(active.Id,
+            active.TokenFor(target.TopInstanceId))).Accepted, Is.True);
+
+    Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
+    Assert.That(state.PendingEffectSession.RuleId,
+        Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
+    Assert.That(state.PendingEffectSession.Owner,
+        Is.EqualTo(new PlayerId(1)));
+}
+```
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Expected: PASS. This proves the authoritative engine already waits for Player 0 and resumes Player 1's Attack End queue only after target resolution; the remaining defect is presentation arbitration.
+
+- [ ] **Step 2: Add a failing PlayMode transition test**
+
+Add this test beside the existing deferred-life-trigger tests:
+
+```csharp
+[UnityTest]
+public IEnumerator ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation()
+{
+    return CheckDeferredLifeTrigger(
+        confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId,
+        targetRuleId: nameof(EffectSessionKind.ActiveTriggerTarget));
+}
+```
+
+Add `string targetRuleId = null` to the end of `CheckDeferredLifeTrigger` parameters. In its `confirmationRuleId != null` branch, immediately after the existing confirmation assertions, add:
+
+```csharp
+if (targetRuleId != null)
+{
+    var target = new EffectSessionSnapshot("active-trigger-target",
+        targetRuleId, "life-card", new PlayerId(1), 0,
+        "legacy", EffectChoiceKind.Cards, 1, 1, false,
+        null, new[]
+        {
+            new EffectSessionCandidateSnapshot(
+                "friendly-target", "DEF/friendly", "Friendly")
+        });
+    PlayerSnapshot targetSnapshot = Snapshot(revision++,
+        Player(0, front: Zone(attacker)),
+        Player(1, revealed: Zone(revealedCard)), attack,
+        AttackStep.TriggerCheck, selectedTrigger, target);
+
+    presenter.ApplySnapshot(targetSnapshot);
+
+    Assert.That(optionView.IsOpen, Is.False,
+        "The consumed activation confirmation must close.");
+    Assert.That(cardView.IsOpen, Is.False,
+        "The target Panel must remain behind the active damage sequence.");
+    float targetDeadline = Time.realtimeSinceStartup + 5f;
+    while (controller.IsPlaying &&
+        Time.realtimeSinceStartup < targetDeadline)
+        yield return null;
+    Assert.That(controller.IsPlaying, Is.False);
+    Assert.That(cardView.IsOpen, Is.True,
+        "Animation completion must present the latest Active Trigger target.");
+    Assert.That(cardView.Request.SessionId, Is.EqualTo(target.Id));
+    Assert.That(cardView.InteractionEnabled, Is.True);
+    yield break;
+}
+```
+
+Keep the existing confirmation-only assertions and `yield break` after this new conditional.
+
+- [ ] **Step 3: Run the PlayMode assembly and verify RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL at “The target Panel must remain behind the active damage sequence.” The current code clears `deferredTriggerSequence` when the activation-confirmation snapshot arrives, so the target panel is opened under the combat overlay and cannot be restored authoritatively at animation completion.
+
+- [ ] **Step 4: Split flow retention from panel-delay policy**
+
+In `UABattlePresenter.ApplySnapshot`, replace the current life-trigger checks with:
+
+```csharp
+if (!IsLifeTriggerFlow(snapshot))
+    deferredTriggerSequence = null;
+bool deferTriggerPanel = !recovery &&
+    ShouldDeferLifeTriggerPanel(snapshot) &&
+    (startsLifeDamageAnimation || deferredTriggerSequence != null);
+if (startsLifeDamageAnimation && deferTriggerPanel)
+    deferredTriggerSequence = preparedAnimation;
+```
+
+Replace `IsLifeTriggerSession` with these two helpers:
+
+```csharp
+private static bool IsLifeTriggerFlow(PlayerSnapshot snapshot)
+{
+    return snapshot?.PendingTriggerCheck != null &&
+        snapshot.PendingEffectSession != null;
+}
+
+private static bool ShouldDeferLifeTriggerPanel(PlayerSnapshot snapshot)
+{
+    if (!IsLifeTriggerFlow(snapshot))
+        return false;
+
+    string ruleId = snapshot.PendingEffectSession.RuleId;
+    return ruleId != UATriggerEngine.LifeCardSidelineRuleId &&
+        ruleId != UATriggerEngine.LifeTriggerActivationRuleId;
+}
+```
+
+This preserves the running sequence while the yes/no confirmation opens immediately, then defers the next target-selection panel and replays only the latest authoritative session after animation.
+
+- [ ] **Step 5: Run the PlayMode assembly and verify GREEN**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: PASS. Existing confirmation tests must continue to prove that the yes/no panel opens immediately, while the new Active Trigger target test proves the target panel opens exactly after animation.
+
+- [ ] **Step 6: Confirm the existing Attack End ownership regression remains green**
+
+Inspect the same PlayMode result for `AttackEndActivationUsesEnglishYesNoAndRecovers`. It must pass its assertion that changing the session owner away from the local player closes the Attack End dialog. No additional presenter state or timeout is added.
+
+- [ ] **Step 7: Commit Task 2**
+
+```powershell
+git add -- 'Assets/Tests/EditMode/AttackResolutionTests.cs' 'Assets/Tests/PlayMode/UACombatAnimationTests.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs'
+git commit -m "fix: defer active trigger target through damage animation"
+```
+

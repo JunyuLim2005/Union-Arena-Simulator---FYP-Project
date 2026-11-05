@@ -1,0 +1,21 @@
+param([Parameter(Mandatory=$true)][string]$RunName, [string]$Platform='EditMode', [string]$AssemblyNames='', [string]$ExecuteMethod='', [string]$TestFilter='')
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-5'
+$editor = 'D:\Unity\6000.3.9f1\Editor\Unity.exe'
+$arguments = @('-batchmode', '-nographics', '-projectPath', $projectPath)
+if ($ExecuteMethod) { $arguments += @('-executeMethod', $ExecuteMethod, '-quit') }
+else {
+ $arguments += @('-runTests','-testPlatform',$Platform,'-testResults',(Join-Path $taskRoot ($RunName + '.xml')))
+ if ($AssemblyNames) { $arguments += @('-assemblyNames',$AssemblyNames) }
+ if ($TestFilter) { $arguments += @('-testFilter',$TestFilter) }
+}
+$arguments += @('-logFile',(Join-Path $taskRoot ($RunName + '.log')))
+$commandLine = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+$started = [DateTime]::UtcNow.ToString('o')
+$process = Start-Process -FilePath $editor -ArgumentList $commandLine -WindowStyle Hidden -PassThru
+[pscustomobject]@{Pid=$process.Id; Started=$started; Editor=$editor; Arguments=$arguments} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot ($RunName + '-command.json'))
+$process.WaitForExit()
+[pscustomobject]@{Pid=$process.Id; ExitCode=$process.ExitCode; Finished=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskRoot ($RunName + '-exit.json'))
+Write-Output ('Unity exit: ' + $process.ExitCode)
+if ($process.ExitCode -ne 0) { exit $process.ExitCode }

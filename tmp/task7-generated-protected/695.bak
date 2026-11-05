@@ -1,0 +1,35 @@
+# Task 6 实施报告：Battle Scene 折叠面板接线
+
+## 实现与范围
+
+- 功能提交：`e5b8a7d30e6fdb7e02ad88c164bc81baaa5f64fa`（`build: wire collapsible battle panels`），仅含下述六个文件。
+- 从 `3c234cd8` 起，Builder 为选择 Modal、选项 Modal 与独立 `Effect Session Root` 幂等接入三个 authored `UACollapsiblePanel`，各有 Minimize 与状态条；新增只读 Inspector 专用 Modal，并把同一 Inspector 绑定给 Presenter 和两侧 Zone Panel。
+- Verifier 检查面板数量与引用、Inspector 唯一性和独立性、只读子树不含命令/折叠组件，以及常驻 HUD 不误接折叠组件。新增仅操作 Battle Scene 的 `EnsureBattlePanelsTwiceAndValidate()`。
+- 六个功能文件为 Battle Scene、Builder、Verifier、两份对应 Editor 测试，以及经额外授权适配独立 Modal 的 `UABattlePresenterTests.cs`。既有 `UACollapsiblePanel` 组件文件未修改；其他用户改动未纳入提交。
+
+## 验证证据
+
+- RED：Builder 新增断言 0/1，Verifier 新增断言 0/11；GREEN：Builder 1/1，Verifier 11/11。
+- 完整 EditMode：914/914，通过，0 失败、0 跳过（`C:\Users\Inori\AppData\Local\Temp\task6-editmode-final.xml`）。完整 `FYP.UA.Networking.Tests` PlayMode：749/749，通过，0 失败、0 跳过（`C:\Users\Inori\AppData\Local\Temp\task6-networking-playmode-final.xml`）；受影响聚焦 PlayMode：5/5。
+- Network Verifier 退出码 0，日志含 `UA_NETWORK_BUILD_VERIFY_OK`。`EnsureBattlePanelsTwiceAndValidate` 成功；第三次运行前后 Battle Scene SHA256 均为 `FF82E62349A5E9000FCF38036D24BCAF0162974A1DD509F3B4E2B161EC5392C6`。Builder 后续把场景默认文案改为 `Energy: `，最终场景 SHA256 为 `E262F20EA52E993438EBE42BD2E8BFB69FD35551D2395027A43F3A7A6142AA60`。
+- Windows64 Player 构建日志 `Logs/WindowsPlayer-CollapsiblePanels.log` 明确记载 `Build Finished, Result: Success.` 与最终 return code 0；`Builds/Windows/FYP.exe` 存在。日志未检出 `error CS...` 或 Build Failed。既有 TMP 过时 API 警告和 Unity 云服务连接超时未导致构建失败。
+- 六目标路径 `git diff --check` 无错误。构建后复查场景、测试结果和授权文件差异。构建期间产生的零字节、无持有进程 `.git/index.lock` 经核实后单独移除。
+
+## 待人工验收
+
+尚未完成 1920×1080、1600×900 与窗口缩放下的实际交互/动画验收；须逐项检查 Task 6 brief 第 7 步，包括各种操作的 Minimize、收缩期间只读限制、展开状态保留、Recovery/重连清理和动画时序。请勿使用 `Win + Shift + S` 截屏；D3D12 Player 可能因此退出，可改用手机拍摄或外部录屏。
+
+本报告留在 `.superpowers/sdd/`，不进入功能提交。
+
+## 审查后 Important 修复
+
+- 修复提交：`d21c53e6`（`fix: harden collapsible panel scene wiring`），仅含 Builder、Verifier 与两份 Editor 测试四文件。
+- Finding 1：主选择 Modal 已有折叠 controls 时，重建专用 Inspector 会连同 `Collapse Button`、`Collapsed Status Bar` 克隆出来；原清理仅删 `UACollapsiblePanel` 组件。Builder 现只在 Inspector 子树清理这些孤立 controls，保留主 Modal controls。Verifier 同时拒绝 Inspector 子树内出现这两个名字。
+- Finding 2：Verifier 原先允许 backdrop 指向目标内任意 Graphic，例如 `MainFrame` Image。现在三目标共用的验证循环要求引用严格等于该目标直接子节点 `BackgroundBlocker` 上的 Graphic。
+- 初版重建回归在保存删除后的 Battle Scene 上 RED 0/1（孤立 control 实得 1）；Verifier 新增三项故障注入 RED 11/14，漏检恰为 Inspector 按钮、Inspector 状态条、错误 backdrop。生产最小修复后初版聚焦测试 1/1、Verifier 14/14；Builder 类 13/13、Verifier 类 49/49。
+- 为避免回归测试改写真实场景，最终测试改为在打开的 Battle Scene 内存中删除 Inspector，反射调用 Builder 的实际 `EnsureCollapsibleBattlePanels` 核心，覆盖复制与复用两条路径，最后重开原场景丢弃内存变化。临时移除生产清理块验证此最终测试 RED 0/1（Expected 0, But was 1），恢复后 GREEN 1/1；两次运行均未留下场景内容差异。
+- 初版测试保存删除再重建会生成新的场景 fileID，导致几千行噪声 diff；另一版试图直接写回备份字节，在 Unity 映射场景文件时收到 Win32 IO 1224，完整 EditMode 首轮因此为 917/918。经主代理逐次核实授权，先后仅对 `Assets/Scenes/UA/UA Battle Zone.unity` 精确执行三次 `git restore --source=HEAD --`，清除各次测试生成的噪声；未恢复其他文件。最终无磁盘写入测试取代该方案。
+- 对恢复后的 HEAD Battle Scene 再跑 `EnsureBattlePanelsTwiceAndValidate`（退出 0），随后第三次 `EnsureBattlePassBlockButton`（退出 0）；第三次前后 SHA256 均为 `E262F20EA52E993438EBE42BD2E8BFB69FD35551D2395027A43F3A7A6142AA60`，场景最终无 Git 内容差异，未纳入修复提交。
+- 最终完整 EditMode：918/918，通过、0 失败、0 跳过（`C:\Users\Inori\AppData\Local\Temp\task6-review-editmode-final2.xml`）；Network Verifier 退出 0，含 `UA_NETWORK_BUILD_VERIFY_OK`；完整 Networking PlayMode：749/749，通过、0 失败、0 跳过（`C:\Users\Inori\AppData\Local\Temp\task6-review-networking-playmode-final2.xml`）。
+- Windows64 Player 增量构建真实进程退出码 0，`Logs/WindowsPlayer-CollapsiblePanels.log` 含 `Build Finished, Result: Success.` 和最终 return code 0，无 `error CS...`；`Builds/Windows/FYP.exe` 存在（增量构建未改变其时间戳）。四个修复文件 `git diff --check` 无错误。
+- 原审查 Minor（Verifier tests 只对 `.First()` 注入故障）本轮按主代理决定 deferred，未扩展。人工交互验收仍待用户；继续提醒勿用 `Win + Shift + S`，D3D12 Player 可能因此退出。

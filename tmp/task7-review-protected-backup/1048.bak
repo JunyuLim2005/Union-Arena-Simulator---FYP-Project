@@ -1,0 +1,94 @@
+# Review package: f4459f410f1c89d5b0824b084497b8e789d471e1..75c80fbd4fd56c574cdecc1d203c142bd686df9d
+
+## Commits
+75c80fbd test: verify EVA-093 candidate identities and wire display
+
+## Files changed
+ .../Tests/PlayMode/FYP.UA.Networking.Tests.asmdef  |  2 ++
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  | 25 ++++++++++++++++------
+ 2 files changed, 21 insertions(+), 6 deletions(-)
+
+## Diff
+diff --git a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+index 1446d6f4..c1d721c7 100644
+--- a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
++++ b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+@@ -4,14 +4,16 @@
+   "references": [
+     "FYP.UA.MatchCore",
+     "FYP.UA.Networking",
+     "FYP.UA.Presentation",
+     "FYP.CardContent.Runtime",
+     "Unity.Netcode.Runtime",
+     "Unity.Networking.Transport",
+     "Unity.TextMeshPro",
+     "Unity.ugui"
+   ],
++  "overrideReferences": true,
++  "precompiledReferences": ["Newtonsoft.Json.dll"],
+   "optionalUnityReferences": ["TestAssemblies"],
+   "includePlatforms": [],
+   "autoReferenced": false
+ }
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index 839d7b08..26c3aa79 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -513,38 +513,51 @@ namespace FYP.UA.Networking.Tests
+                     id, state.Revision, command));
+             Assert.That(Send("play", new PlayFieldCommand("wire-093",
+                 CardZone.EnergyLine)).Accepted, Is.True);
+             PlayerSnapshot owner = PlayerSnapshotBuilder.Build(state,
+                 new PlayerId(0));
+             Assert.That(owner.Players[0].Hand.Cards, Is.Empty);
+             Assert.That(owner.Players[0].EnergyLine.Cards.Single().InstanceId,
+                 Is.EqualTo("wire-093"));
+             Assert.That(owner.PendingEffectSession.Candidates,
+                 Has.Count.EqualTo(5));
+-            Assert.That(owner.PendingEffectSession.Candidates.Count(candidate =>
+-                !string.IsNullOrEmpty(candidate.Token)), Is.EqualTo(1));
++            Assert.That(owner.PendingEffectSession.Candidates.Select(candidate =>
++                candidate.DefinitionId), Is.EqualTo(new[]
++                {
++                    "TEST/ELIGIBLE", "TEST/OTHER-0", "TEST/OTHER-1",
++                    "TEST/OTHER-2", "TEST/OTHER-3"
++                }));
++            EffectSessionCandidateSnapshot eligible =
++                owner.PendingEffectSession.Candidates.Single(candidate =>
++                    candidate.DefinitionId == "TEST/ELIGIBLE");
++            Assert.That(eligible.Token, Is.Not.Empty);
++            Assert.That(owner.PendingEffectSession.Candidates.Where(candidate =>
++                candidate.DefinitionId != "TEST/ELIGIBLE").All(candidate =>
++                    candidate.Token == string.Empty), Is.True);
+             Assert.That(PlayerSnapshotBuilder.Build(state,
+                 new PlayerId(1)).PendingEffectSession, Is.Null);
+             Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(
+                 NetworkDtoMapper.SerializeSnapshot(owner, new PlayerId(0),
+                     Array.Empty<MatchEvent>()), out PlayerSnapshot delivered,
+                 out _), Is.True);
+             Assert.That(delivered.PendingEffectSession.Candidates,
+                 Has.Count.EqualTo(5));
+             Assert.That(delivered.PendingEffectSession.Candidates.Select(
+-                candidate => candidate.Token), Is.EqualTo(
+-                owner.PendingEffectSession.Candidates.Select(
+-                    candidate => candidate.Token)));
++                candidate => (candidate.Token, candidate.DefinitionId,
++                    candidate.DisplayText)), Is.EqualTo(
++                owner.PendingEffectSession.Candidates.Select(candidate =>
++                    (candidate.Token, candidate.DefinitionId,
++                        candidate.DisplayText))));
+ 
+             EffectSessionState add = state.PendingEffectSession;
+             Assert.That(Send("choose", new ChooseCardsCommand(add.Id,
+-                new[] { add.CandidateTokens.Single() })).Accepted, Is.True);
++                new[] { eligible.Token })).Accepted, Is.True);
+             EffectSessionState order = state.PendingEffectSession;
+             Assert.That(Send("order", new OrderCardsCommand(order.Id,
+                 order.CandidateTokens)).Accepted, Is.True);
+             Assert.That(Send("phase", new AdvancePhaseCommand()).Accepted,
+                 Is.True);
+         }
+ 
+         [Test]
+         public void SnapshotRejectsDuplicateSelectableAndEmptyOptionTokens()
+         {

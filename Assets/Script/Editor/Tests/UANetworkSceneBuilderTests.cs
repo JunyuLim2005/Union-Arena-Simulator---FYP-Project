@@ -133,6 +133,10 @@ namespace FYP.UA.EditorTests
                 "creatingRoomOverlay")?.objectReferenceValue;
             TMP_Text progress = (TMP_Text)ui.FindProperty(
                 "creatingProgressText")?.objectReferenceValue;
+            TMP_Text title = (TMP_Text)ui.FindProperty(
+                "creatingRoomTitleText")?.objectReferenceValue;
+            TMP_Text message = (TMP_Text)ui.FindProperty(
+                "creatingRoomMessageText")?.objectReferenceValue;
             Assert.That(overlay, Is.Not.Null);
             Assert.That(overlay.activeSelf, Is.False);
             RectTransform overlayRect = overlay.GetComponent<RectTransform>();
@@ -148,10 +152,18 @@ namespace FYP.UA.EditorTests
             Assert.That(overlay.transform.GetSiblingIndex(),
                 Is.EqualTo(overlay.transform.parent.childCount - 1));
             Assert.That(overlay.GetComponentsInChildren<Button>(true), Is.Empty);
-            Assert.That(overlay.transform.Find("Modal/Title")
-                ?.GetComponent<TMP_Text>()?.text, Is.EqualTo("Creating room"));
-            Assert.That(overlay.transform.Find("Modal/Message")
-                ?.GetComponent<TMP_Text>()?.text,
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Count(item =>
+                    item.name == "Creating room overlay"), Is.EqualTo(1));
+            Assert.That(roots.SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true)).Count(item =>
+                    item.name == "Joining room overlay"), Is.Zero);
+            Assert.That(title, Is.Not.Null);
+            Assert.That(message, Is.Not.Null);
+            Assert.That(title.transform, Is.EqualTo(overlay.transform.Find("Modal/Title")));
+            Assert.That(message.transform, Is.EqualTo(overlay.transform.Find("Modal/Message")));
+            Assert.That(title.text, Is.EqualTo("Creating room"));
+            Assert.That(message.text,
                 Is.EqualTo("Setting up the online session and Relay connection.\n" +
                     "Please wait. Do not close the game."));
             foreach (FieldInfo field in typeof(UAOnlineLobbyUI).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
@@ -369,6 +381,8 @@ namespace FYP.UA.EditorTests
             {
                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
                 "Assets/Scenes/UA/UA Main Menu.unity",
+                "Assets/Scenes/UA/UA Settings.unity",
+                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
@@ -559,9 +573,9 @@ namespace FYP.UA.EditorTests
             Assert.That(allTransforms.Count(item =>
                 item.name == "Read Only Card Inspector"), Is.EqualTo(1));
             Assert.That(allTransforms.Count(item =>
-                item.name == "Collapsed Status Bar"), Is.EqualTo(3));
+                item.name == "Collapsed Status Bar"), Is.EqualTo(4));
             Assert.That(allTransforms.Count(item =>
-                item.name == "Collapse Button"), Is.EqualTo(3));
+                item.name == "Collapse Button"), Is.EqualTo(4));
             UAReadOnlyCardInspector inspector = roots.SelectMany(root =>
                 root.GetComponentsInChildren<UAReadOnlyCardInspector>(true)).Single();
             Assert.That(inspector.GetComponentsInChildren<UACollapsiblePanel>(true),
@@ -597,7 +611,7 @@ namespace FYP.UA.EditorTests
                 Is.EqualTo(1));
             Assert.That(roots.SelectMany(root =>
                 root.GetComponentsInChildren<UACollapsiblePanel>(true)).Count(),
-                Is.EqualTo(3));
+                Is.EqualTo(4));
             foreach (GameObject target in new[]
                 { selectionModal.gameObject, optionModal.gameObject, effectRoot })
             {
@@ -619,6 +633,29 @@ namespace FYP.UA.EditorTests
                 .objectReferenceValue, Is.EqualTo(optionModal.GetComponent<UACollapsiblePanel>()));
             Assert.That(effectState.FindProperty("inlineCollapsiblePanel")
                 .objectReferenceValue, Is.EqualTo(effectRoot.GetComponent<UACollapsiblePanel>()));
+            UAMatchResultDialog[] results = roots.SelectMany(root =>
+                root.GetComponentsInChildren<UAMatchResultDialog>(true))
+                .ToArray();
+            Assert.That(results, Has.Length.EqualTo(1));
+            UAMatchResultDialog result = results[0];
+            Assert.That(result.name, Is.EqualTo("Match Result Modal"));
+            Assert.That(result.gameObject.activeSelf, Is.False);
+            Assert.That(result.transform.GetSiblingIndex(),
+                Is.EqualTo(result.transform.parent.childCount - 1));
+            Assert.That(result.GetComponents<UACollapsiblePanel>(),
+                Has.Length.EqualTo(1));
+            Assert.That(result.transform.Find("BackgroundBlocker"),
+                Is.Not.Null);
+            Assert.That(result.transform.Find("MainFrame/Accent"),
+                Is.Not.Null);
+            Assert.That(result.transform.Find("MainFrame/Collapse Button")
+                .GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("View Battlefield"));
+            Assert.That(result.transform.Find("MainFrame/Return to Lobby")
+                .GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("Return to Lobby"));
+            Assert.That(serialized.FindProperty("matchResultDialog")
+                .objectReferenceValue, Is.SameAs(result));
             var panelsByKey = zonePanels.ToDictionary(panel =>
                 new SerializedObject(panel).FindProperty("panelKey")
                     .stringValue);

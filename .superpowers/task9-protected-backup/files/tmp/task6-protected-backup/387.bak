@@ -1,0 +1,119 @@
+# Settings Task 2 report
+
+## Implementation
+
+Implemented the Settings runtime controller using one pending display confirmation state: immediate slider persistence with percentage labels and preview source updates; looping BGM and Test SFX; fixed Windowed/Borderless and 1280x720/1600x900/1920x1080 mappings; Apply/Keep/Revert; a ten-second unscaled countdown shared by Update and deterministic tests; rollback on Apply exceptions, timeout, and disable; and Back navigation through the local `UA Main Menu` constant.
+
+Battle audio now reads UASettings when enabled, observes both volume events while enabled, unsubscribes and stops audio when disabled, and retains the legacy serialized volume fields for Scene YAML compatibility. EnsureSources only configures source behavior and no longer resets volume during cue playback.
+
+## Files changed
+
+- Assets/Script/Network/Presentation/UASettingsUI.cs
+- Assets/Script/Network/Presentation/UASettingsUI.cs.meta (Unity generated)
+- Assets/Script/Network/Presentation/UABattleAudioController.cs
+- Assets/Tests/PlayMode/UASettingsTests.cs
+- Assets/Tests/PlayMode/UABattleAudioTests.cs
+
+## RED evidence
+
+Added the nine requested runtime UI tests plus the Battle volume lifecycle test and authoritative initial volume assertions before production changes.
+
+Direct Unity invocation, outside the sandbox after the sandboxed launch stalled at licensing initialization:
+
+```powershell
+D:\Unity\6000.3.9f1\Editor\Unity.exe -batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-red.xml -logFile C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-red.log
+```
+
+Observed the required missing-feature compiler failure in `.superpowers/sdd/settings-task2-red.log`:
+
+```text
+Assets\Tests\PlayMode\UASettingsTests.cs(270,31): error CS0246: The type or namespace name 'UASettingsUI' could not be found (are you missing a using directive or an assembly reference?)
+Scripts have compiler errors.
+Exiting without the bug reporter. Application will terminate with return code 1
+```
+
+No RED XML was expected because compilation failed before tests could run. The Start-Process -Wait wrapper stayed alive after Unity's compiler-error exit, so its waiting shell was interrupted after recording the log; subsequent verification uses the Unity root process's WaitForExit instead.
+
+## GREEN evidence
+
+Full assembly invocation used the same arguments as RED with output names `settings-task2-green.xml` and `settings-task2-green.log`. Unity exited **2**: **935 passed / 1 failed / 936 total**, with zero skipped.
+
+All Task 2 coverage passed: **UASettingsTests 13/13** (the original four service tests and nine new runtime UI tests) and **UABattleAudioTests 4/4**. In particular, the timeout test advanced 9f, asserted `Reverting in 1 seconds.` while pending, then advanced 1f and asserted rollback; all required apply/restore tuple, persisted-default, hidden-overlay, and exact English error assertions passed.
+
+The only full-suite failure was the unchanged `FYP.UA.Networking.Tests.UABattlePresenterTests.PointerClickRejectsButtonBehindHigherCanvas`, also recorded by Task 1. It reported an unhandled `MissingReferenceException` for a destroyed `UAYesNoConfirmationDialog` from `UAEffectSessionPresenter.OnDisable` -> `ResetForNewMatch` -> `UAYesNoConfirmationDialog.Hide`. No settings/audio fixture failed, and these dialog/presenter files are unchanged by Task 2.
+
+Focused verification used `-testFilter FYP.UA.Networking.Tests.UASettingsTests;FYP.UA.Networking.Tests.UABattleAudioTests;FYP.UA.Networking.Tests.UABattlePresenterTests.PointerClickRejectsButtonBehindHigherCanvas`, writing separate `settings-task2-focused.xml` and `settings-task2-focused.log` files. Unity exited **0**: **18 passed / 0 failed / 18 total**. The earlier full-suite dialog failure did not reproduce independently.
+
+## Self-review
+
+- Checked the controller against the supplied exact field/interface names, mapping values, error copy, rollback sequence, and countdown copy.
+- Apply does not save display preferences; Keep saves only the applied pending display. Back and duplicate Apply actions are ignored while confirmation is pending.
+- All production countdown ticks use Time.unscaledDeltaTime and the same method exercised with 9f + 1f by the timeout test.
+- Awake wires listeners once, while OnEnable initializes state and sources. OnDisable rolls back before stopping preview audio.
+- Battle event subscriptions are paired with unsubscription and initial settings are reapplied on re-enable.
+- Test fixtures deactivate roots before assigning serialized fields, inject screen/scene delegates, and destroy generated clips and UI objects. UASettings prefs/events are reset around every settings/audio test.
+- The full-screen raycast overlay is supplied by scene/fixture wiring; pending state also disables the underlying controls.
+
+## Preservation and concerns
+
+The pre-existing dirty Addressable settings, ProjectSettings, root EditMode/PlayMode XML, and both CardArt result XML files were hashed before execution; all six matched afterward at the pre-commit review. Task-specific XML/log/hash evidence is ignored under `.superpowers/sdd`; no root result file was overwritten. The pre-existing brainstorm directory and progress.md were not edited or staged.
+
+Scene creation/wiring is outside Task 2. Runtime display rollback is best-effort if the OS screen API itself throws again while restoring, and the required stable English Apply error is shown. The full assembly has the same pre-existing dialog teardown failure recorded in Task 1; this task does not claim a zero-failure full assembly. No Task 2 functional concerns identified during self-review.
+
+
+
+## Commit and final status
+
+Commit: `d2237cbd91e0f45be9bf75942ba284c4238b599b` (`feat: add settings runtime controls`). The commit contains exactly the five authorized Task 2 files listed above. `git diff --cached --check` passed before commit.
+
+A transient index lock initially prevented staging and disappeared without deletion. Read-only process sampling identified continuously refreshed desktop Git commands as read-only diff/ls-files/config/rev-parse/var/hash-object scans; normal scoped staging and commit then succeeded. No lock, unrelated file, or Git configuration was changed.
+
+Final status: **DONE_WITH_CONCERNS**. Task 2 coverage passed in both the full assembly and focused verification; the full assembly retains the pre-existing intermittent dialog teardown failure.
+
+## Review follow-up: lifecycle and resolution labels
+
+Review identified that listeners registered in Awake still ran while only the UASettingsUI component was disabled. Verified the finding against the implementation and added `DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet` before changing production code. The test leaves the root and controls active, disables only the controller, then changes both sliders/dropdowns and invokes Apply, Keep, Revert, Back, and Test SFX. It checks zero display/navigation/audio/preference side effects and no pending confirmation, then re-enables twice and checks restored UI state plus exactly one volume event/Test SFX/navigation invocation and a working single display apply/keep flow.
+
+The existing runtime display selection test now asserts all exact option labels: `1280 × 720`, `1600 × 900`, `1920 × 1080`.
+
+RED command (launched with Start-Process -PassThru -WindowStyle Hidden and waited with the Unity root process WaitForExit):
+
+```powershell
+D:\Unity\6000.3.9f1\Editor\Unity.exe -batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter 'FYP.UA.Networking.Tests.UASettingsTests.DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet;FYP.UA.Networking.Tests.UASettingsTests.DisplaySelectionControlsApplyDirtyState' -testResults C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-review-red.xml -logFile C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-review-red.log
+```
+
+Exact RED summary:
+
+```text
+Unity exit: 2
+result: Failed(Child)
+total: 2
+passed: 0
+failed: 2
+skipped: 0
+```
+
+The disabled-component test expected an empty screen-call list but observed `(1600, 900, Windowed)`. The label test expected `1280 × 720` but observed `1280 x 720`. Both failures directly established the review findings before the fix.
+
+The fix moves all nine control subscriptions into OnEnable and removes each matching subscription in OnDisable. Named dropdown handlers allow exact unsubscription. Disable unwires controls before rollback and stopping audio; interactability now also respects isActiveAndEnabled, including Keep/Revert. Re-enable initializes saved values and installs one listener set. Awake now only initializes dropdown options. This supersedes the earlier report's Awake-listener lifecycle detail. The three resolution labels now use the multiplication sign exactly as required.
+
+GREEN command:
+
+```powershell
+D:\Unity\6000.3.9f1\Editor\Unity.exe -batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter 'FYP.UA.Networking.Tests.UASettingsTests;FYP.UA.Networking.Tests.UABattleAudioTests' -testResults C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-review-green.xml -logFile C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task2-review-green.log
+```
+
+Exact GREEN output:
+
+```text
+Unity exit: 0
+result: Passed
+total: 18
+passed: 18
+failed: 0
+skipped: 0
+```
+
+Focused settings/audio verification passed **18/18**. No further source changes were made after GREEN. Self-review checked matching AddListener/RemoveListener pairs for every control and verified the regression detects duplicate invocation after two component re-enables. `git diff --check` passed; all six protected settings/result files still match the captured pre-task hashes. Only UASettingsUI.cs and UASettingsTests.cs belong to this follow-up commit. The pre-existing intermittent full-assembly dialog teardown failure remains the previously reported concern; a new full assembly run was not requested for this follow-up.
+
+Review fix commit: `5df2a31a636614e6c65c02d104f9ecaeea8e8c3d` (`fix: bind settings controls to enabled lifecycle`). Post-commit inspection confirmed exactly the two authorized files and no remaining Task 2 working-tree changes. Review follow-up status: **DONE**; focused verification **18 passed / 0 failed**.

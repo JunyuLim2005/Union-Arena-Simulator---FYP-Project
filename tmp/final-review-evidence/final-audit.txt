@@ -1,0 +1,18 @@
+FINAL_PROTECTED_COUNT=3032 MISMATCHES=0
+INTENTIONAL_PROTECTED_CHANGES=2
+.superpowers\sdd\final-review-fix-report.md
+Assets\Scenes\UA\UA Battle Zone.unity
+core-red total=27 passed=25 failed=2 skipped=0
+overlay-red total=18 passed=15 failed=3 skipped=0
+host-red total=2 passed=0 failed=2 skipped=0
+editor-red total=16 passed=8 failed=8 skipped=0
+flow-red total=1 passed=0 failed=1 skipped=0
+core-green total=27 passed=27 failed=0 skipped=0
+host-overlay-green total=46 passed=46 failed=0 skipped=0
+editor-green total=36 passed=36 failed=0 skipped=0
+acceptance-final-green total=20 passed=20 failed=0 skipped=0
+core-full total=610 passed=610 failed=0 skipped=0
+networking-full total=1005 passed=1005 failed=0 skipped=0
+editmode-full total=1161 passed=1159 failed=2 skipped=0
+KNOWN_GEOMETRY_EXACT=FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleSceneMatchesLocalMainExceptUiText
+KNOWN_GEOMETRY_EXACT=FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleWiringPassPreservesAuthoredLocalMainUi

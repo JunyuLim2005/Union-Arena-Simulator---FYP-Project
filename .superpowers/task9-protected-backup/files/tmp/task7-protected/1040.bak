@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.5376935">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1084" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.537694" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1174" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="153" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.501597" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26628" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1175" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="153" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.498205" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1176" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="153" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.492534" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1179" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="150" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.487222" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1034" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="80" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.483059" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1101" name="InvalidMatchResultWiringFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:14Z" duration="12.467424" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1095" name="InvalidMatchResultWiringFailsClosed(&quot;missing presenter reference&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;missing presenter reference&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1407528780" result="Failed" label="Error" start-time="2026-10-27 19:32:02Z" end-time="2026-10-27 19:32:05Z" duration="3.072272" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1096" name="InvalidMatchResultWiringFailsClosed(&quot;duplicate dialog&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;duplicate dialog&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1212433037" result="Failed" label="Error" start-time="2026-10-27 19:32:05Z" end-time="2026-10-27 19:32:07Z" duration="1.885009" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1097" name="InvalidMatchResultWiringFailsClosed(&quot;wrong backdrop&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;wrong backdrop&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2062404848" result="Failed" label="Error" start-time="2026-10-27 19:32:07Z" end-time="2026-10-27 19:32:08Z" duration="1.791356" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1098" name="InvalidMatchResultWiringFailsClosed(&quot;wrong collapse caption&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;wrong collapse caption&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2115277583" result="Failed" label="Error" start-time="2026-10-27 19:32:08Z" end-time="2026-10-27 19:32:10Z" duration="1.694763" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1099" name="InvalidMatchResultWiringFailsClosed(&quot;active at rest&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;active at rest&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="84291717" result="Failed" label="Error" start-time="2026-10-27 19:32:10Z" end-time="2026-10-27 19:32:12Z" duration="2.000471" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1100" name="InvalidMatchResultWiringFailsClosed(&quot;not last sibling&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;not last sibling&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="651999564" result="Failed" label="Error" start-time="2026-10-27 19:32:12Z" end-time="2026-10-27 19:32:14Z" duration="1.989709" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.InvalidOperationException : Sequence contains no elements]]></message>
+                    <stack-trace><![CDATA[  at System.Linq.Enumerable.Single[TSource] (System.Collections.Generic.IEnumerable`1[T] source) [0x0004a] in <6faa6124236442759eb396cfbfdad508>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed (System.String fault) [0x00045] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:796 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Battle pass-block button wired.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

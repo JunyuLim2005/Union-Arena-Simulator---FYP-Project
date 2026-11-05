@@ -1,0 +1,55 @@
+param([ValidateSet('Prepare','Build')][string]$Phase)
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path -LiteralPath 'C:\Users\Inori\Unity\FYP').Path
+Set-Location -LiteralPath $project
+$baselinePath = Join-Path $project '.superpowers\sdd\raid-top-card-task-2-baseline.clixml'
+if ($Phase -eq 'Prepare') {
+    $head = (git rev-parse HEAD).Trim()
+    $branch = (git branch --show-current).Trim()
+    if ($head -cne 'db8a6d0c8f5b74f77a7bfbae473e11b664d7ebe4' -or $branch -cne 'animation-branch') { throw 'Unexpected HEAD/branch.' }
+    git diff --cached --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'Index is not clean.' }
+    $trackedDiff = @(git diff --name-only)
+    if (@($trackedDiff | Where-Object { -not $_.StartsWith('.superpowers/sdd/') }).Count -ne 0) { throw 'Unexpected tracked changes.' }
+    $dirtyHashes = @($trackedDiff | ForEach-Object { [pscustomobject]@{Path=$_; Hash=(Get-FileHash -LiteralPath (Join-Path $project $_) -Algorithm SHA256).Hash} })
+    $results = @(Get-ChildItem -LiteralPath $project -Filter 'TestResults*.xml' -File | ForEach-Object { [pscustomobject]@{Path=$_.FullName; Hash=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash} })
+    $linkPaths = @('Assets/AddressableAssetsData/link.xml','Assets/AddressableAssetsData/link.xml.meta')
+    $links = @($linkPaths | ForEach-Object { $treeEntry = @(git ls-tree --name-only $head -- $_); [pscustomobject]@{Path=$_; Exists=(Test-Path -LiteralPath $_); InHead=($treeEntry.Count -gt 0)} })
+    $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
+    $baseline = [ordered]@{Head=$head; Branch=$branch; RunId=$stamp; PreparedUtc=[DateTime]::UtcNow.ToString('o'); TrackedDiff=$trackedDiff; DirtyHashes=$dirtyHashes; TestResults=$results; Links=$links}
+    $baseline | Export-Clixml -LiteralPath $baselinePath
+    $baseline | ConvertTo-Json -Depth 5
+    exit 0
+}
+$baseline = Import-Clixml -LiteralPath $baselinePath
+if ((git rev-parse HEAD).Trim() -cne $baseline.Head -or (git branch --show-current).Trim() -cne $baseline.Branch) { throw 'Git state changed.' }
+$allowed = [IO.Path]::GetFullPath((Join-Path $project 'Build\CardContentVerification\Windows')).TrimEnd('\')
+$staging = (Resolve-Path -LiteralPath $allowed).Path.TrimEnd('\')
+if ($staging -ine 'C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows' -or $staging -ine $allowed) { throw 'Unsafe staging root.' }
+$items = @(Get-ChildItem -LiteralPath $staging -Force)
+$all = @($items) + @(Get-ChildItem -LiteralPath $staging -Force -Recurse)
+if (@($all | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 }).Count -ne 0) { throw 'Staging contains reparse points.' }
+foreach ($item in $items) {
+    $resolved = (Resolve-Path -LiteralPath $item.FullName).Path
+    if (-not $resolved.StartsWith($staging + '\', [StringComparison]::OrdinalIgnoreCase)) { throw ('Unsafe cleanup: ' + $resolved) }
+    Remove-Item -LiteralPath $resolved -Force -Recurse
+}
+if (@(Get-ChildItem -LiteralPath $staging -Force).Count -ne 0) { throw 'Staging not clean.' }
+$started = [DateTime]::UtcNow
+$log = Join-Path $project ('Logs\WindowsBuild-RaidTop-' + $baseline.RunId + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,'-executeMethod','FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows','-quit','-logFile',$log)
+Write-Output ('CleanStaging=' + $staging + '; BuildStartedUtc=' + $started.ToString('o') + '; Log=' + $log)
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+Write-Output ('UnityExit=' + $process.ExitCode)
+if ($process.ExitCode -ne 0) { throw 'Unity build failed.' }
+$auditPath = Join-Path $project 'Build\CardContentVerification\Reports\windows-build-audit.json'
+$auditItem = Get-Item -LiteralPath $auditPath
+$exe = Get-Item -LiteralPath (Join-Path $staging 'CardContentVerification.exe')
+$audit = Get-Content -LiteralPath $auditPath -Raw | ConvertFrom-Json
+if ($auditItem.LastWriteTimeUtc -le $started -or $exe.LastWriteTimeUtc -le $started) { throw 'Stale build output/audit.' }
+if ($audit.BuildResult -ne 'Succeeded' -or $audit.TotalErrors -ne 0 -or @($audit.ForbiddenEntries).Count -ne 0) { throw 'Build audit did not pass.' }
+if ((git rev-parse HEAD).Trim() -cne $baseline.Head) { throw 'HEAD changed while building.' }
+$result = [ordered]@{Head=$baseline.Head; RunId=$baseline.RunId; StartedUtc=$started.ToString('o'); CompletedUtc=[DateTime]::UtcNow.ToString('o'); UnityExit=$process.ExitCode; BuildResult=$audit.BuildResult; TotalErrors=$audit.TotalErrors; TotalWarnings=$audit.TotalWarnings; ForbiddenEntries=@($audit.ForbiddenEntries); TotalSizeBytes=$audit.TotalSizeBytes; SourceAssetPaths=@($audit.SourceAssetPaths).Count; PackedContentPaths=@($audit.PackedContentPaths).Count; BuildFilePaths=@($audit.BuildFilePaths).Count; StagingFileCount=@(Get-ChildItem -LiteralPath $staging -Recurse -File -Force).Count; ExeWriteUtc=$exe.LastWriteTimeUtc.ToString('o'); AuditWriteUtc=$auditItem.LastWriteTimeUtc.ToString('o'); Log=$log; Audit=$auditPath; AuditSha256=(Get-FileHash -LiteralPath $auditPath -Algorithm SHA256).Hash}
+$result | Export-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\raid-top-card-task-2-build-evidence.clixml')
+$result | ConvertTo-Json -Depth 5
+exit 0

@@ -1,0 +1,150 @@
+# 完整格挡动画 Task 2 验证与部署报告
+
+日期：2026-10-05（Asia/Kuala_Lumpur）。状态：自动验证、Windows 构建审计、保护性部署及启动完成；人工动画验收待用户执行。
+
+## 范围与版本
+
+- 需求来源：`.superpowers/sdd/defend-animation-task-2-brief.md`。
+- 分支：`animation-branch`；HEAD：`732953c56d42892fc7d1d82150aacad45f0b841d`（feat: add full block animation）。
+- 本任务提交：none。未修改产品源码，未暂存文件。
+- 采用 verification-before-completion 技能，以本轮实际命令和输出为证据。
+
+## MatchCore
+
+`dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources` 退出码 0。
+
+首次沙箱内 build 因读取 `C:\Users\Inori\AppData\Local\Microsoft SDKs` 被拒绝，出现 MSB4184；经正式 require_escalated 重试 `dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore`，退出码 0，0 warnings、0 errors，输出 `Temp\bin\Debug\FYP.UA.MatchCore.dll`。没有修改或绕过 SDK 设置。
+
+复审补证：以下为控制端提供的 fresh MatchCore 命令执行证据。Unity 后续清理 `Temp/obj` 后，控制端此前单独运行 `--no-restore` 因缺少 `project.assets.json` 失败；随后以 require_escalated 顺序执行 fresh restore → build，已成功闭合该失败：
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+```
+
+控制端报告 restore 成功，build 退出码 0，原始输出关键段如下（用时 00:00:05.72）：
+
+```text
+FYP.UA.MatchCore -> C:\Users\Inori\Unity\FYP\Temp\bin\Debug\FYP.UA.MatchCore.dll
+已成功生成。
+    0 个警告
+    0 个错误
+已用时间 00:00:05.72
+```
+
+这段是控制端 fresh 验证证据，区别于本执行端在 Unity 测试/构建前的首次成功编译；本次报告修订未重新部署或改动源码。
+
+## 完整 PlayMode
+
+以 require_escalated 执行完整命令：
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+退出码 0；total 469、passed 469、failed 0、skipped 0，result Passed。
+
+日志：`C:\Users\Inori\Unity\FYP\Logs\UnityTests-PlayMode-20261005T093713961Z.log`。
+
+原始 XML 证据保留于 `C:\Users\Inori\AppData\LocalLow\DefaultCompany\FYP\TestResults.xml`。报告修订时通过 require_escalated 只读核实，第 2 行原文如下，明确属于本轮 UTC 2026-10-05 09:37:36–09:38:18，469 passed、0 failed、0 skipped：
+
+```xml
+<test-run id="2" testcasecount="469" result="Passed" total="469" passed="469" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-05 09:37:36Z" end-time="2026-10-05 09:38:18Z" duration="41.7787317">
+```
+
+测试后已按授权使用 `git restore --source=HEAD --worktree -- TestResults-PlayMode.xml` 恢复该已跟踪结果文件；随后 `git diff --exit-code -- TestResults-PlayMode.xml` 退出码 0。
+
+## Windows 干净构建与审计
+
+构建前将候选路径解析为 `C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows`，验证其等于精确指定目标、处于项目内部且非 reparse point，然后仅对此目标执行 `Remove-Item -LiteralPath ... -Recurse -Force`。删除后确认不存在。
+
+Unity：`D:\Unity\6000.3.9f1\Editor\Unity.exe`；require_escalated；通过 `Start-Process -Wait -PassThru -WindowStyle Hidden` 运行 `FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows`。
+
+- 本轮起点 UTC：2026-10-05T09:39:13.5678232Z。
+- 构建退出码：0。
+- EXE：`Build\CardContentVerification\Windows\CardContentVerification.exe`，LastWriteTimeUtc 2026-10-05 09:39:53，667648 bytes。
+- 审计：`Build\CardContentVerification\Reports\windows-build-audit.json`，LastWriteTimeUtc 2026-10-05 09:40:05，326004 bytes。
+- EXE 与审计时间戳均晚于本轮起点。
+- BuildResult：Succeeded；TotalErrors：0；TotalWarnings：2；ForbiddenEntries：[]；TotalSizeBytes：227699820。
+- staging 全树没有名为 Cards 的文件或目录，没有 reparse point。
+- 日志：`C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-20261005T093913567Z.log`。
+
+## 保护性部署
+
+部署前只停止了精确路径 `D:\FYP\FYP.exe` 的旧 Player，PID 36220；未停止其他应用。
+
+旧 Player 程序项先移动到全新备份目录：`D:\FYP-player-backup-20261005-174105`。
+
+部署脚本：`.superpowers/sdd/defend-animation-deploy.ps1`（scratch，未暂存）。程序复制或校验失败的回滚分支会移除本轮程序项并从备份恢复原程序；本轮成功，未触发回滚。
+
+部署前检查 D:\FYP 除 Cards/FYP.zip 外全部顶层项都属于已识别 Player 程序项；对 staging 中全部顶层项执行复制，映射 `CardContentVerification.exe` → `FYP.exe`，`CardContentVerification_Data` → `FYP_Data`，其余程序项原名部署。
+
+全部部署项：FYP.exe、FYP_Data、D3D12、FYP_BurstDebugInformation_DoNotShip、MonoBleedingEdge、UnityCrashHandler64.exe、UnityPlayer.dll、WinPixEventRuntime.dll。没有复制 Cards 运行时缓存。
+
+| 保护指标 | 部署前 | 部署后 |
+| --- | --- | --- |
+| Cards 文件数 | 244 | 244 |
+| Cards 总字节数 | 3678520170 | 3678520170 |
+| active-version.json SHA-256 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 |
+| FYP.zip 是否存在 | false | false |
+| FYP.zip SHA-256 | null（不存在） | null（不存在） |
+
+保护基线逐字段完全一致。对 staging 递归全部 365 个程序文件按上述路径映射与部署目标逐文件比较 SHA-256：365 verified，0 mismatch。
+
+以下 JSON 准确转录自本轮保护性部署命令 `& '.\.superpowers\sdd\defend-animation-deploy.ps1'` 的实际工具输出（session 85186，chunk 32ba99），不是事后推断或重新扫描。原始字段 CardsFiles/CardsBytes/ActiveVersionSHA256 分别对应 Cards Count/Bytes/ActiveHash；VerifiedFiles/Mismatches 对应逐文件 365 verified/0 mismatch：
+
+```json
+{
+  "Backup": "D:\\FYP-player-backup-20261005-174105",
+  "StoppedPlayerPIDs": [
+    36220
+  ],
+  "Before": {
+    "CardsFiles": 244,
+    "CardsBytes": 3678520170.0,
+    "ActiveVersionSHA256": "D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7",
+    "ZipExists": false,
+    "ZipSHA256": null
+  },
+  "After": {
+    "CardsFiles": 244,
+    "CardsBytes": 3678520170.0,
+    "ActiveVersionSHA256": "D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7",
+    "ZipExists": false,
+    "ZipSHA256": null
+  },
+  "VerifiedFiles": 365,
+  "Mismatches": 0,
+  "DeployedItems": [
+    "FYP_Data",
+    "D3D12",
+    "FYP_BurstDebugInformation_DoNotShip",
+    "MonoBleedingEdge",
+    "FYP.exe",
+    "UnityCrashHandler64.exe",
+    "UnityPlayer.dll",
+    "WinPixEventRuntime.dll"
+  ]
+}
+```
+
+## 启动与人工验收
+
+通过 `Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru` 启动可见 Player；PID 40036。等待 5 秒后确认仍运行，进程路径为 `D:\FYP\FYP.exe`。
+
+尚未代替用户进行多人操作或肉眼验收。用户应验收：攻击方选择战斗 → 防守方选择阻挡 → 攻击卡冲锋 → 防守卡拦截 → 盾光与 BLOCK! → 败者飞出或双方返回 → 动画结束后继续原 Trigger/伤害/攻击结束流程。检查约 3 秒演出清晰、后续 Panel/结算不提前及不阻挡路径正常。
+
+## 疑虑与限制
+
+- 构建审计有 2 个已有 API 过时警告：`UACardSelectionOptionUI.cs:216`、`UACardSelectionModalUI.cs:585` 使用 `TMP_Text.enableWordWrapping`，建议未来迁移为 `textWrappingMode`。本任务没有改动源码。
+- Unity 日志含 Licensing access token unavailable、Android ADB connection reset 和 Unity 云端连接超时等环境信息；本轮进程退出码和 Windows 构建审计均成功，TotalErrors 0。这些环境信息未被隐藏。
+- 首次 SDK 沙箱权限失败已通过正式权限升级解决；Unity 测试与构建均按要求在升级权限环境运行。
+- Player 存活检查证明启动后 5 秒仍运行，不构成人工动画或多人流程验收。
+
+## 最终 git 状态
+
+`git diff --cached --stat` 无输出，暂存区无更改；TestResults-PlayMode.xml 与 HEAD 一致。
+
+原有修改保持：`.superpowers/sdd/final-fix-report.md`、`progress.md`、`task-1-brief.md`、`task-1-report.md`、`task-2-brief.md`、`task-2-report.md`、`task-3-brief.md`、`task-3-report.md`、`task-4-brief.md`、`task-4-report.md`、`task-5-brief.md`、`task-5-report.md`。本轮报告及部署脚本处于 scratch 忽略范围。
+
+构建生成的未跟踪 `Assets/AddressableAssetsData/link.xml`（572 bytes）和 `Assets/AddressableAssetsData/link.xml.meta`（158 bytes）均保留，未删除、未暂存。没有产品源码 diff，没有本轮代码提交。

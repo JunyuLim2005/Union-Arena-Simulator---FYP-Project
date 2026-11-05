@@ -1,0 +1,333 @@
+# Review package: 9d8e5434..42b49fe1
+
+## Commits
+42b49fe1 docs: explain incremental card content releases
+
+## Files changed
+ Build.md                          | 29 +++++++++++++++----
+ docs/card-content-publishing.md   | 59 +++++++++++++++++++++++++++++---------
+ docs/card-content-verification.md | 60 +++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 129 insertions(+), 19 deletions(-)
+
+## Diff
+diff --git a/Build.md b/Build.md
+index b4c35df0..15f211ce 100644
+--- a/Build.md
++++ b/Build.md
+@@ -1043,48 +1043,65 @@ Build/CardContentVerification/Reports/windows-build-audit.json
+ - `CardContentManifestBuilder.cs`
+ - `CardContentCatalogRewriter.cs`
+ - `CardSourceArchiveTool.cs`
+ - `CardContentGroupConfigurator.cs`
+ 
+ ### 16.1 发布输出
+ 
+ `CardContentPublisher` 构建 Windows/Android 两个平台的不可变 Release payload：
+ 
+ - 平台 catalog。
+-- catalog hash/data。
+-- bundles。
++- manifest 中的 catalog hash 和完整 bundle 清单。
++- 只包含当前 tag 新增/变更身份的 bundles；未变更项继承原 Release URL。
++- `addressables-content-state-windows.bin` 与 `addressables-content-state-android.bin`。
+ - `content-manifest-windows.json`。
+ - `content-manifest-android.json`。
+ 
+ ### 16.2 玩家更新卡图时的正确流程
+ 
+ ```text
+ python Assets/Resources/UA-Cards/download_images.py
+   -> [4] 增量图片发布，或 [5] 强制全量图片校验
++  -> 自动获取 latest 前序 manifest（v2 同时获取双平台 content state），保存 baseline 与 receipt
+   -> 爬取所有系列到 ua_cards_cloud.json
+   -> 身份同步生成对齐的 ua_cards_unity.json
+   -> 原子同步 RemoteContent 图片和 data/ua_cards_unity.json
+   -> 生成/更新 cards-data 与图片 Addressables groups
+-  -> 分别构建 Windows 和 Android remote content
+-  -> Rewriter 把 catalog bundle URL 改为 Release asset URL
+-  -> ManifestBuilder 生成 size/hash/version/catalog URL
++  -> v1 前序执行完整本地迁移构建；v2 前序使用 BuildContentUpdate
++  -> Rewriter 保留未变更 bundle 的历史 URL，为新增/变更项写入当前 tag URL
++  -> ManifestBuilder 生成 v2 完整清单，但 payload 只复制新增/变更身份
+   -> 本地 ValidateOnly
+   -> 操作员输入完全一致的大写 PUBLISH
+   -> 发布新的不可变 GitHub Release tag
+   -> 将 manifest 作为该 Release asset
+   -> latest 指向新 Release
+   -> 玩家下次启动自动检查 ContentVersion，下载并验证 catalog/JSON/图片 bundle
+ ```
+ 
+ 菜单 4 只下载新卡、图片 URL 已改变、或本地缺失/无效的图片。菜单 5 会重新下载并校验全部当前卡图，但相同 bytes 不会被替换。两种模式都保留单次爬取暂时遗漏的旧卡，不自动删除旧图或 `.meta`。
+ 
+-每个阶段会在 `CardContentPublish/.runs` 保存带 hash 的 tag receipt；重跑只能在 source、Addressables 和 payload hash 都未变化时从 `source-synced`、`built` 或 `validated` 继续。确认前取消会保留已验证的本地产物。不要直接覆盖、删除或复用旧 tag；manifest、catalog、数据和 bundle 必须属于同一个不可变版本。
++`STEIN_GATE` 是 schema-v1 lineage root。首个 schema-v2 Release 会执行完整的本地迁移构建，但只上传新增/变更的 `(Name, Hash128, Sha256, SizeBytes)` 身份；已有玩家预计为拆分后的 UAPR 下载约 **192 MB**，这不是本轮离线测试的实测流量。UAPR groups 命名为 `cards-uapr-<work>`，原有 `images/<CardId>` 地址不变。后续 Release 使用 `ContentUpdateScript.BuildContentUpdate`；菜单 5 的全量图片校验不会改变这一构建策略。
++
++菜单 4 和 5 均自动获取并记录 latest baseline：`CardContentPublish/.runs/<tag>.baseline`。schema-v2 receipt 的 `PreviousTag` 与 `BaselineHashes` 固定前序，重跑不会悄悄改用更新的 latest。每个阶段保存 source、Addressables、baseline 和 payload hash，全部匹配才可从 `source-synced`、`built` 或 `validated` 继续。确认前取消会保留已验证 payload、baseline 和 receipt；只有完全一致的大写 `PUBLISH` 才发布一次，成功后删除本次本地 baseline 与 receipt，保留 payload。
++
++**永远不要删除旧 Release。** 当前 manifest 的 `PreviousContentVersion` 指向前序，但其中每项 bundle 可以归属于更早的 tag；未变更项保留原始 URL，不重复上传。`TotalBytes` 是完整清单总字节数，不等于本次上传量或玩家增量下载量。不要覆盖、复用或改写已发布 tag；回滚也需要创建新的不可变 Release。
++
++运行时使用 `Cards/staging/<Name>.<Sha256>.part` 保留中断下载；重试发送 HTTP Range，验证 206 的 Content-Range，服务器忽略 Range 返回 200 时从零重试一次。完成后先校验 size/SHA-256，再导入 `Name + Hash128` 对应的 Unity cache，确认注册成功后才删除 `.part`。保留 `D:\FYP\Cards`，可用以下只读命令诊断：
++
++```powershell
++Get-ChildItem -LiteralPath 'D:\FYP\Cards\staging' -Filter '*.part' -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
++$manifest = Get-Content -LiteralPath 'D:\FYP\Cards\active-manifest.json' -Raw | ConvertFrom-Json
++$manifest | Select-Object SchemaVersion, ContentVersion, PreviousContentVersion, TotalBytes
++$manifest.Bundles | Select-Object Name, SizeBytes, @{Name='OwnerTag'; Expression={ ($_.Url -split '/releases/download/')[1].Split('/')[0] }}, Url
++```
++
++完整操作说明与离线验证证据见 `docs/card-content-publishing.md` 和 `docs/card-content-verification.md`。下次经明确授权并指定新 tag 后，人工入口仍为 `python Assets/Resources/UA-Cards/download_images.py`；本轮仅离线验证，未运行真实菜单 4/5、爬取、内容构建或发布。
+ 
+ 效果文字会随 `ua_cards_unity.json` 更新并通过 `UACardDatabase` 提供给现有 UI/网络适配器，但它仍只是资料，不会自动变成可执行比赛规则。
+ 
+ ---
+ 
+ ## 17. Windows Player 部署目录
+ 
+ 当前结构：
+ 
+ ```text
+diff --git a/docs/card-content-publishing.md b/docs/card-content-publishing.md
+index f779b278..8305c106 100644
+--- a/docs/card-content-publishing.md
++++ b/docs/card-content-publishing.md
+@@ -1,40 +1,49 @@
+ # Card content release publishing
+ 
+ Card content is published from the private game repository to the separate public repository `JunyuLim2005/FYP-CardContent`. Keep the game repository private; clients discover and download only the public repository's immutable Release assets.
+ 
+-Card art content is published as immutable GitHub Release assets, separately from the player build. A release always contains both platform catalogs and every bundle referenced by each catalog.
++Card art content is published as immutable GitHub Release assets, separately from the player build. Each schema-v2 release contains both platform catalogs, both Addressables content-state files, and only new/changed bundle identities. Its manifests describe the complete current bundle set, including immutable URLs owned by older releases.
++
++## Incremental release lineage
++
++`STEIN_GATE` is the schema-v1 lineage root. The first schema-v2 release performs a full local migration build for Windows and Android, but uploads only new/changed identities. Unchanged bundles retain their original URLs. Existing players download about **192 MB** for the newly split UAPR bundles; this is a migration estimate, not a measured result from the offline tests below. UAPR groups are `cards-uapr-<work>` rather than one `cards-uapr` group, while card addresses remain `images/<CardId>`.
++
++Later releases use `ContentUpdateScript.BuildContentUpdate` with the predecessor's platform-specific `addressables_content_state.bin` (published as `addressables-content-state-windows.bin` and `addressables-content-state-android.bin`). `BuildAll` remains the command-line entry point and selects full build for a schema-v1 predecessor or content update for schema v2. Option 5 verifies all source images; it does not force later releases back to full Addressables builds.
++
++**Old releases must never be deleted.** A current catalog can reference bundles owned by `STEIN_GATE` or any earlier release in its lineage. Identical `(Name, Hash128, Sha256, SizeBytes)` records inherit the predecessor's exact URL; only identities that change are uploaded under the new tag. `TotalBytes` still sums the complete manifest, not just the upload or an existing player's download.
+ 
+ ## One-click operator workflow
+ 
+ Set `FYP_UNITY_EDITOR` to the Unity 6000.3.9f1 executable, authenticate the GitHub CLI independently with `gh auth login`, then run from the repository root:
+ 
+ ```powershell
+ python Assets/Resources/UA-Cards/download_images.py
+ ```
+ 
+ Use one of these menu commands:
+ 
+ ```text
+ [4] Complete crawl, sync, build, and publish
+ [5] Full image verification, then build and publish
+ ```
+ 
+ Both commands perform the same guarded sequence:
+ 
+ ```text
+ gh authentication + immutable-tag preflight
++  -> acquire and validate latest predecessor baseline
+   -> crawl every official title
+   -> ua_cards_cloud.json
+   -> identity synchronization and aligned ua_cards_unity.json
+   -> RemoteContent image/data source transaction
+-  -> Windows + Android Addressables build
++  -> Windows + Android full migration build or BuildContentUpdate
+   -> local payload validation
+   -> exact uppercase PUBLISH confirmation
+   -> immutable GitHub Release
+ ```
+ 
+ ### Live progress and cancellation
+ 
+ Options 4 and 5 print seven numbered phases. The crawler streams its current
+ series and every-ten-card count using forced UTF-8 output. Image downloads show
+ their completed count. Unity prints Windows and Android progress markers plus
+@@ -63,76 +72,100 @@ the cache for diagnosis and retry; malformed or incomplete cache JSON fails
+ closed before synchronization. The cache is deleted only after source
+ synchronization succeeds and the atomic `source-synced` receipt has been
+ written, at which point the receipt becomes the resume authority.
+ 
+ Option 4 downloads only new cards, changed image URLs, and missing/invalid local images. Option 5 downloads and hashes every current card image before publishing; byte-identical images are not replaced. Neither mode deletes an older card or image merely because one crawl omitted it.
+ 
+ The source transaction replaces `ua_cards_cloud.json`, `ua_cards_unity.json`, the RemoteContent data mirror, and changed images as one rollback-safe unit. The cloud/unity catalogs must remain identity-aligned, and the RemoteContent mirror must be byte-identical to the Unity catalog before Unity is allowed to build.
+ 
+ After each successful phase the tool writes a local tag-scoped receipt under `CardContentPublish/.runs`. A rerun with the same unpublished tag resumes from `source-synced`, `built`, or `validated` only when all recorded source, Addressables, and payload hashes still match. A mismatch, an unknown controlled-file change, a pre-existing release, or unrecognized publish output fails closed. Cancelling at the confirmation prompt retains the validated local payload and receipt; publication occurs only for the exact text `PUBLISH`.
+ 
++Options 4 and 5 automatically acquire and receipt the latest baseline. They fetch both predecessor manifests and, for schema v2, both content-state files into `CardContentPublish/.runs/<tag>.baseline`. The schema-v2 receipt pins `PreviousTag` and `BaselineHashes`; a resumed run uses that predecessor rather than advancing to a newer `latest`. Cancellation retains the baseline, validated payload, and receipt. A successful publish removes the local baseline and receipt, while retaining the payload. Missing or changed baseline/state files fail closed.
++
+ The generated Unity catalog is packaged in the remote `cards-data` group at the fixed Addressables address `data/ua_cards_unity`. At runtime the selected catalog and its JSON are loaded and validated as one versioned pair before `Ready`. A failed update restores the prior catalog/data pair. Older releases without `cards-data` retain the `Resources/UA-Cards/ua_cards_unity` fallback. Card effect text remains descriptive data consumed by `UACardDatabase`; this workflow does not generate executable battle rules from it.
+ 
+ ## Build the release payload
+ 
+ The one-click workflow above is the normal path. For diagnosis, the lower-level build can still be run from the repository root after the RemoteContent image and data sources are synchronized:
+ 
+ ```powershell
+-& $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-v2026.08.20.1 -logFile Logs/card-content-build.log
++& $env:FYP_UNITY_EDITOR -batchmode -quit -projectPath (Get-Location) -executeMethod FYP.CardContent.Editor.CardContentPublisher.BuildAll -cardContentTag cards-example.1 -cardContentBaselineRoot CardContentPublish/.runs/cards-example.1.baseline -logFile Logs/card-content-build.log
+ ```
+ 
+-`BuildAll` first verifies the Resources and RemoteContent Unity catalogs are byte-identical, configures the `cards-data` entry plus card-image groups, and then builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It temporarily enables Addressables remote-catalog output and binds both remote-catalog paths to the configured remote profile variables, then sets the active profile's `RemoteLoadPath` to the immutable tag URL. It restores the original target, active profile, remote profile values, and remote-catalog settings even when either build fails.
++This is a real build command, not an offline verification step; use it only for an explicitly requested release with a prepared baseline. `BuildAll` first verifies the Resources and RemoteContent Unity catalogs are byte-identical, configures the `cards-data` entry plus card-image groups, and then builds Windows (`StandaloneWindows64`, published as `WindowsPlayer`) and Android in sequence. It temporarily enables Addressables remote-catalog output, preserves the dedicated `STEIN_GATE` catalog lineage load path needed for content updates, and sets the bundle `RemoteLoadPath` to the new immutable tag URL. It restores the original target, active profile, remote profile values, remote-catalog settings, and content-state build path even when either build fails.
+ 
+ The payload is written atomically to:
+ 
+ ```text
+-CardContentPublish/cards-v2026.08.20.1/
++CardContentPublish/cards-example.1/
+   content-manifest-windows.json
+   content-manifest-android.json
+   catalog-windows.json
+   catalog-android.json
+-  <all Windows bundle assets>
+-  <all Android bundle assets>
++  addressables-content-state-windows.bin
++  addressables-content-state-android.bin
++  <new/changed Windows bundle assets only>
++  <new/changed Android bundle assets only>
+ ```
+ 
+ The fixed manifest names are the only `releases/latest/download` discovery assets. Everything inside either manifest points to `releases/download/<tag>/…`, never to `latest`. `CatalogHash` is SHA-256 of the exact published catalog bytes, truncated to its first 16 bytes and written as 32 lowercase hexadecimal characters. It is deliberately not the Addressables `.hash` file value.
+ 
+-The publisher parses the actual remote Addressables catalog `m_InternalIds` and requires an exact one-to-one mapping to every remote build result, including shared bundles and dependencies. Unknown, missing, duplicate, or local/dynamic references fail closed. Before copying, it prefixes every published bundle name with `windows-` or `android-` and rewrites the corresponding catalog internal IDs, so the two platform payloads can be merged without changing card groups or addresses. A pre-existing `CardContentPublish/<tag>` is an error; do not remove it to reuse a tag.
++The publisher parses the actual remote Addressables catalog `m_InternalIds` and matches references against current build results or the predecessor's inherited records, including shared bundles and dependencies. Unknown, missing, duplicate, or local/dynamic references fail closed. New bundle names receive `windows-` or `android-` prefixes; inherited identities retain their names and URLs. The rewritten catalogs and manifests represent the complete set, while inherited bundle bytes are omitted from the payload. A pre-existing `CardContentPublish/<tag>` is an error; do not remove it to reuse a tag.
+ 
+ ## Validate and publish
+ 
+ First validate the payload without creating a release. This still checks `gh auth status`; it is a useful dry run before the permanent operation.
+ 
+ ```powershell
+-.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-v2026.08.20.1 -ValidateOnly
++.\Tools\publish-card-content.ps1 -Tag cards-example.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-example.1 -PreviousRoot .\CardContentPublish\.runs\cards-example.1.baseline -ValidateOnly
+ ```
+ 
+ Publish only after validation succeeds:
+ 
+ ```powershell
+-.\Tools\publish-card-content.ps1 -Tag cards-v2026.08.20.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-v2026.08.20.1
++.\Tools\publish-card-content.ps1 -Tag cards-example.1 -Repository JunyuLim2005/FYP-CardContent -PublishRoot .\CardContentPublish\cards-example.1 -PreviousRoot .\CardContentPublish\.runs\cards-example.1.baseline
+ ```
+ 
+-Before upload, the script strictly parses both manifests and checks every referenced local catalog and bundle: exact field set, platform and tag, immutable URL, safe/unique file name, size, SHA-256, Hash128 shape, checked total bytes, and catalog-byte hash. It also rejects a release root with unexpected files or a bundle asset name shared by Windows and Android.
++Before upload, the script strictly parses both manifests and checks the exact field set, platform and tag, immutable URL, safe/unique file name, size, SHA-256, Hash128 shape, checked total bytes, and local catalog-byte hash. Schema v2 requires `-PreviousRoot` and `PreviousContentVersion` matching that predecessor. Inherited records must exactly match the predecessor and must not be copied locally; current-tag bundles require local size/SHA checks. Both content-state files are required. Unexpected payload files or bundle names shared by Windows and Android fail closed. Set `FYP_PYTHON` to the intended Python executable when the default `python` command is unsuitable.
+ 
+-The script creates the release as a draft, uploads all assets, then publishes it. If creation or upload fails, it removes the newly created release rather than letting a partial release become `latest`. After publication it uses unauthenticated public downloads, with bounded exponential retry for release propagation, to fetch both `latest` manifests, both tag-pinned catalogs, and one bundle from each platform. It verifies catalog hash and sampled bundle size/SHA-256 again. If that public verification exhausts its retries, the script deletes the new release and reports the manual deletion command if that cleanup also fails. Do not add authorization headers to this public-access check.
++The script creates the candidate release as a draft, uploads the reduced payload, then publishes it. If creation or upload fails, it removes only that newly created candidate. After publication it uses unauthenticated public downloads, with bounded exponential retry for release propagation, to fetch both `latest` manifests, both tag-pinned catalogs, and one bundle from each platform. An inherited sample is fetched at its original owner URL. It verifies catalog hash and sampled bundle size/SHA-256 again. If that public verification exhausts its retries, candidate-release cleanup applies only to this failed new release; it never deletes a predecessor. Do not add authorization headers to this public-access check.
+ 
+ The script contains no GitHub token. Authenticate `gh` independently (for example `gh auth login`) and use a repository secret only in CI configuration, never in this repository or command line history.
+ 
+ ## Immutable-release rule and rollback
+ 
+ Never overwrite, delete, rename, or re-upload assets for an existing card-content tag. Clients may have cached a catalog or bundle URL from that tag; changing bytes under the same URL defeats the integrity contract.
+ 
+-Every new tag must include all bundles named by its current catalog, including byte-identical bundles retained from the prior release. Unity may then use its hash cache and avoid downloading those repeated assets.
++Every new manifest must include all bundles named by its current catalog, but its release uploads only current-tag bundles plus the catalogs, manifests, and state files. Retained bundles stay available from their original releases. Unity cache identity remains `Name + Hash128`.
+ 
+ To roll back, create a **new** tag (for example `cards-v2026.08.20.2-rollback.1`) whose generated catalog and bundle set represent the prior known-good content, validate it, and publish it as a new release. Do not revive or alter the old tag. Existing clients keep their installed immutable content; clients that discover `latest` receive the new rollback release.
+ 
++## Interrupted downloads and read-only diagnosis
++
++Player downloads use `Cards/staging/<Name>.<Sha256>.part` on Windows (`<persistentDataPath>/CardContent/staging` on other platforms). `.part` files survive interruption and resume with HTTP `Range: bytes=<existing-length>-`. A valid HTTP 206 must have the matching `Content-Range`; a server that ignores Range and returns HTTP 200 causes one restart from zero. Exact size and SHA-256 validation precede cache import. A complete validated part can be imported without another request and is removed only after successful cache registration; corrupt parts are rejected and removed. Preserve `D:\FYP\Cards` when diagnosing updates.
++
++List partial downloads without changing the cache:
++
++```powershell
++Get-ChildItem -LiteralPath 'D:\FYP\Cards\staging' -Filter '*.part' -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
++```
++
++Read an installed manifest's bundle owner tags (the tag inside each immutable URL, which can differ from `ContentVersion`):
++
++```powershell
++$manifest = Get-Content -LiteralPath 'D:\FYP\Cards\active-manifest.json' -Raw | ConvertFrom-Json
++$manifest | Select-Object SchemaVersion, ContentVersion, PreviousContentVersion, TotalBytes
++$manifest.Bundles | Select-Object Name, SizeBytes, @{Name='OwnerTag'; Expression={ ($_.Url -split '/releases/download/')[1].Split('/')[0] }}, Url
++```
++
++For an unpublished payload, read `CardContentPublish/<tag>/content-manifest-windows.json` instead. An older owner tag is expected for inherited identities and is not evidence of a stale catalog.
++
+ ## Local script test
+ 
+ The PowerShell test exercises both `-ValidateOnly` and a fully simulated
+ draft-create → upload → publish flow. Its fake `gh` command and fake public
+ downloader also cover retry and release-deletion cleanup, so it makes no real
+ GitHub calls:
+ 
+ ```powershell
+ .\Tools\tests\publish-card-content.tests.ps1
+ ```
+diff --git a/docs/card-content-verification.md b/docs/card-content-verification.md
+index f6412c4c..a26a4072 100644
+--- a/docs/card-content-verification.md
++++ b/docs/card-content-verification.md
+@@ -1,12 +1,72 @@
+ # Card content verification record
+ 
++## Incremental migration verification (2026-10-19)
++
++The current migration starts at `STEIN_GATE`, the schema-v1 lineage root. The first schema-v2 release is a full local migration build but uploads only new/changed identities. Existing players are expected to download about **192 MB** for UAPR split into `cards-uapr-<work>` groups. Later releases use `ContentUpdateScript.BuildContentUpdate`. This estimate is not a live release or traffic measurement. Old releases must never be deleted because current manifests inherit their bundle URLs.
++
++Options 4 and 5 automatically acquire and receipt the latest predecessor baseline, including both state files for schema v2. Receipt hashes pin that baseline across resume. Cancellation at confirmation retains the validated payload, baseline, and receipt; exact `PUBLISH` invokes publication once and successful publication removes the local baseline and receipt. Runtime `.part` files survive interruption and resume with HTTP Range; validation and successful Unity cache registration precede removal.
++
++Run the offline checks from the project root using the project's Codex Python:
++
++```powershell
++$env:FYP_PYTHON = 'C:\Users\Inori\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
++$env:PYTHONIOENCODING = 'utf-8'
++$env:PYTHONUTF8 = '1'
++& $env:FYP_PYTHON -m unittest discover -s Tests/UAData -p 'test_*.py' -v
++& '.\Tools\tests\publish-card-content.tests.ps1'
++& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
++& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
++```
++
++Python crawler/pipeline tests use fake external commands and temporary sources; publisher tests use fake `gh` and public downloads. Unity backend tests use local loopback/cache fixtures. Public catalog cases remain opt-in. No real option 4/5, official-site crawl, release content build, or GitHub release is part of this verification.
++
++Fresh results below are from this migration verification. Older sections retain historical evidence and their original totals. The historical fault-matrix expectation that interrupted temporary downloads are removed is superseded by deterministic resumable `.part` retention.
++
++| Check | Fresh result | Evidence |
++| --- | --- | --- |
++| Complete Python UAData suite | 111 passed, 0 failures/errors | `Logs/task7-python-tests-unsandboxed.log`; includes the Windows PowerShell 5.1 reduced-v2 payload case |
++| Fake PowerShell publisher suite | Script passed, exit 0; no per-case counter emitted | `Logs/task7-publisher-tests-unsandboxed.log`; fake `gh` and public downloader only |
++| CardContent EditMode | 336 total, 336 passed, 0 failed/skipped | `TestResults-EditMode.xml`, `Logs/UnityTests-EditMode-20261018T232850017Z.log`; runner exit 0 |
++| CardContent PlayMode | 49 total, 44 passed, 2 failed, 3 skipped | `TestResults-PlayMode.xml`, `Logs/UnityTests-PlayMode-20261018T233054207Z.log`; runner exit 1 |
++| Extra fake option-4 harness | 4 scenarios passed, exit 0 | `Logs/task7-fake-option4-harness.log`; reproducible harness in local `.superpowers/sdd/task-7-report.md` |
++
++The PlayMode failures are unchanged from the Task 6 baseline (`Logs/UnityTests-PlayMode-20261018T232103480Z.log`): `CardDownloadViewTests.ReadyResultLoadsNetworkBootstrapOnlyOnce(Ready)` and `(ReadyWithOldVersion)` expect `UA Network Bootstrap` but observe `UA Main Menu`. No UI/scene correction was made. The backend fixture passes 14/14, and EditMode resume cases pass 25/25. The three public-catalog integration cases are skipped because `FYP_CARD_CONTENT_PUBLIC_WINDOWS_CATALOG` is unset. The complete PlayMode suite is therefore not green, with no new failure relative to that baseline.
++
++The additional harness runs the actual Python orchestration, baseline acquisition, receipt/resume logic, and local Python manifest validator against temporary files. It intercepts every external command, uses a fake builder/publisher, and forbids real subprocess creation. Its build-mode events model the C# dispatch; the EditMode suite separately verifies the production full-build/content-update selection.
++
++| Fake option-4 scenario | Asserted result |
++| --- | --- |
++| Schema-v1 `STEIN_GATE` predecessor | Acquired 2 manifests; fake full build for both platforms; reduced v2 payload has 2 current and 2 inherited bundles; real local validation passes |
++| Schema-v2 predecessor | Acquired 2 manifests plus 2 state files; fake `BuildContentUpdate` for both platforms; reduced payload has 2 current and 4 inherited bundles, preserving exact inherited URLs; real local validation passes |
++| Cancel at confirmation, both lineages | Zero publisher calls; validated receipt, baseline hashes, and payload remain resumable |
++| Exact `PUBLISH` on resume, both lineages | One fake publisher call per candidate; no recrawl/rebuild/baseline download; local receipt and baseline removed, payload retained |
++
++Initial sandbox attempts were environmental failures, not the final results: Python temporary-directory access was denied and Unity licensing IPC timed out. The PowerShell suite also required the explicit `FYP_PYTHON` above instead of the default launcher. Successful reruns used that Codex Python and normal temporary-directory/Unity license access outside the sandbox.
++
++For read-only diagnosis, list interrupted downloads and inspect the bundle owners in the installed manifest:
++
++```powershell
++Get-ChildItem -LiteralPath 'D:\FYP\Cards\staging' -Filter '*.part' -File -ErrorAction SilentlyContinue | Select-Object Name, Length, LastWriteTime
++$manifest = Get-Content -LiteralPath 'D:\FYP\Cards\active-manifest.json' -Raw | ConvertFrom-Json
++$manifest | Select-Object SchemaVersion, ContentVersion, PreviousContentVersion, TotalBytes
++$manifest.Bundles | Select-Object Name, SizeBytes, @{Name='OwnerTag'; Expression={ ($_.Url -split '/releases/download/')[1].Split('/')[0] }}, Url
++```
++
++Keep `D:\FYP\Cards` intact. An inherited bundle owner tag can be older than the installed `ContentVersion`.
++
++The next manual entry point, after a new explicit release request and tag, is:
++
++```powershell
++python Assets/Resources/UA-Cards/download_images.py
++```
++
+ ## Source recovery and public catalog
+ 
+ The legacy source count is 9,438 PNG plus 9,438 `.png.meta` files, not the
+ planned 9,439. The public `cards-v2026.08.24.1` recovery package has 110 ZIPs
+ and a schema-v2 index for all 9,438 PNG/.meta pairs (1.699 GiB). Restricted
+ restore compared 18,876 files with zero missing/extra files, SHA-256
+ mismatches, or GUID mismatches; `Logs/task10-migration-restore-green.xml` is
+ 25 passed, 0 failed. This verifies the published source-recovery archive
+ separately from the player-facing catalog assets.
+ 

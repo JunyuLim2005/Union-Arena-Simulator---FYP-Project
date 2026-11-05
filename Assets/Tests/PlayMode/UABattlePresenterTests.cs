@@ -1768,6 +1768,214 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void AttackEndDialogSkipsDisabledLocalRaycaster()
+        {
+            GameObject activeHost = Track(new GameObject(
+                "Active Attack End Canvas", typeof(RectTransform),
+                typeof(Canvas), typeof(GraphicRaycaster)));
+            activeHost.GetComponent<Canvas>().renderMode =
+                RenderMode.ScreenSpaceOverlay;
+            GameObject disabledHost = Track(new GameObject(
+                "Disabled Attack End Canvas", typeof(RectTransform),
+                typeof(Canvas), typeof(GraphicRaycaster)));
+            disabledHost.transform.SetParent(activeHost.transform, false);
+            disabledHost.GetComponent<GraphicRaycaster>().enabled = false;
+            GameObject owner = Track(new GameObject(
+                "Attack End Presenter With Disabled Raycaster"));
+            owner.transform.SetParent(disabledHost.transform, false);
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            SetField(effect, "inputAdapter", adapter);
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "disabled-raycaster-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+
+            effect.ApplySnapshot(attackEnd, new PlayerId(0));
+
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Assert.That(dialog.GetComponentInParent<Canvas>(),
+                Is.SameAs(activeHost.GetComponent<Canvas>()));
+        }
+
+        [UnityTest]
+        public IEnumerator PointerClickRejectsButtonBehindHigherCanvas()
+        {
+            yield return LoadBattleScene();
+            UABattlePresenter presenter =
+                UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter adapter =
+                UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 0);
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "blocked-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+            presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(0), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Canvas buttonCanvas = dialog.GetComponentInParent<Canvas>();
+            Assert.That(buttonCanvas.GetComponent<GraphicRaycaster>(),
+                Is.Not.Null);
+            EventSystem eventSystem = EventSystem.current;
+            Button yesButton = GetField<Button>(dialog, "yesButton");
+            PointerClick(eventSystem, (RectTransform)yesButton.transform);
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            presenter.BeginRecovery();
+            presenter.ApplyRecoverySnapshot(Snapshot(2,
+                Player(0), Player(1), UAPhase.Attack, new PlayerId(0),
+                effectSession: attackEnd, attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Button noButton = GetField<Button>(dialog, "noButton");
+
+            GameObject blocker = Track(new GameObject(
+                "Higher Canvas Blocker", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image)));
+            blocker.transform.SetParent(noButton.transform.parent, false);
+            RectTransform blockerRect = (RectTransform)blocker.transform;
+            RectTransform noButtonRect = (RectTransform)noButton.transform;
+            blockerRect.anchorMin = noButtonRect.anchorMin;
+            blockerRect.anchorMax = noButtonRect.anchorMax;
+            blockerRect.pivot = noButtonRect.pivot;
+            blockerRect.anchoredPosition = noButtonRect.anchoredPosition;
+            blockerRect.sizeDelta = noButtonRect.sizeDelta;
+            blocker.transform.SetAsLastSibling();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.Throws<AssertionException>(() => PointerClick(
+                eventSystem, (RectTransform)noButton.transform));
+            Assert.That(commands, Has.Count.EqualTo(1));
+            effect.ApplySnapshot(null, new PlayerId(0));
+            Assert.That(dialog.gameObject.activeSelf, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks()
+        {
+            yield return LoadBattleScene();
+            UABattlePresenter presenter =
+                UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+            UAInputCommandAdapter adapter =
+                UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+            Assert.That(presenter, Is.Not.Null);
+            Assert.That(adapter, Is.Not.Null);
+            Assert.That(effect, Is.Not.Null);
+            SetField(presenter, "localPlayerSeat", 1);
+            var commands = new List<MatchCommand>();
+            adapter.Configure(commands.Add, 1);
+
+            EffectSessionSnapshot trigger = CreateCardSession(
+                "opponent-trigger", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "trigger-choice", null, "Activate trigger"));
+            SetAutoProperty(trigger, "RuleId",
+                UATriggerEngine.LifeTriggerActivationRuleId);
+            presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: trigger,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(GetField<UAYesNoConfirmationDialog>(effect,
+                "attackEndDialog"), Is.Null);
+
+            EffectSessionSnapshot attackEnd = CreateCardSession(
+                "local-attack-end", EffectSessionKind.Generic,
+                "activate", EffectChoiceKind.Option, true,
+                new EffectSessionCandidateSnapshot(
+                    "attack-end-choice", null, "yes"));
+            SetAutoProperty(attackEnd, "Owner", new PlayerId(1));
+            SetAutoProperty(attackEnd, "RuleId",
+                "system.attack-end.activation");
+            presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            UAYesNoConfirmationDialog dialog =
+                GetField<UAYesNoConfirmationDialog>(effect,
+                    "attackEndDialog");
+            Assert.That(UnityEngine.Object.FindObjectsByType<
+                UAYesNoConfirmationDialog>(FindObjectsInactive.Include,
+                FindObjectsSortMode.None).Count(item =>
+                    item.name == "Attack End Effect Confirmation"),
+                Is.EqualTo(1));
+            Button button = GetField<Button>(dialog, "yesButton");
+            Canvas canvas = dialog.GetComponentInParent<Canvas>();
+            Assert.That(canvas, Is.Not.Null);
+            GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+            Assert.That(raycaster, Is.Not.Null);
+            Assert.That(EventSystem.current, Is.Not.Null);
+            PointerClick(EventSystem.current,
+                (RectTransform)button.transform);
+
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(commands[0], Is.TypeOf<ChooseOptionCommand>());
+            Assert.That(((ChooseOptionCommand)commands[0]).OptionToken,
+                Is.EqualTo("attack-end-choice"));
+
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    ((RectTransform)button.transform).TransformPoint(
+                        ((RectTransform)button.transform).rect.center))
+            };
+            var hiddenHits = new List<RaycastResult>();
+            raycaster.Raycast(pointer, hiddenHits);
+            Assert.That(hiddenHits.Any(item => item.gameObject ==
+                button.gameObject || item.gameObject.transform.IsChildOf(
+                    button.transform)), Is.False,
+                "A submitted Attack End dialog must stop receiving raycasts.");
+            Assert.That(commands, Has.Count.EqualTo(1));
+
+            presenter.BeginRecovery();
+            presenter.ApplyRecoverySnapshot(Snapshot(4, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Button noButton = GetField<Button>(dialog, "noButton");
+            PointerClick(EventSystem.current,
+                (RectTransform)noButton.transform);
+            Assert.That(commands, Has.Count.EqualTo(2));
+            Assert.That(commands[1],
+                Is.TypeOf<CancelOptionalChoiceCommand>());
+
+            SetAutoProperty(attackEnd, "Owner", new PlayerId(0));
+            presenter.ApplySnapshot(Snapshot(5, Player(0), Player(1),
+                UAPhase.Attack, new PlayerId(1), effectSession: attackEnd,
+                attackStep: AttackStep.AttackEnd));
+            Assert.That(dialog.gameObject.activeSelf, Is.False,
+                "An opponent-owned Attack End session must not be actionable.");
+        }
+
+        [Test]
         public void RejectedAttackEndChoiceReopensCurrentPanel()
         {
             GameObject owner = Track(new GameObject(
@@ -10957,22 +11165,30 @@ namespace FYP.UA.Networking.Tests
                 item.name != "Count");
         }
 
-        private static void PointerClick(GraphicRaycaster raycaster,
-            EventSystem eventSystem, RectTransform target)
+        private static void PointerClick(EventSystem eventSystem,
+            RectTransform target)
         {
             var pointer = new PointerEventData(eventSystem)
             {
                 position = RectTransformUtility.WorldToScreenPoint(null,
-                    target.TransformPoint(target.rect.center))
+                    target.TransformPoint(target.rect.center)),
+                button = PointerEventData.InputButton.Left
             };
             var hits = new List<RaycastResult>();
-            raycaster.Raycast(pointer, hits);
-            GameObject hit = hits.Select(item => item.gameObject)
-                .FirstOrDefault(item => item == target.gameObject ||
-                    item.transform.IsChildOf(target));
-            Assert.That(hit, Is.Not.Null,
-                $"No UI raycast reached {target.gameObject.name}.");
-            ExecuteEvents.ExecuteHierarchy(hit, pointer,
+            eventSystem.RaycastAll(pointer, hits);
+            GameObject first = hits.FirstOrDefault().gameObject;
+            GameObject handler = first != null
+                ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(first)
+                : null;
+            bool reachedTarget = handler != null &&
+                (handler == target.gameObject ||
+                 handler.transform.IsChildOf(target));
+            Assert.That(reachedTarget, Is.True,
+                $"The first UI raycast did not reach " +
+                $"{target.gameObject.name}. Hits: " +
+                string.Join(" > ", hits.Select(item =>
+                    item.gameObject.name)));
+            ExecuteEvents.Execute(handler, pointer,
                 ExecuteEvents.pointerClickHandler);
         }
 
@@ -11041,6 +11257,176 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo(new Vector2(-5f, -5f)));
             Assert.That(rect.offsetMax,
                 Is.EqualTo(new Vector2(5f, 5f)));
+        }
+
+        [TestCase(0, "VICTORY")]
+        [TestCase(1, "DEFEAT")]
+        public void TerminalSnapshotUsesLocalSeatPerspective(int winner,
+            string expectedTitle)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(0));
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: winner == 0
+                    ? MatchOutcome.PlayerZeroWon
+                    : MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(winner)));
+
+            Assert.That(dialog.IsShowing, Is.True);
+            Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                Is.EqualTo(expectedTitle));
+            Assert.That(fixture.Presenter.AllowsInteraction, Is.False);
+        }
+
+        [Test]
+        public void TerminalSnapshotWithoutWinnerLocksAndDoesNotGuess()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect = fixture.Presenter.gameObject
+                .AddComponent<UAEffectSessionPresenter>();
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            adapter.SetInputEnabled(true);
+            effect.SetInteractionEnabled(true);
+            LogAssert.Expect(LogType.Error,
+                "[UABattlePresenter] Terminal snapshot has no winner.");
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: null));
+
+            Assert.That(adapter.InputEnabled, Is.False);
+            Assert.That(effect.InteractionEnabled, Is.False);
+            Assert.That(dialog.IsShowing, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TerminalResultWaitsForFinalAnimationAndShowsOnce()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1,
+                Player(0, hand: Zone(EntryCard("final-entry", CardZone.Hand))),
+                Player(1)));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("final-entry",
+                    CardZone.FrontLine))), Player(1),
+                outcome: MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(1)));
+
+            UACombatAnimationController animation = fixture.Presenter
+                .GetComponent<UACombatAnimationController>();
+            Assert.That(animation.IsPlaying, Is.True);
+            Assert.That(dialog.IsShowing, Is.False);
+            yield return FinishEntryQueue(animation);
+            Assert.That(dialog.IsShowing, Is.True);
+            dialog.CollapsiblePanel.Collapse();
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(EntryCard("final-entry",
+                    CardZone.FrontLine))), Player(1),
+                outcome: MatchOutcome.PlayerOneWon,
+                winner: new PlayerId(1)));
+
+            Assert.That(dialog.CollapsiblePanel.IsCollapsed, Is.True);
+        }
+
+        [Test]
+        public void MatchResultHidesForNewMatchAndPresenterLifecycle()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), matchId: "finished"));
+            Assert.That(dialog.IsShowing, Is.True);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(1, Player(0),
+                Player(1), matchId: "next"));
+            Assert.That(dialog.IsShowing, Is.False);
+
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0),
+                Player(1), outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), matchId: "next"));
+            fixture.Presenter.enabled = false;
+            Assert.That(dialog.IsShowing, Is.False);
+        }
+
+        [Test]
+        public void DestroyedResultDialogDoesNotLeakPresenterPanelHandlers()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+            UnityEngine.Object.DestroyImmediate(fixture.Presenter.gameObject);
+
+            UAMatchResultDialog probe =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(probe.gameObject);
+            Assert.DoesNotThrow(() => probe.CollapsiblePanel.BeginOperation(
+                "probe", "Probe"));
+        }
+
+        [Test]
+        public void ResetAndReconcileTolerateDestroyedAttackEndDialog()
+        {
+            UAEffectSessionPresenter presenter = Track(new GameObject(
+                "effect-presenter")).AddComponent<UAEffectSessionPresenter>();
+            UAYesNoConfirmationDialog dialog =
+                UAYesNoConfirmationDialog.Create(Track(new GameObject(
+                    "attack-end-host", typeof(RectTransform))).transform,
+                    "Attack End");
+            SetField(presenter, "attackEndDialog", dialog);
+
+            UnityEngine.Object.DestroyImmediate(dialog.gameObject);
+
+            Assert.DoesNotThrow(presenter.ResetForNewMatch);
+            Assert.DoesNotThrow(() => presenter.ApplySnapshot(null,
+                new PlayerId(0)));
+        }
+
+        [Test]
+        public void SelectionAdapterCloseToleratesDestroyedModal()
+        {
+            Type adapterType = Type.GetType(
+                "UAAuthoritativeSelectionViewAdapter, Assembly-CSharp", true);
+            Type modalType = Type.GetType(
+                "UACardSelectionModalUI, Assembly-CSharp", true);
+            Component adapter = Track(new GameObject("selection-adapter"))
+                .AddComponent(adapterType);
+            Component modal = Track(new GameObject(
+                    "selection-modal", typeof(RectTransform)))
+                .AddComponent(modalType);
+            SetField(adapter, "modalUI", modal);
+            modalType.GetProperty("CurrentViewerKey")
+                .SetValue(modal, "viewer");
+
+            UnityEngine.Object.DestroyImmediate(modal.gameObject);
+
+            Assert.DoesNotThrow(
+                () => ((IUAEffectCardSelectionView)adapter).Close());
         }
 
         private static void AssertNoEnabledOutline(Transform root, string key)
@@ -11340,6 +11726,46 @@ namespace FYP.UA.Networking.Tests
                 "again when no replacement snapshot follows.");
             Assert.That(optionView.OpenCount,
                 Is.EqualTo(replacementOpenCount + 1));
+        }
+
+        [Test]
+        public void BindingTerminalSnapshotLocksInputAndEffectSession()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            GameObject owner = fixture.Presenter.gameObject;
+            UAInputCommandAdapter adapter =
+                owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter effect =
+                owner.AddComponent<UAEffectSessionPresenter>();
+            var optionView = new RecordingEffectOptionView();
+            UAMatchResultDialog dialog =
+                UAMatchResultDialogFixtureFactory.Create();
+            Track(dialog.gameObject);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            SetField(fixture.Presenter, "effectSessionPresenter", effect);
+            SetField(fixture.Presenter, "matchResultDialog", dialog);
+            SetField(effect, "inputAdapter", adapter);
+            SetField(effect, "optionSelectionView", optionView);
+            var transport = new RejectionBindingTransport();
+            using var coordinator = new UANetworkCoordinator(transport, null);
+            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            using var binding = new UANetworkBattleBinding(coordinator,
+                new PlayerId(0), fixture.Presenter, adapter, effect, null,
+                _ => { });
+            EffectSessionSnapshot pending = CreateCardSession(
+                "terminal-option", EffectSessionKind.Generic, "option",
+                EffectChoiceKind.Option, false,
+                new EffectSessionCandidateSnapshot("ordinary", null,
+                    "Ordinary"));
+
+            transport.ReceiveSnapshot(Snapshot(1, Player(0), Player(1),
+                outcome: MatchOutcome.PlayerZeroWon,
+                winner: new PlayerId(0), effectSession: pending));
+
+            Assert.That(adapter.InputEnabled, Is.False);
+            Assert.That(effect.InteractionEnabled, Is.False);
+            Assert.That(optionView.OpenCount, Is.Zero);
+            Assert.That(dialog.IsShowing, Is.True);
         }
 
         [Test]

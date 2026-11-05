@@ -172,8 +172,10 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         cardSelectionView?.Close();
         optionSelectionView?.Close();
         if (attackEndDialog != null)
+        {
             attackEndDialog.CollapsiblePanel?.ResetForLifecycle();
-        attackEndDialog?.Hide();
+            attackEndDialog.Hide();
+        }
     }
 
     public void SetInteractionEnabled(bool enabled)
@@ -1027,13 +1029,15 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             presentedAttackEndFingerprint = null;
             attackEndPresentationVersion++;
             awaitingAttackEndSnapshot = false;
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 
         if (!interactionEnabled || awaitingAttackEndSnapshot)
         {
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 
@@ -1042,7 +1046,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
             .ToArray();
         if (candidates.Length != 1 || !currentSession.IsOptional)
         {
-            attackEndDialog?.Hide();
+            if (attackEndDialog != null)
+                attackEndDialog.Hide();
             return;
         }
 
@@ -1058,7 +1063,19 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         {
             Canvas canvas = GetComponentInParent<Canvas>() ??
                 FindFirstObjectByType<Canvas>();
-            Transform host = canvas != null ? canvas.transform : transform;
+            GraphicRaycaster raycaster = GetComponentsInParent<
+                    GraphicRaycaster>(true)
+                .FirstOrDefault(IsUsableRaycaster);
+            if (raycaster == null)
+            {
+                raycaster = FindObjectsByType<GraphicRaycaster>(
+                        FindObjectsInactive.Exclude,
+                        FindObjectsSortMode.None)
+                    .FirstOrDefault(IsUsableRaycaster);
+            }
+            Transform host = raycaster != null
+                ? raycaster.transform
+                : canvas != null ? canvas.transform : transform;
             attackEndDialog = UAYesNoConfirmationDialog.Create(host,
                 "Attack End Effect Confirmation");
         }
@@ -1072,6 +1089,15 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 presentationVersion, true),
             () => ResolveAttackEndDialog(sessionId, token,
                 presentationVersion, false));
+    }
+
+    private static bool IsUsableRaycaster(GraphicRaycaster raycaster)
+    {
+        Canvas canvas = raycaster != null
+            ? raycaster.GetComponent<Canvas>()
+            : null;
+        return raycaster != null && raycaster.isActiveAndEnabled &&
+            canvas != null && canvas.isActiveAndEnabled;
     }
 
     private void CloseSelectionViewsForAttackEnd()

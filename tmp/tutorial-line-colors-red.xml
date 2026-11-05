@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.2572863">
+  <test-suite type="TestSuite" id="2180" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1068" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.257286" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2172" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1012" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.237516" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35320" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2173" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1012" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.226303" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2174" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1012" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.215525" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2175" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1012" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.205002" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2176" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1012" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.194745" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2144" name="UATutorialOverlayUITests" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" testcasecount="23" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.185787" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="2155" name="LineNamesAndAreaBordersUseMatchingRedAndGreen" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.180908" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2152" name="LineNamesAndAreaBordersUseMatchingRedAndGreen(FrontAndEnergyLines)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen(FrontAndEnergyLines)" methodname="LineNamesAndAreaBordersUseMatchingRedAndGreen" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1451433801" result="Failed" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.158137" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: RGBA(1.000, 0.451, 0.451, 1.000)
+  But was:  RGBA(0.960, 0.730, 0.250, 1.000)
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen (FYP.UA.MatchCore.UATutorialTargetKind kind) [0x00217] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialOverlayUITests.cs:173
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2153" name="LineNamesAndAreaBordersUseMatchingRedAndGreen(FrontLine)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen(FrontLine)" methodname="LineNamesAndAreaBordersUseMatchingRedAndGreen" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="232246805" result="Failed" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.004246" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: RGBA(1.000, 0.451, 0.451, 1.000)
+  But was:  RGBA(0.960, 0.730, 0.250, 1.000)
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen (FYP.UA.MatchCore.UATutorialTargetKind kind) [0x00217] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialOverlayUITests.cs:173
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2154" name="LineNamesAndAreaBordersUseMatchingRedAndGreen(EnergyLine)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen(EnergyLine)" methodname="LineNamesAndAreaBordersUseMatchingRedAndGreen" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1980654196" result="Failed" start-time="2026-11-04 23:58:23Z" end-time="2026-11-04 23:58:23Z" duration="0.002998" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: RGBA(0.345, 0.839, 0.553, 1.000)
+  But was:  RGBA(0.960, 0.730, 0.250, 1.000)
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialOverlayUITests.LineNamesAndAreaBordersUseMatchingRedAndGreen (FYP.UA.MatchCore.UATutorialTargetKind kind) [0x00217] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialOverlayUITests.cs:173
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,3 +1,4 @@
+using FYP.UA.Presentation;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -21,16 +22,25 @@ public sealed class UABattleAudioController : MonoBehaviour
     private void OnEnable()
     {
         EnsureSources();
+        UASettings.BgmVolumeChanged += SetBgmVolume;
+        UASettings.SfxVolumeChanged += SetSfxVolume;
+        SetBgmVolume(UASettings.BgmVolume);
+        SetSfxVolume(UASettings.SfxVolume);
         StartBattleMusic();
     }
 
     private void OnDisable()
     {
+        UASettings.BgmVolumeChanged -= SetBgmVolume;
+        UASettings.SfxVolumeChanged -= SetSfxVolume;
         if (bgmSource != null)
             bgmSource.Stop();
         if (sfxSource != null)
             sfxSource.Stop();
     }
+
+    private void SetBgmVolume(float value) => bgmSource.volume = value;
+    private void SetSfxVolume(float value) => sfxSource.volume = value;
 
     internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
     {
@@ -81,11 +91,9 @@ public sealed class UABattleAudioController : MonoBehaviour
         bgmSource.playOnAwake = false;
         bgmSource.loop = true;
         bgmSource.spatialBlend = 0f;
-        bgmSource.volume = bgmVolume;
         sfxSource.playOnAwake = false;
         sfxSource.loop = false;
         sfxSource.spatialBlend = 0f;
-        sfxSource.volume = sfxVolume;
     }
 
     private void StartBattleMusic()

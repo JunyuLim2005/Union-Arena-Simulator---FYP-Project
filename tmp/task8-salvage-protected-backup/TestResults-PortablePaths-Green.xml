@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.060744">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="533" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.060744" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1340" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.048352" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39612" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1341" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.044056" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1342" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.040611" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1343" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.037283" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1344" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.032747" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1259" name="CardContentPathsTests" fullname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" classname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.026969" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1263" name="NonWindowsPlayerUsesPersistentCardContent" fullname="FYP.CardContent.Tests.EditMode.CardContentPathsTests.NonWindowsPlayerUsesPersistentCardContent" classname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.019341" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1261" name="NonWindowsPlayerUsesPersistentCardContent(WindowsEditor)" fullname="FYP.CardContent.Tests.EditMode.CardContentPathsTests.NonWindowsPlayerUsesPersistentCardContent(WindowsEditor)" methodname="NonWindowsPlayerUsesPersistentCardContent" classname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" runstate="Runnable" seed="2006345302" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.012220" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1262" name="NonWindowsPlayerUsesPersistentCardContent(Android)" fullname="FYP.CardContent.Tests.EditMode.CardContentPathsTests.NonWindowsPlayerUsesPersistentCardContent(Android)" methodname="NonWindowsPlayerUsesPersistentCardContent" classname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" runstate="Runnable" seed="1229333800" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.000203" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1260" name="WindowsPlayerUsesCardsBesideExecutable" fullname="FYP.CardContent.Tests.EditMode.CardContentPathsTests.WindowsPlayerUsesCardsBesideExecutable" methodname="WindowsPlayerUsesCardsBesideExecutable" classname="FYP.CardContent.Tests.EditMode.CardContentPathsTests" runstate="Runnable" seed="1336451611" result="Passed" start-time="2026-08-25 17:45:39Z" end-time="2026-08-25 17:45:39Z" duration="0.000521" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

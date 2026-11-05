@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
 
@@ -18,7 +19,8 @@ public sealed class UANetworkBattleBinding : IDisposable
         PlayerId localPlayer, UABattlePresenter presenter,
         UAInputCommandAdapter inputAdapter,
         UAEffectSessionPresenter effectPresenter,
-        UAInMemoryMatchHost inMemoryHost, Action<string> statusSink)
+        UAInMemoryMatchHost inMemoryHost, Action<string> statusSink,
+        Func<Task> returnToLobby = null)
     {
         this.coordinator = coordinator ??
             throw new ArgumentNullException(nameof(coordinator));
@@ -33,6 +35,7 @@ public sealed class UANetworkBattleBinding : IDisposable
         if (inMemoryHost != null)
             inMemoryHost.enabled = false;
         presenter.ConfigureLocalPlayer(localPlayer);
+        presenter.ConfigureReturnToLobby(returnToLobby);
         inputAdapter.Configure(command => coordinator.Submit(command),
             localPlayer.Value);
         presenter.BeginRecovery();
@@ -63,6 +66,7 @@ public sealed class UANetworkBattleBinding : IDisposable
         coordinator.RecoverySnapshotReceived -= HandleRecoverySnapshot;
         coordinator.CommandRejected -= HandleCommandRejected;
         coordinator.ConnectionStatusChanged -= HandleConnectionStatus;
+        presenter.ConfigureReturnToLobby(null);
         presenter.BeginRecovery();
         effectPresenter.SetInteractionEnabled(false);
         inputAdapter.SetInputEnabled(false);

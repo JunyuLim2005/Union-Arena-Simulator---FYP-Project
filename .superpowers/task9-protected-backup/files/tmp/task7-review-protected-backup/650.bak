@@ -1,0 +1,145 @@
+# 战斗动画整分支最终修复报告
+
+## 状态与范围
+
+- 状态：`DONE_WITH_CONCERNS`（前两项修复；第三项受现有权威信息限制，`BLOCKED`）。
+- 分支：`animation-branch`。
+- 基线：`7cc299d0213626f27b131fb2172d2b19192f4231`。
+- 修复提交：`5d27c3f20a73bc42a7f902ca1d06f07736f0f0f3`。
+- 采用最小表现层改动，复用现有 `UACombatPreparedSequence`，没有新增依赖、控制器或架构。
+
+## 问题 1：Disable → Enable 后 Life Trigger 永久隐藏
+
+### RED
+
+新增 `ReenableRestoresDeferredLifeTriggerWithoutNewRevision`：接受伤害与后续最新 session 后，在动画仍运行且 Panel 隐藏时停用再启用整个 owner；不发送新 revision，断言最新 Panel 已打开且交互 enabled。
+
+定向运行结果：0 passed / 1 failed，失败为预期行为断言，而非编译错误：
+
+```text
+Re-enable must restore the latest trigger without another revision.
+Expected: True
+But was: False
+```
+
+证据：`Logs/animation-final-disable-red.xml`、同名 `.log`。
+
+### 实现与 GREEN
+
+`UABattlePresenter.OnEnable` 在非 recovery 状态下，从 `latestAcceptedSnapshot` 重新呈现仍有效的 Life Trigger session。无需重接收或绕过 revision 检查，不重播已取消的动画。Disable 清除延迟 sequence 身份。
+
+定向 GREEN：1 passed / 0 failed。证据：`Logs/animation-final-disable-green.xml`、同名 `.log`。
+
+第一次完整回归发现现有 `AttackEndActivationUsesEnglishYesNoAndRecovers` 规定 Attack End 对话框重新启用后等待下一份快照，因此将恢复条件收窄为 `IsLifeTriggerSession`，保留其他 effect session 的既有行为。该完整回归为 444 passed / 1 failed，证据 `Logs/animation-final-full-green.xml`；最终完整结果见下文。
+
+## 问题 2：无 Trigger 第一击 completion 提前显示第二击 Panel
+
+### RED
+
+新增 `EarlierNonTriggerDamageCannotRevealQueuedTrigger`，复用现有 presenter 真实协程测试：第一击造成无 Trigger 的 Life 减少，尚在动画时第二击伤害和 Life Trigger 进入队列；每帧验证 Panel 在队列播放期间仍隐藏，结束后呈现最新 session。
+
+定向运行结果：0 passed / 1 failed：
+
+```text
+An earlier sequence must not reveal the queued trigger.
+Expected: False
+But was: True
+```
+
+证据：`Logs/animation-final-queue-red.xml`、同名 `.log`。
+
+### 实现与 GREEN
+
+- 仅实际需要延迟 Life Trigger 的伤害 sequence 注册完成回调。
+- `deferredTriggerSequence` 保存拥有该延迟的具体 prepared sequence，completion 必须匹配同一个实例；不再仅比较 match id，也不让任意正在播放的无关动画拥有 Panel。
+- 同一伤害期间的后续 revision 继续隐藏 Panel，完成后仍读取最新权威 snapshot。
+- 非 Life Trigger 快照、Disable、BeginRecovery、直接 recovery snapshot 和新对局都会清除 sequence 身份；已有 `CancelAll` 继续取消协程和回调。
+
+定向 GREEN：整个 `UACombatAnimationTests` 20 passed / 0 failed，覆盖两个新回归及既有动画、回调和 recovery 检查。证据：`Logs/animation-final-queue-green.xml`、同名 `.log`。
+
+## 问题 3：首次 DoubleBlock 存活阻挡无法唯一识别（BLOCKED）
+
+### 真实规则／快照证据
+
+新增参数化测试 `SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots(0/1)`，在 PlayMode 测试 assembly 内构造合法的 SelectingBlocker 战斗状态：一个 Rested 的 1000 BP 攻击者、两张 Active 的 4000 BP DoubleBlock 卡、一张已预留 Life。克隆状态后，分别调用真实 `UAAttackEngine.DeclareBlock` 选择 `blocker-0` 与 `blocker-1`，再通过真实 `PlayerSnapshotBuilder.Build` 为双方视角生成快照。revision 各增加一次模拟权威相邻更新。
+
+测试验证：
+
+- 两条路径的初始快照全量 JSON 相同。
+- 规则内部 `DoubleBlockUsedInstanceIds` 分别为 `[blocker-0]` 和 `[blocker-1]`，证明发生了不同的真实阻挡。
+- 两条路径的结果快照全量 JSON 仍完全相同，包含所有公开属性，双方 viewer 均成立。
+- `Players` 的所有字段在阻挡前后也完全相同：FrontLine 的两张 blocker 仍为 Active，槽位、身份、BP、Raid 层、附件、修正不变；Life、RevealedLife、Outside 及其他区域不变；攻击者仍为 Rested。
+- 结果 `PendingAttack`、`PendingAttackEnd`、`PendingEffectSession`、`PendingTriggerCheck` 均为 null，`AttackStep=None`，`Events` 为空。
+- 两种选择的 revision 相同，revision 本身不编码 blocker。
+
+最初将期望设为产生 Block cue，得到有效 RED：0 passed / 2 failed，双方视角均为 `Expected: collection containing Block; But was: <empty>`。上述快照等同性断言在到达此失败前全部通过。证据：`Logs/animation-final-double-block-red.xml`、同名 `.log`。
+
+这不是可在既定边界内修复的 planner 判断错误：两个不同的真实 blocker 映射到同一个可见输入，任何仅依赖这些快照的算法都不能唯一识别。最终将测试保留为信息不足的特性检查，断言 planner 返回空 cue；其 GREEN 只代表证据和“不猜测”行为通过，**不代表 DoubleBlock 动画已修复**。
+
+### 源码审计
+
+- `UAAttackEngine.cs:139` 在首次 DoubleBlock 时记录内部使用 id 并立即 `TryActivate`。
+- `UAAttackEndEngine.cs:245` 的 `CompleteAttack` 清除 PendingAttack 并设置 AttackStep.None。
+- `MatchState.cs:728` 的 `DoubleBlockUsedInstanceIds` 没有进入 `PlayerSnapshot` 或 `CardSnapshot`。
+- `PlayerSnapshotBuilder.cs:175` 在 PendingAttack 为 null 时没有历史 blocker 输出。
+- `PlayerSnapshot.cs:8` 的 snapshot event 只有 ForgetRevealedIdentity；Builder 也只生成这种事件。
+- 即使审计额外的 `MatchEvent.BlockDeclared`，`MatchCommandProcessor.cs:571` 的 payload 也只是固定 `block`，没有实例 id。
+
+没有根据本地点击、卡槽、候选顺序或定义上的 DoubleBlock keyword 猜测。未修改 MatchCore、快照结构／Builder、DTO、命令、网络流程或 planner。中文设计文档已补充这项限制。后续如需实现，必须另行授权提供可唯一识别已完成 blocker 的权威信息。
+
+## 命令与最终验证
+
+各次运行均使用 Unity 6000.3.9f1 的 batchmode、nographics、PlayMode 和 `FYP.UA.Networking.Tests` assembly。直接启动并等待 Unity 退出；需要主机许可服务，因此使用已有授权的 host access。全部 XML 指定在 `Logs` 下，没有改写根目录 TestResults XML。
+
+```powershell
+$testArgs = '-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP" -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults "C:\Users\Inori\Unity\FYP\Logs\animation-final-full-green-2.xml" -logFile "C:\Users\Inori\Unity\FYP\Logs\animation-final-full-green-2.log"'
+$testProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $testArgs -PassThru -Wait -WindowStyle Hidden
+exit $testProcess.ExitCode
+```
+
+定向运行使用同一命令，增加 `-testFilter FYP.UA.Networking.Tests.UACombatAnimationTests.<测试名>`，并使用上述各自日志路径；20 个动画测试的定向运行只过滤到测试类。
+
+- 最终完整 PlayMode：`FYP.UA.Networking.Tests` 445 passed / 0 failed / 0 skipped，XML 结果 `Logs/animation-final-full-final.xml`，日志 `Logs/animation-final-full-final.log`；Unity 进程退出码 0。
+- 本次没有运行完整 EditMode；MatchCore 未改。DoubleBlock 的真实规则测试是在本次 PlayMode assembly 中执行，没有修改或运行既有 EditMode 规则测试。
+- `git diff --check`：通过；只有仓库已有的 CRLF 转换提示，没有 whitespace error。
+
+## 文件与自检
+
+提交范围：
+
+1. `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+2. `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+3. `docs/superpowers/specs/2026-09-30-combat-animation-design.md`
+
+本报告按要求保存在 `.superpowers/sdd/animation-final-fixes-report.md`（该目录的报告文件被 gitignore，作为本地交付文件保留）。
+
+- 前两项均先取得行为 RED 再改生产代码，之后取得 GREEN。
+- 第三项保留完整不可区分证据及明确 BLOCKED 结论，没有伪造动画。
+- 仅修改表现层、PlayMode 测试，以及被明确允许的第三项中文设计限制。
+- 没有引入依赖，复用既有 Newtonsoft.Json 测试引用进行全量公开快照比较。
+- 未编辑或暂存 `.plastic/*`、`.superpowers/sdd/progress.md`、Unity 场景、TestResults XML 或其他无关文件。
+- 保留任务开始时已有的 `.plastic/plastic.changes`、`.plastic/plastic.wktree`、`.superpowers/sdd/progress.md` 修改。
+
+## 追加复评修复：取消的 Trigger sequence 留下悬空 deferral
+
+### RED 与修复
+
+新增 `InactiveOwnerCannotLeaveDeferredTriggerForLaterRevision`，真实路径为 owner inactive 时直接 `ApplySnapshot` 接收伤害和 Life Trigger，重新启用后恢复 Panel，再接收同 Trigger 更高 revision。RED：0 passed / 1 failed，失败为预期断言：更高 revision 后 `cardView.IsOpen` 仍为 False。
+
+增加低复杂度变体 `DisablingControllerClearsDeferredTriggerForLaterRevision`，覆盖 controller 单独 disable→enable。`UACombatPreparedSequence` 现在分别保留正常完成和取消回调；inactive Enqueue 拒绝以及 `CancelAll` 都调用取消回调并销毁 sequence。Presenter 的取消回调只清除匹配 sequence 的 deferred marker；普通取消不执行正常完成回调。缺少 controller 时也会清除刚建立的 marker。
+
+### 命令与验证
+
+以下均用 Unity 6000.3.9f1 batchmode、nographics、PlayMode、`FYP.UA.Networking.Tests`，结果 XML 与日志写入 `Logs`：
+
+```powershell
+$testArgs = '-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP" -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UACombatAnimationTests.InactiveOwnerCannotLeaveDeferredTriggerForLaterRevision -testResults "C:\Users\Inori\Unity\FYP\Logs\animation-cancelled-trigger-red.xml" -logFile "C:\Users\Inori\Unity\FYP\Logs\animation-cancelled-trigger-red.log"'
+```
+
+RED：0 passed / 1 failed（预期行为失败），`Logs/animation-cancelled-trigger-red.xml`。
+
+同一命令把结果和日志名改为 `animation-cancelled-trigger-green.xml`／`.log`：GREEN 1 passed / 0 failed。最终 `UACombatAnimationTests` 类运行 24 passed / 0 failed / 0 skipped，`Logs/animation-cancelled-trigger-class.xml`。完整 `FYP.UA.Networking.Tests` PlayMode 运行 447 passed / 0 failed / 0 skipped，Unity 退出码 0，`Logs/animation-cancelled-trigger-full.xml`。`git diff --check` 通过（只有既有行尾转换提示）。
+
+修复提交：`fix: clear cancelled trigger deferrals`。只提交 `UACombatAnimationController.cs`、`UABattlePresenter.cs`、`UACombatAnimationTests.cs`；本报告仍是被 gitignore 的本地交付文件。
+
+提交后复跑完整 PlayMode：`FYP.UA.Networking.Tests` 447 passed / 0 failed / 0 skipped，Unity 退出码 0；XML `Logs/animation-cancelled-trigger-postcommit.xml`，日志 `Logs/animation-cancelled-trigger-postcommit.log`。提交为 `50b7ae3e`，`git show --name-only HEAD` 确认仅含上述三份指定文件；`.plastic/*` 与 `.superpowers/sdd/progress.md` 仍保持未暂存。

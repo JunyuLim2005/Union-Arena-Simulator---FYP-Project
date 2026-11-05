@@ -1,0 +1,364 @@
+# Review package: 7becf051..dbdba9e2
+
+## Commits
+dbdba9e2 fix: restore settings audio listener and active states
+
+## Files changed
+ Assets/Scenes/UA/UA Settings.unity                 |  9 +++
+ .../Editor/Tests/UASettingsSceneBuilderTests.cs    | 67 +++++++++++++++++++++-
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     |  4 ++
+ Assets/Script/Editor/UASettingsSceneBuilder.cs     | 10 ++++
+ 4 files changed, 88 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/Assets/Scenes/UA/UA Settings.unity b/Assets/Scenes/UA/UA Settings.unity
+index 6d8077cd..d0f21368 100644
+--- a/Assets/Scenes/UA/UA Settings.unity	
++++ b/Assets/Scenes/UA/UA Settings.unity	
+@@ -3240,20 +3240,21 @@ GameObject:
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1071208214}
+   - component: {fileID: 1071208213}
+   - component: {fileID: 1071208212}
+   - component: {fileID: 1071208211}
+   - component: {fileID: 1071208210}
+   - component: {fileID: 1071208209}
+   - component: {fileID: 1071208208}
++  - component: {fileID: 1071208215}
+   m_Layer: 0
+   m_Name: Canvas
+   m_TagString: Untagged
+   m_Icon: {fileID: 0}
+   m_NavMeshLayer: 0
+   m_StaticEditorFlags: 0
+   m_IsActive: 1
+ --- !u!114 &1071208208
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+@@ -3555,20 +3556,28 @@ RectTransform:
+   m_Children:
+   - {fileID: 1646636251}
+   - {fileID: 1817126712}
+   m_Father: {fileID: 0}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 0, y: 0}
+   m_AnchoredPosition: {x: 0, y: 0}
+   m_SizeDelta: {x: 0, y: 0}
+   m_Pivot: {x: 0, y: 0}
++--- !u!81 &1071208215
++AudioListener:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1071208207}
++  m_Enabled: 1
+ --- !u!1 &1185767312
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1185767313}
+   - component: {fileID: 1185767314}
+diff --git a/Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs
+index c399de79..11ea4d36 100644
+--- a/Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs
+@@ -42,20 +42,23 @@ namespace FYP.UA.EditorTests
+                 Assert.That(colors.disabledColor, Is.EqualTo(Hex("#090D16")));
+                 Assert.That(colors.colorMultiplier, Is.EqualTo(1));
+                 foreach (TMP_Text text in dropdown.GetComponentsInChildren<TMP_Text>(true))
+                     Assert.That(text.color, Is.EqualTo(Hex("#F8FAFC")), text.name);
+             }
+         }
+ 
+         [TestCase("renamed-back")]
+         [TestCase("duplicates-and-stale")]
+         [TestCase("reordered-canonical")]
++        [TestCase("inactive-authored-objects")]
++        [TestCase("removed-listener")]
++        [TestCase("disabled-listener")]
+         public void RebuildReconcilesSavedOwnedHierarchy(string mutation)
+         {
+             FYP.UA.Editor.UASettingsSceneBuilder.Build();
+             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+             byte[] original = File.ReadAllBytes(CardContentBuildSceneOrder.SettingsScenePath);
+             GameObject[] roots = scene.GetRootGameObjects();
+             Transform canvas = roots.Single(root => root.name == "Canvas").transform;
+             Transform card = canvas.Find("Background/Settings card");
+             string[] canonicalPaths = All<Transform>(roots).Select(Path).OrderBy(path => path).ToArray();
+             GlobalObjectId titleId = GlobalObjectId.GetGlobalObjectIdSlow(card.Find("Title"));
+@@ -63,20 +66,41 @@ namespace FYP.UA.EditorTests
+             {
+                 if (mutation == "renamed-back")
+                     card.Find("Back").name = "Obsolete Back";
+                 else if (mutation == "reordered-canonical")
+                 {
+                     string[] reordered = { "BGM volume label", "BGM slider", "Audio title", "Title" };
+                     for (int index = 0; index < reordered.Length; index++)
+                         card.Find(reordered[index]).SetSiblingIndex(index);
+                     CollectionAssert.AreEqual(reordered, Children(card).Take(4));
+                 }
++                else if (mutation == "inactive-authored-objects")
++                {
++                    canvas.gameObject.SetActive(false);
++                    roots.Single(root => root.name == "EventSystem").SetActive(false);
++                    card.gameObject.SetActive(false);
++                    card.Find("Title").gameObject.SetActive(false);
++                    card.Find("Back").gameObject.SetActive(false);
++                    canvas.Find("Display confirmation overlay").gameObject.SetActive(true);
++                    canvas.Find("Display confirmation overlay/Modal").gameObject.SetActive(false);
++                    foreach (TMP_Dropdown dropdown in All<TMP_Dropdown>(roots))
++                        dropdown.template.gameObject.SetActive(true);
++                }
++                else if (mutation == "removed-listener")
++                    UnityEngine.Object.DestroyImmediate(canvas.GetComponent<AudioListener>());
++                else if (mutation == "disabled-listener")
++                {
++                    AudioListener listener = canvas.GetComponent<AudioListener>();
++                    if (listener == null)
++                        listener = canvas.gameObject.AddComponent<AudioListener>();
++                    listener.enabled = false;
++                }
+                 else
+                 {
+                     UnityEngine.Object.Instantiate(card.Find("Apply").gameObject, card).name = "Apply";
+                     UnityEngine.Object.Instantiate(canvas.gameObject).name = "Canvas";
+                     new GameObject("Unexpected root");
+                     new GameObject("Unexpected child").transform.SetParent(card, false);
+                     new GameObject("Unexpected nested child").transform.SetParent(card.Find("Title"), false);
+                 }
+                 Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+                 FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate();
+@@ -94,23 +118,30 @@ namespace FYP.UA.EditorTests
+                 }, Children(canvas.Find("Background/Settings card")));
+                 CollectionAssert.AreEqual(new[] { "Modal" }, Children(canvas.Find("Display confirmation overlay")));
+                 CollectionAssert.AreEqual(new[] { "Title", "Countdown", "Keep changes", "Revert" },
+                     Children(canvas.Find("Display confirmation overlay/Modal")));
+                 CollectionAssert.AreEqual(canonicalPaths, All<Transform>(roots).Select(Path).OrderBy(path => path));
+                 CollectionAssert.AreEquivalent(new[] { "Test SFX", "Back", "Apply", "Keep changes", "Revert" },
+                     All<Button>(roots).Select(button => button.name));
+                 Transform rebuiltTitle = roots.Single(root => root.name == "Canvas").transform.Find("Background/Settings card/Title");
+                 Assert.That(GlobalObjectId.GetGlobalObjectIdSlow(rebuiltTitle), Is.EqualTo(titleId),
+                     "Unchanged canonical objects must preserve their saved IDs.");
+-                if (mutation == "reordered-canonical")
++                AssertCanonicalActiveStates(roots);
++                if (mutation is "removed-listener" or "disabled-listener")
++                {
++                    Assert.That(All<AudioListener>(roots), Has.Length.EqualTo(1));
++                    Assert.That(All<AudioListener>(roots).Single().enabled, Is.True);
++                    Assert.That(All<AudioListener>(roots).Single().gameObject.activeInHierarchy, Is.True);
++                }
++                if (mutation is "reordered-canonical" or "inactive-authored-objects" or "disabled-listener")
+                     CollectionAssert.AreEqual(original, File.ReadAllBytes(CardContentBuildSceneOrder.SettingsScenePath),
+-                        "Restoring canonical sibling order must preserve all saved IDs and original scene bytes.");
++                        "Restoring canonical state must preserve all saved IDs and original scene bytes.");
+             }
+             finally
+             {
+                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+                 File.WriteAllBytes(CardContentBuildSceneOrder.SettingsScenePath, original);
+                 AssetDatabase.ImportAsset(CardContentBuildSceneOrder.SettingsScenePath);
+             }
+         }
+ 
+         [Test]
+@@ -118,20 +149,28 @@ namespace FYP.UA.EditorTests
+         {
+             FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate();
+             var scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+             GameObject[] roots = scene.GetRootGameObjects();
+             Assert.That(All<Canvas>(roots), Has.Length.EqualTo(1));
+             Assert.That(All<EventSystem>(roots), Has.Length.EqualTo(1));
+             Assert.That(All<UASettingsUI>(roots), Has.Length.EqualTo(1));
+             Assert.That(All<Slider>(roots), Has.Length.EqualTo(2));
+             Assert.That(All<TMP_Dropdown>(roots), Has.Length.EqualTo(2));
+             Assert.That(All<AudioSource>(roots), Has.Length.EqualTo(2));
++            Assert.That(All<AudioListener>(roots), Has.Length.EqualTo(1));
++            AudioListener listener = All<AudioListener>(roots).Single();
++            Assert.That(listener.enabled, Is.True);
++            Assert.That(listener.gameObject.activeInHierarchy, Is.True);
++            Assert.That(listener.gameObject.name, Is.EqualTo("Canvas"));
++            Assert.That(listener.gameObject.scene, Is.EqualTo(scene));
++            Assert.That(All<Camera>(roots), Is.Empty);
++            AssertCanonicalActiveStates(roots);
+             CollectionAssert.AreEquivalent(new[] { "Test SFX", "Back", "Apply", "Keep changes", "Revert" },
+                 All<Button>(roots).Select(button => button.name));
+             var state = new SerializedObject(All<UASettingsUI>(roots).Single());
+             foreach (string field in SceneReferences)
+             {
+                 UnityEngine.Object reference = state.FindProperty(field).objectReferenceValue;
+                 Assert.That(reference, Is.Not.Null, field);
+                 GameObject target = reference is GameObject go ? go : ((Component)reference).gameObject;
+                 Assert.That(target.scene, Is.EqualTo(scene), field);
+             }
+@@ -178,52 +217,76 @@ namespace FYP.UA.EditorTests
+ 
+         [TestCase("active")]
+         [TestCase("raycast")]
+         [TestCase("order")]
+         [TestCase("reference")]
+         [TestCase("slider")]
+         [TestCase("dropdown")]
+         [TestCase("audio")]
+         [TestCase("extra-button")]
+         [TestCase("renamed-button")]
++        [TestCase("listener-missing")]
++        [TestCase("listener-disabled")]
++        [TestCase("listener-inactive")]
++        [TestCase("listener-extra")]
+         public void ProductionVerifierRejectsBrokenSettingsContract(string defect)
+         {
+             FYP.UA.Editor.UASettingsSceneBuilder.Build();
+             var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+             var ui = All<UASettingsUI>(roots).Single();
+             var state = new SerializedObject(ui);
+             var overlay = (GameObject)state.FindProperty("confirmationOverlay").objectReferenceValue;
++            AudioListener listener = null;
++            if (defect.StartsWith("listener", StringComparison.Ordinal))
++            {
++                listener = ui.GetComponent<AudioListener>();
++                if (listener == null)
++                    listener = ui.gameObject.AddComponent<AudioListener>();
++            }
+             switch (defect)
+             {
+                 case "active": overlay.SetActive(true); break;
+                 case "raycast": overlay.GetComponent<Image>().raycastTarget = false; break;
+                 case "order": overlay.transform.SetAsFirstSibling(); break;
+                 case "reference": state.FindProperty("backButton").objectReferenceValue = null; state.ApplyModifiedPropertiesWithoutUndo(); break;
+                 case "slider": UnityEngine.Object.DestroyImmediate(All<Slider>(roots)[0]); break;
+                 case "dropdown": UnityEngine.Object.DestroyImmediate(All<TMP_Dropdown>(roots)[0]); break;
+                 case "audio": UnityEngine.Object.DestroyImmediate(All<AudioSource>(roots)[0]); break;
+                 case "extra-button": new GameObject("Unexpected button", typeof(RectTransform), typeof(Button)).transform.SetParent(ui.transform.Find("Background/Settings card"), false); break;
+                 case "renamed-button": All<Button>(roots).Single(button => button.name == "Back").name = "Obsolete Back"; break;
++                case "listener-missing": UnityEngine.Object.DestroyImmediate(listener); break;
++                case "listener-disabled": listener.enabled = false; break;
++                case "listener-inactive": listener.gameObject.SetActive(false); break;
++                case "listener-extra": new GameObject("Extra listener", typeof(AudioListener)).transform.SetParent(ui.transform.Find("Background/Settings card"), false); break;
+             }
+             var verifier = Type.GetType("FYP.UA.Editor.UANetworkBuildVerifier, Assembly-CSharp-Editor", true);
+             var validate = verifier.GetMethod("ValidateSettingsRoots", BindingFlags.Static | BindingFlags.NonPublic);
+             Assert.That(validate, Is.Not.Null);
+             var exception = Assert.Throws<TargetInvocationException>(() => validate.Invoke(null, new object[] { roots }));
+             Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+         }
+ 
+         private static T[] All<T>(GameObject[] roots) where T : Component =>
+             roots.SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
+ 
+         private static string Path(Transform item) =>
+             item.parent == null ? item.name : Path(item.parent) + "/" + item.name;
+ 
+         private static string[] Children(Transform parent) => parent.Cast<Transform>().Select(child => child.name).ToArray();
+ 
++        private static void AssertCanonicalActiveStates(GameObject[] roots)
++        {
++            GameObject overlay = roots.Single(root => root.name == "Canvas").transform.Find("Display confirmation overlay").gameObject;
++            GameObject[] hidden = All<TMP_Dropdown>(roots).Select(dropdown => dropdown.template.gameObject)
++                .Append(overlay).ToArray();
++            foreach (Transform item in All<Transform>(roots))
++                Assert.That(item.gameObject.activeSelf, Is.EqualTo(!hidden.Contains(item.gameObject)), Path(item));
++        }
++
+         private static Color Hex(string value)
+         {
+             ColorUtility.TryParseHtmlString(value, out Color color);
+             return color;
+         }
+     }
+ }
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index a25eb033..852b8891 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -574,22 +574,26 @@ namespace FYP.UA.Editor
+             ValidateMissingScripts(scene, CardContentBuildSceneOrder.SettingsScenePath);
+             ValidateSettingsRoots(scene.GetRootGameObjects());
+         }
+ 
+         internal static void ValidateSettingsRoots(GameObject[] roots)
+         {
+             ValidateRequiredComponentCounts(new Dictionary<string, int>
+             {
+                 [nameof(UASettingsUI)] = Count<UASettingsUI>(roots),
+                 [nameof(Canvas)] = Count<Canvas>(roots),
++                [nameof(AudioListener)] = Count<AudioListener>(roots),
+                 [nameof(EventSystem)] = Count<EventSystem>(roots)
+             }, "Settings scene");
++            AudioListener listener = FindSingle<AudioListener>(roots);
++            if (!listener.enabled || !listener.gameObject.activeInHierarchy)
++                throw new InvalidOperationException("Settings scene requires an active and enabled audio listener.");
+             if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 2 ||
+                 Count<AudioSource>(roots) != 2)
+                 throw new InvalidOperationException(
+                     "Settings scene requires exactly two sliders, dropdowns and audio sources.");
+             string[] buttonNames = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true))
+                 .Select(button => button.name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+             if (!buttonNames.SequenceEqual(new[] { "Apply", "Back", "Keep changes", "Revert", "Test SFX" }))
+                 throw new InvalidOperationException(
+                     "Settings scene requires exactly the five canonical buttons: Test SFX, Back, Apply, Keep changes and Revert.");
+             UASettingsUI ui = FindSingle<UASettingsUI>(roots);
+diff --git a/Assets/Script/Editor/UASettingsSceneBuilder.cs b/Assets/Script/Editor/UASettingsSceneBuilder.cs
+index b913252d..6f00a44f 100644
+--- a/Assets/Script/Editor/UASettingsSceneBuilder.cs
++++ b/Assets/Script/Editor/UASettingsSceneBuilder.cs
+@@ -87,20 +87,24 @@ namespace FYP.UA.Editor
+             AudioSource sfxSource = sources.Length > 1 ? sources[1] : canvasObject.AddComponent<AudioSource>();
+             foreach (AudioSource source in new[] { bgmSource, sfxSource })
+             {
+                 source.playOnAwake = false;
+                 source.spatialBlend = 0;
+             }
+             bgmSource.loop = true;
+             bgmSource.clip = music;
+             sfxSource.loop = false;
+             sfxSource.clip = testClip;
++            AudioListener listener = canvasObject.GetComponent<AudioListener>();
++            if (listener == null)
++                listener = canvasObject.AddComponent<AudioListener>();
++            listener.enabled = true;
+             UASettingsUI ui = canvasObject.GetComponent<UASettingsUI>() ?? canvasObject.AddComponent<UASettingsUI>();
+             var state = new SerializedObject(ui);
+             var references = new Dictionary<string, UnityEngine.Object>
+             {
+                 ["bgmSlider"] = bgm, ["bgmValueText"] = bgmValue,
+                 ["sfxSlider"] = sfx, ["sfxValueText"] = sfxValue,
+                 ["testSfxButton"] = test, ["displayModeDropdown"] = mode,
+                 ["resolutionDropdown"] = resolution, ["backButton"] = back,
+                 ["applyButton"] = apply, ["errorText"] = error,
+                 ["confirmationOverlay"] = overlay.gameObject, ["countdownText"] = countdown,
+@@ -116,20 +120,26 @@ namespace FYP.UA.Editor
+             ReconcileChildren(canvasObject.transform, "Background", "Display confirmation overlay");
+             ReconcileChildren(background.transform, "Settings card");
+             ReconcileChildren(card,
+                 "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
+                 "SFX volume label", "SFX slider", "SFX value", "Test SFX", "Display title",
+                 "Display mode label", "Display mode dropdown", "Resolution label", "Resolution dropdown",
+                 "Error", "Back", "Apply");
+             ReconcileChildren(overlay.transform, "Modal");
+             ReconcileChildren(modal, "Title", "Countdown", "Keep changes", "Revert");
+             ReconcileChildren(scene.GetRootGameObjects().Single(root => root.name == "EventSystem").transform);
++            var hidden = new HashSet<GameObject>
++            {
++                overlay.gameObject, mode.template.gameObject, resolution.template.gameObject
++            };
++            foreach (Transform item in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
++                item.gameObject.SetActive(!hidden.Contains(item.gameObject));
+             if (!EditorSceneManager.SaveScene(scene, CardContentBuildSceneOrder.SettingsScenePath))
+                 throw new InvalidOperationException("Failed to save UA Settings scene.");
+             EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths.Select(path =>
+                 new EditorBuildSettingsScene(path, true)).ToArray();
+             AssetDatabase.SaveAssets();
+             AssetDatabase.Refresh();
+             EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath, OpenSceneMode.Single);
+         }
+ 
+         public static void BuildTwiceAndValidate()

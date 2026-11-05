@@ -1,0 +1,1878 @@
+# Review package: c7108c20b101a14b75f8b7bdda75c91376545a91..1b801b37
+
+## Commits
+1b801b37 fix: recover client room phase after failed start
+d485d2f6 fix: preserve reconnect token during grant refresh
+a4f9a11c fix: restore room phase after failed start
+d0331ca2 refactor: attach room protocol to existing ngo sessions
+
+## Files changed
+ .../Network/Transport/UALanConnectionService.cs    |  91 ++++++++--
+ .../Network/Transport/UANetworkCoordinator.cs      |  42 ++++-
+ .../Network/Transport/UANetworkRoomSession.cs      | 108 +++++++++++-
+ .../Script/Network/Transport/UAReconnectService.cs |  23 ++-
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  |   5 +-
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    |   5 +-
+ .../PlayMode/UALanFullMatchAcceptanceTests.cs      |   2 +-
+ Assets/Tests/PlayMode/UANetworkBootstrapTests.cs   | 191 ++++++++++++++++++++-
+ Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs |  84 ++++++++-
+ Assets/Tests/PlayMode/UAReconnectTests.cs          |  54 +++++-
+ 10 files changed, 557 insertions(+), 48 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Transport/UALanConnectionService.cs b/Assets/Script/Network/Transport/UALanConnectionService.cs
+index f429eb83..9a21c29c 100644
+--- a/Assets/Script/Network/Transport/UALanConnectionService.cs
++++ b/Assets/Script/Network/Transport/UALanConnectionService.cs
+@@ -28,45 +28,48 @@ namespace FYP.UA.Networking
+         void Send(string name, ulong clientId, FastBufferWriter writer,
+             NetworkDelivery delivery);
+     }
+ 
+     internal interface IUANgoSceneAdapter
+     {
+         SceneEventProgressStatus LoadScene(string sceneName,
+             LoadSceneMode mode);
+     }
+ 
+-    internal interface IUALanTransport : IDisposable
++    internal interface IUANetworkTransport : IDisposable
+     {
+         ulong ServerClientId { get; }
+         bool IsHost { get; }
+         bool IsClient { get; }
+ 
+         event Action<ulong> ClientConnected;
+         event Action<ulong> ClientDisconnected;
+         event Action<ulong, byte[]> CommandReceived;
+         event Action<ulong, byte[]> SnapshotReceived;
+         event Action<ulong, byte[]> RejectionReceived;
+         event Action<ulong, UAReconnectMessage> ReconnectMessageReceived;
+ 
+         bool StartHost(ushort port);
+         bool StartClient(string address, ushort port);
++        bool AttachHost();
++        bool AttachClient();
++        void SetExternalReconnectHandler(Func<bool> handler);
+         bool SendCommandToServer(byte[] payload);
+         void SendSnapshot(ulong clientId, byte[] payload);
+         void SendRejection(ulong clientId, byte[] payload);
+         bool SendReconnectToServer(UAReconnectMessage message);
+         bool SendReconnect(ulong clientId, UAReconnectMessage message);
+         bool RestartClient();
+         void DisconnectClient(ulong clientId);
+     }
+ 
+-    public sealed class UALanConnectionService : IUALanTransport,
++    public sealed class UALanConnectionService : IUANetworkTransport,
+         IUARoomTransport
+     {
+         private const string CommandMessage = "fyp.ua.command.v1";
+         private const string SnapshotMessage = "fyp.ua.snapshot.v1";
+         private const string RejectionMessage = "fyp.ua.rejection.v1";
+         private const string RoomMessage = "fyp.ua.room.v1";
+         private const string ReconnectMessage = "fyp.ua.reconnect.v1";
+ 
+         private readonly NetworkManager networkManager;
+         private readonly UnityTransport unityTransport;
+@@ -78,20 +81,22 @@ namespace FYP.UA.Networking
+         private event Action<ulong> clientDisconnected;
+         private event Action<ulong, byte[]> commandReceived;
+         private event Action<ulong, byte[]> snapshotReceived;
+         private event Action<ulong, byte[]> rejectionReceived;
+         private event Action<ulong, UAReconnectMessage>
+             reconnectMessageReceived;
+         private event Action<ulong, UARoomMessage> roomMessageReceived;
+         private bool hooked;
+         private bool disposed;
+         private bool restartingClient;
++        private bool ownsNetworkLifecycle;
++        private Func<bool> externalReconnectHandler;
+         private string clientAddress;
+         private ushort clientPort;
+         private ConnectionRole role;
+ 
+         public UALanConnectionService(NetworkManager networkManager)
+             : this(networkManager, FindTransport(networkManager),
+                 networkManager == null
+                     ? null
+                     : new NetworkManagerStarter(networkManager), null,
+                 networkManager == null
+@@ -139,161 +144,208 @@ namespace FYP.UA.Networking
+         {
+             this.networkManager = networkManager;
+             this.unityTransport = unityTransport;
+             this.starter = starter;
+             injectedChannel = namedMessageChannel;
+             this.sceneAdapter = sceneAdapter;
+             if (starter is IUAClientRestartStarter restartStarter)
+                 restartStarter.ClientStopped += HandleClientStopped;
+         }
+ 
+-        ulong IUALanTransport.ServerClientId => NetworkManager.ServerClientId;
+-        bool IUALanTransport.IsHost => role == ConnectionRole.Host;
+-        bool IUALanTransport.IsClient => role == ConnectionRole.Client;
++        ulong IUANetworkTransport.ServerClientId => NetworkManager.ServerClientId;
++        bool IUANetworkTransport.IsHost => role == ConnectionRole.Host;
++        bool IUANetworkTransport.IsClient => role == ConnectionRole.Client;
+ 
+-        event Action<ulong> IUALanTransport.ClientConnected
++        event Action<ulong> IUANetworkTransport.ClientConnected
+         {
+             add => clientConnected += value;
+             remove => clientConnected -= value;
+         }
+ 
+-        event Action<ulong> IUALanTransport.ClientDisconnected
++        event Action<ulong> IUANetworkTransport.ClientDisconnected
+         {
+             add => clientDisconnected += value;
+             remove => clientDisconnected -= value;
+         }
+ 
+-        event Action<ulong, byte[]> IUALanTransport.CommandReceived
++        event Action<ulong, byte[]> IUANetworkTransport.CommandReceived
+         {
+             add => commandReceived += value;
+             remove => commandReceived -= value;
+         }
+ 
+-        event Action<ulong, byte[]> IUALanTransport.SnapshotReceived
++        event Action<ulong, byte[]> IUANetworkTransport.SnapshotReceived
+         {
+             add => snapshotReceived += value;
+             remove => snapshotReceived -= value;
+         }
+ 
+-        event Action<ulong, byte[]> IUALanTransport.RejectionReceived
++        event Action<ulong, byte[]> IUANetworkTransport.RejectionReceived
+         {
+             add => rejectionReceived += value;
+             remove => rejectionReceived -= value;
+         }
+ 
+         event Action<ulong, UAReconnectMessage>
+-            IUALanTransport.ReconnectMessageReceived
++            IUANetworkTransport.ReconnectMessageReceived
+         {
+             add => reconnectMessageReceived += value;
+             remove => reconnectMessageReceived -= value;
+         }
+ 
+         event Action<ulong, UARoomMessage> IUARoomTransport.RoomMessageReceived
+         {
+             add => roomMessageReceived += value;
+             remove => roomMessageReceived -= value;
+         }
+ 
+         public bool StartHost(ushort port)
+         {
+             if (!CanStart(port))
+                 return false;
+             unityTransport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
+             if (!starter.StartHost())
+                 return false;
+             role = ConnectionRole.Host;
++            ownsNetworkLifecycle = true;
+             if (!Hook())
+             {
+                 role = ConnectionRole.None;
+                 networkManager.Shutdown();
+                 return false;
+             }
+             return true;
+         }
+ 
+         public bool StartClient(string address, ushort port)
+         {
+             if (!CanStart(port) || !ValidAddress(address))
+                 return false;
+             unityTransport.SetConnectionData(address.Trim(), port);
+             if (!starter.StartClient())
+                 return false;
+             role = ConnectionRole.Client;
++            ownsNetworkLifecycle = true;
+             if (!Hook())
+             {
+                 role = ConnectionRole.None;
+                 networkManager.Shutdown();
+                 return false;
+             }
+             clientAddress = address;
+             clientPort = port;
+             return true;
+         }
+ 
+-        bool IUALanTransport.SendCommandToServer(byte[] payload)
++        public bool AttachHost()
++        {
++            if (disposed || networkManager == null || !networkManager.IsHost)
++                return false;
++            if (hooked && role == ConnectionRole.Host)
++                return true;
++            role = ConnectionRole.Host;
++            ownsNetworkLifecycle = false;
++            if (!Hook())
++            {
++                role = ConnectionRole.None;
++                return false;
++            }
++            foreach (ulong id in networkManager.ConnectedClientsIds)
++                OnClientConnected(id);
++            return true;
++        }
++
++        public bool AttachClient()
++        {
++            if (disposed || networkManager == null || !networkManager.IsClient)
++                return false;
++            if (hooked && role == ConnectionRole.Client)
++                return true;
++            role = ConnectionRole.Client;
++            ownsNetworkLifecycle = false;
++            if (!Hook())
++            {
++                role = ConnectionRole.None;
++                return false;
++            }
++            if (networkManager.IsConnectedClient)
++                OnClientConnected(NetworkManager.ServerClientId);
++            return true;
++        }
++
++        public void SetExternalReconnectHandler(Func<bool> handler)
++        {
++            externalReconnectHandler = handler;
++        }
++
++        bool IUANetworkTransport.SendCommandToServer(byte[] payload)
+         {
+             return role == ConnectionRole.Client &&
+                 Send(CommandMessage, NetworkManager.ServerClientId,
+                 payload);
+         }
+ 
+-        void IUALanTransport.SendSnapshot(ulong clientId, byte[] payload)
++        void IUANetworkTransport.SendSnapshot(ulong clientId, byte[] payload)
+         {
+             if (role == ConnectionRole.Host)
+                 Send(SnapshotMessage, clientId, payload);
+         }
+ 
+-        void IUALanTransport.SendRejection(ulong clientId, byte[] payload)
++        void IUANetworkTransport.SendRejection(ulong clientId, byte[] payload)
+         {
+             if (role == ConnectionRole.Host)
+                 Send(RejectionMessage, clientId, payload);
+         }
+ 
+-        bool IUALanTransport.SendReconnectToServer(
++        bool IUANetworkTransport.SendReconnectToServer(
+             UAReconnectMessage message)
+         {
+             return role == ConnectionRole.Client && message != null &&
+                 message.Kind == UAReconnectMessageKind.Request &&
+                 SendReconnectMessage(NetworkManager.ServerClientId, message);
+         }
+ 
+-        bool IUALanTransport.SendReconnect(ulong clientId,
++        bool IUANetworkTransport.SendReconnect(ulong clientId,
+             UAReconnectMessage message)
+         {
+             return role == ConnectionRole.Host && message != null &&
+                 message.Kind != UAReconnectMessageKind.Request &&
+                 SendReconnectMessage(clientId, message);
+         }
+ 
+-        bool IUALanTransport.RestartClient()
++        bool IUANetworkTransport.RestartClient()
+         {
++            if (disposed || restartingClient || role != ConnectionRole.Client)
++                return false;
++            if (externalReconnectHandler != null)
++                return externalReconnectHandler();
+             if (disposed || restartingClient ||
+                 role != ConnectionRole.Client ||
+                 starter is not IUAClientRestartStarter restartStarter ||
+                 string.IsNullOrEmpty(clientAddress) || clientPort == 0)
+                 return false;
+             restartingClient = true;
+             Unhook();
+             role = ConnectionRole.None;
+             try
+             {
+                 restartStarter.Shutdown();
+                 return true;
+             }
+             catch (InvalidOperationException)
+             {
+                 restartingClient = false;
+                 return false;
+             }
+         }
+ 
+-        void IUALanTransport.DisconnectClient(ulong clientId)
++        void IUANetworkTransport.DisconnectClient(ulong clientId)
+         {
+             if (!disposed && networkManager != null &&
+                 role == ConnectionRole.Host &&
+                 clientId != NetworkManager.ServerClientId)
+                 networkManager.DisconnectClient(clientId);
+         }
+ 
+         bool IUARoomTransport.SendRoomMessageToServer(UARoomMessage message)
+         {
+             if (role != ConnectionRole.Client)
+@@ -341,20 +393,23 @@ namespace FYP.UA.Networking
+                 return;
+             disposed = true;
+             if (starter is IUAClientRestartStarter restartStarter)
+             {
+                 restartStarter.ClientStopped -= HandleClientStopped;
+                 restartStarter.Dispose();
+             }
+             Unhook();
+             restartingClient = false;
+             role = ConnectionRole.None;
++            externalReconnectHandler = null;
++            if (ownsNetworkLifecycle && networkManager != null)
++                networkManager.Shutdown();
+         }
+ 
+         private void Unhook()
+         {
+             if (!hooked || networkManager == null)
+                 return;
+             networkManager.OnClientConnectedCallback -= OnClientConnected;
+             networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
+             channel.Unregister(CommandMessage);
+             channel.Unregister(SnapshotMessage);
+diff --git a/Assets/Script/Network/Transport/UANetworkCoordinator.cs b/Assets/Script/Network/Transport/UANetworkCoordinator.cs
+index 53d867fe..c58e2d11 100644
+--- a/Assets/Script/Network/Transport/UANetworkCoordinator.cs
++++ b/Assets/Script/Network/Transport/UANetworkCoordinator.cs
+@@ -1,20 +1,20 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using FYP.UA.MatchCore;
+ 
+ namespace FYP.UA.Networking
+ {
+     public sealed class UANetworkCoordinator : IDisposable
+     {
+-        private readonly IUALanTransport transport;
++        private readonly IUANetworkTransport transport;
+         private MatchState hostState;
+         private readonly MatchCommandProcessor processor =
+             new MatchCommandProcessor();
+         private readonly Dictionary<ulong, PlayerId> seatsByConnection =
+             new Dictionary<ulong, PlayerId>();
+         private readonly HashSet<int> reservedSeats = new HashSet<int>();
+         private readonly HashSet<ulong> unboundConnections =
+             new HashSet<ulong>();
+         private readonly UAReconnectService reconnectService;
+         private string clientReconnectToken;
+@@ -22,32 +22,32 @@ namespace FYP.UA.Networking
+         private IReadOnlyList<MatchEvent> latestEvents =
+             Array.Empty<MatchEvent>();
+         private bool latestSnapshotIsRecovery;
+         private bool awaitingClientRecovery;
+         private DateTimeOffset? clientRecoveryDeadline;
+         private bool disposed;
+ 
+         public UANetworkCoordinator(
+             UALanConnectionService connectionService,
+             MatchState hostState)
+-            : this((IUALanTransport)connectionService, hostState)
++            : this((IUANetworkTransport)connectionService, hostState)
+         {
+         }
+ 
+         internal UANetworkCoordinator(
+-            IUALanTransport transport,
++            IUANetworkTransport transport,
+             MatchState hostState)
+             : this(transport, hostState, new UAReconnectService())
+         {
+         }
+ 
+-        internal UANetworkCoordinator(IUALanTransport transport,
++        internal UANetworkCoordinator(IUANetworkTransport transport,
+             MatchState hostState, UAReconnectService reconnectService)
+         {
+             this.transport = transport ??
+                 throw new ArgumentNullException(nameof(transport));
+             this.hostState = hostState;
+             this.reconnectService = reconnectService ??
+                 throw new ArgumentNullException(nameof(reconnectService));
+             transport.ClientConnected += HandleConnected;
+             transport.ClientDisconnected += HandleDisconnected;
+             transport.CommandReceived += HandleCommand;
+@@ -82,20 +82,49 @@ namespace FYP.UA.Networking
+         }
+ 
+         internal bool InitializeHostState(MatchState state)
+         {
+             if (disposed || !transport.IsHost || state == null || hostState != null)
+                 return false;
+             hostState = state;
+             return true;
+         }
+ 
++        public bool AttachHost()
++        {
++            if (disposed || !transport.AttachHost())
++                return false;
++            AssignHostSeat();
++            SetConnectionStatus("Host connected");
++            return true;
++        }
++
++        public bool AttachClient()
++        {
++            if (disposed)
++                return false;
++            SetConnectionStatus("Connecting to host");
++            return transport.AttachClient();
++        }
++
++        internal bool RefreshReconnectGrant(ulong connectionId)
++        {
++            if (disposed || !transport.IsHost ||
++                !seatsByConnection.TryGetValue(connectionId, out PlayerId player) ||
++                player.Value != 1)
++                return false;
++            ReconnectGrant grant = reconnectService.Issue(
++                player, TimeSpan.FromSeconds(30));
++            return transport.SendReconnect(connectionId,
++                UAReconnectMessage.Grant(grant.Token));
++        }
++
+         public bool StartClient(string address, ushort port)
+         {
+             bool started = !disposed && transport.StartClient(address, port);
+             if (started)
+                 SetConnectionStatus("Connecting to host");
+             return started;
+         }
+ 
+         public bool Submit(MatchCommandEnvelope command)
+         {
+@@ -258,20 +287,25 @@ namespace FYP.UA.Networking
+                         awaitingClientRecovery = false;
+                         IsMatchEndedSafely = true;
+                         IsMatchPaused = true;
+                         SetConnectionStatus("Host disconnected — match ended");
+                     }
+                 }
+                 return;
+             }
+             if (seatsByConnection.ContainsKey(connectionId))
+                 return;
++            if (connectionId == transport.ServerClientId)
++            {
++                AssignHostSeat();
++                return;
++            }
+             if (!reservedSeats.Contains(1))
+             {
+                 var seat = new PlayerId(1);
+                 seatsByConnection[connectionId] = seat;
+                 reservedSeats.Add(seat.Value);
+                 ReconnectGrant grant = reconnectService.Issue(seat,
+                     TimeSpan.FromSeconds(30));
+                 transport.SendReconnect(connectionId,
+                     UAReconnectMessage.Grant(grant.Token));
+                 return;
+diff --git a/Assets/Script/Network/Transport/UANetworkRoomSession.cs b/Assets/Script/Network/Transport/UANetworkRoomSession.cs
+index 28327046..dd84a64a 100644
+--- a/Assets/Script/Network/Transport/UANetworkRoomSession.cs
++++ b/Assets/Script/Network/Transport/UANetworkRoomSession.cs
+@@ -32,54 +32,64 @@ namespace FYP.UA.Networking
+             Version == other.Version && string.Equals(Sha256, other.Sha256,
+                 StringComparison.Ordinal);
+ 
+         public override bool Equals(object obj) =>
+             obj is UADeckIdentity other && Equals(other);
+ 
+         public override int GetHashCode() =>
+             (Version * 397) ^ StringComparer.Ordinal.GetHashCode(Sha256);
+     }
+ 
++    public enum UARoomPhase
++    {
++        NotConnected, WaitingForPlayer, ValidatingDecks,
++        WaitingForReady, InMatch, Closed
++    }
++
+     public interface IUANetworkBootstrapSession : IDisposable
+     {
+         bool IsConnected { get; }
+         bool CanReady { get; }
+         string Status { get; }
++        UARoomPhase Phase { get; }
++        event Action<UARoomPhase> PhaseChanged;
+         event Action<string> StatusChanged;
+         event Action MatchStarting;
+         bool StartHost(ushort port);
+         bool StartClient(string address, ushort port);
++        bool AttachHost();
++        bool AttachClient();
+         bool SetReady();
+     }
+ 
+-    internal interface IUARoomTransport : IUALanTransport
++    internal interface IUARoomTransport : IUANetworkTransport
+     {
+         event Action<ulong, UARoomMessage> RoomMessageReceived;
+         bool SendRoomMessageToServer(UARoomMessage message);
+         bool SendRoomMessage(ulong clientId, UARoomMessage message);
+         bool TryLoadScene(string sceneName);
+     }
+ 
+     internal enum UARoomMessageKind
+     {
+         Deck = 1,
+         Ready = 2,
+         Validation = 3,
+         Start = 4,
+         Error = 5
+     }
+ 
+     [JsonObject(MemberSerialization.OptIn)]
+     internal sealed class UARoomMessage
+     {
+         [JsonProperty("version", Order = 0)]
+-        public int Version { get; private set; } = 1;
++        public int Version { get; private set; } = UANetworkRoomSession.RoomProtocolVersion;
+ 
+         [JsonProperty("kind", Order = 1)]
+         public UARoomMessageKind Kind { get; private set; }
+ 
+         [JsonProperty("seat", Order = 2)]
+         public int Seat { get; private set; }
+ 
+         [JsonProperty("deckVersion", Order = 3,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public int? DeckVersion { get; private set; }
+@@ -511,31 +521,37 @@ namespace FYP.UA.Networking
+ 
+         private static bool ValidHash(string value) =>
+             value != null && value.Length == 64 && value.All(character =>
+                 character >= '0' && character <= '9' ||
+                 character >= 'a' && character <= 'f');
+     }
+ 
+     public sealed class UANetworkRoomSession : IUANetworkBootstrapSession
+     {
+         public const string BattleSceneName = "UA Battle Zone";
++        public const int RoomProtocolVersion = 1;
++        private const string AwaitingSceneStatus =
++            "Host authorized match — waiting for scene synchronization";
++        private const string SceneLoadFailureStatus =
++            "Host scene failed to start — both players remain in room";
+ 
+         private readonly IUARoomTransport transport;
+         private readonly EvaRedDeckDefinition localDeck;
+         private readonly Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory;
+         private readonly Func<EvaRedDeckDefinition, EvaRedDeckDefinition, MatchState> hostStateFactory;
+         private readonly Func<UAReconnectService> reconnectServiceFactory;
+         private readonly bool[] deckAccepted = new bool[2];
+         private readonly bool[] ready = new bool[2];
+         private UANetworkCoordinator coordinator;
+         private EvaRedDeckDefinition remoteDeck;
+         private bool hostStateInitialized;
++        private bool reconnectGrantRefreshed;
+         private ulong? remoteConnectionId;
+         private bool disposed;
+         private bool started;
+         private RoomRole role;
+ 
+         public UANetworkRoomSession(UALanConnectionService connectionService,
+             EvaRedDeckDefinition deck)
+             : this(connectionService, deck, ids => null)
+         {
+         }
+@@ -572,46 +588,49 @@ namespace FYP.UA.Networking
+             transport.ClientConnected += HandleConnected;
+             transport.ClientDisconnected += HandleDisconnected;
+             transport.RoomMessageReceived += HandleRoomMessage;
+         }
+ 
+         public bool IsConnected { get; private set; }
+         public bool CanReady => IsConnected && !started &&
+             (role == RoomRole.Host && deckAccepted[0] ||
+              role == RoomRole.Client && deckAccepted[1]);
+         public string Status { get; private set; }
++        public UARoomPhase Phase { get; private set; }
+         public UADeckIdentity LocalDeckIdentity => UADeckIdentity.FromDeck(localDeck);
+         public UANetworkCoordinator Coordinator => coordinator;
+         public PlayerId? LocalPlayer => role == RoomRole.Host
+             ? new PlayerId(0)
+             : role == RoomRole.Client ? new PlayerId(1) : (PlayerId?)null;
+ 
+         public event Action<string> StatusChanged;
++        public event Action<UARoomPhase> PhaseChanged;
+         public event Action MatchStarting;
+ 
+         public bool StartHost(ushort port)
+         {
+             if (disposed || role != RoomRole.None || port == 0)
+                 return Fail("Cannot start host — check the port", false);
+             coordinator = new UANetworkCoordinator(transport, null,
+                 reconnectServiceFactory());
+             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
+             if (!coordinator.StartHost(port))
+             {
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+                 coordinator.Dispose();
+                 coordinator = null;
+                 return Fail("Host failed to start", false);
+             }
+             role = RoomRole.Host;
+             IsConnected = true;
+             deckAccepted[0] = true;
++            SetPhase(UARoomPhase.WaitingForPlayer);
+             SetStatus("Host connected — waiting for opponent", true);
+             return true;
+         }
+ 
+         public bool StartClient(string address, ushort port)
+         {
+             if (disposed || role != RoomRole.None || port == 0 ||
+                 !ValidAddress(address))
+                 return Fail("Cannot connect — check the host address and port", false);
+             coordinator = new UANetworkCoordinator(transport, null,
+@@ -622,20 +641,55 @@ namespace FYP.UA.Networking
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+                 coordinator.Dispose();
+                 coordinator = null;
+                 return Fail("Client failed to connect", false);
+             }
+             role = RoomRole.Client;
+             SetStatus("Connecting to host", true);
+             return true;
+         }
+ 
++        public bool AttachHost() => Attach(RoomRole.Host);
++
++        public bool AttachClient() => Attach(RoomRole.Client);
++
++        private bool Attach(RoomRole attachedRole)
++        {
++            if (disposed)
++                return false;
++            if (role != RoomRole.None)
++                return role == attachedRole;
++            role = attachedRole;
++            if (role == RoomRole.Host)
++            {
++                IsConnected = true;
++                deckAccepted[0] = true;
++                SetPhase(UARoomPhase.WaitingForPlayer);
++                SetStatus("Host connected — waiting for opponent", true);
++            }
++            coordinator = new UANetworkCoordinator(transport, null,
++                reconnectServiceFactory());
++            coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;
++            bool attached = role == RoomRole.Host
++                ? coordinator.AttachHost() : coordinator.AttachClient();
++            if (attached)
++                return true;
++            coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
++            coordinator.Dispose();
++            coordinator = null;
++            role = RoomRole.None;
++            IsConnected = false;
++            deckAccepted[0] = false;
++            SetPhase(UARoomPhase.NotConnected);
++            return Fail("Cannot attach to existing network session", false);
++        }
++
+         public bool SetReady()
+         {
+             if (!CanReady)
+                 return Fail("Deck has not been accepted — cannot ready", false);
+             if (role == RoomRole.Host)
+             {
+                 ready[0] = true;
+                 SetStatus("Host ready — waiting for opponent", true);
+                 TryStartMatch();
+                 return true;
+@@ -645,20 +699,21 @@ namespace FYP.UA.Networking
+             ready[1] = true;
+             SetStatus("Ready — waiting for host", true);
+             return true;
+         }
+ 
+         public void Dispose()
+         {
+             if (disposed)
+                 return;
+             disposed = true;
++            SetPhase(UARoomPhase.Closed);
+             transport.ClientConnected -= HandleConnected;
+             transport.ClientDisconnected -= HandleDisconnected;
+             transport.RoomMessageReceived -= HandleRoomMessage;
+             if (coordinator != null)
+             {
+                 if (role == RoomRole.Host && started)
+                     coordinator.EndMatch("Host ended the match");
+                 coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+             }
+             coordinator?.Dispose();
+@@ -685,61 +740,75 @@ namespace FYP.UA.Networking
+             if (role == RoomRole.Host)
+             {
+                 if (connectionId == transport.ServerClientId)
+                     return;
+                 if (remoteConnectionId.HasValue &&
+                     remoteConnectionId.Value != connectionId)
+                 {
+                     transport.DisconnectClient(connectionId);
+                     return;
+                 }
++                if (!remoteConnectionId.HasValue)
++                    reconnectGrantRefreshed = false;
+                 remoteConnectionId = connectionId;
++                SetPhase(UARoomPhase.ValidatingDecks);
+                 SetStatus("Opponent connected — validating deck", true);
+                 return;
+             }
+             if (role != RoomRole.Client || IsConnected)
+                 return;
+             IsConnected = true;
++            SetPhase(UARoomPhase.ValidatingDecks);
+             if (!transport.SendRoomMessageToServer(UARoomMessage.Deck(
+                     1, LocalDeckIdentity, localDeck.CardIds)))
+             {
+                 Fail("Failed to submit deck", false);
+                 return;
+             }
+             SetStatus("Connected — waiting for host to validate deck", true);
+         }
+ 
+         private void HandleDisconnected(ulong connectionId)
+         {
+             if (disposed)
+                 return;
+             if (started)
+                 return;
+             if (role == RoomRole.Host && remoteConnectionId == connectionId)
+             {
+                 remoteConnectionId = null;
++                reconnectGrantRefreshed = false;
+                 deckAccepted[1] = false;
+                 ready[1] = false;
++                SetPhase(UARoomPhase.WaitingForPlayer);
+                 SetStatus("Client disconnected", true);
+             }
+             else if (role == RoomRole.Client)
+             {
+                 IsConnected = false;
+                 deckAccepted[1] = false;
+                 ready[1] = false;
++                SetPhase(UARoomPhase.NotConnected);
+                 SetStatus("Host disconnected", true);
+             }
+         }
+ 
+         private void HandleRoomMessage(ulong sender, UARoomMessage message)
+         {
+-            if (disposed || started)
++            if (disposed || started &&
++                !(role == RoomRole.Client &&
++                  sender == transport.ServerClientId &&
++                  message?.Kind == UARoomMessageKind.Error &&
++                  message.Seat == 1 &&
++                  message.Status == SceneLoadFailureStatus &&
++                  Status == AwaitingSceneStatus &&
++                  Phase == UARoomPhase.InMatch))
+                 return;
+             if (!UARoomMessageCodec.Valid(message))
+             {
+                 Fail("Invalid room message", false);
+                 return;
+             }
+             if (role == RoomRole.Host)
+                 HandleHostMessage(sender, message);
+             else if (role == RoomRole.Client)
+                 HandleClientMessage(sender, message);
+@@ -777,20 +846,26 @@ namespace FYP.UA.Networking
+                         !UADeckIdentity.FromDeck(remoteDeck).Equals(new UADeckIdentity(
+                             message.DeckVersion.Value, message.Sha256)) ||
+                         !remoteDeck.CardIds.SequenceEqual(message.CardIds))
+                     {
+                         remoteDeck = null;
+                         transport.SendRoomMessage(sender, UARoomMessage.Validation(1, false));
+                         RejectRoomInput(sender, "Opponent deck rejected", true);
+                         return;
+                     }
+                     deckAccepted[1] = true;
++                    if (!reconnectGrantRefreshed)
++                    {
++                        reconnectGrantRefreshed = true;
++                        coordinator.RefreshReconnectGrant(sender);
++                    }
++                    SetPhase(UARoomPhase.WaitingForReady);
+                     transport.SendRoomMessage(sender,
+                         UARoomMessage.Validation(1, true));
+                     SetStatus("Opponent deck accepted", true);
+                     break;
+                 case UARoomMessageKind.Ready:
+                     if (!deckAccepted[1])
+                     {
+                         RejectRoomInput(sender, "Deck has not been accepted — cannot ready", true);
+                         return;
+                     }
+@@ -815,76 +890,89 @@ namespace FYP.UA.Networking
+             {
+                 case UARoomMessageKind.Validation:
+                     if (message.Seat != 1 || message.Accepted != true)
+                     {
+                         deckAccepted[1] = false;
+                         ready[1] = false;
+                         Fail("Deck rejected", false);
+                         return;
+                     }
+                     deckAccepted[1] = true;
++                    SetPhase(UARoomPhase.WaitingForReady);
+                     SetStatus("Deck accepted — ready available", true);
+                     break;
+                 case UARoomMessageKind.Error:
+                     if (message.Seat == 1)
++                    {
++                        if (started)
++                        {
++                            started = false;
++                            SetPhase(UARoomPhase.WaitingForReady);
++                        }
+                         Fail(message.Status, false);
++                    }
+                     break;
+                 case UARoomMessageKind.Start:
+                     if (message.Seat != 0 || !deckAccepted[1] || !ready[1])
+                     {
+                         Fail("Ignored unauthorized start signal", false);
+                         return;
+                     }
+                     started = true;
+-                    SetStatus("Host authorized match — waiting for scene synchronization", true);
++                    SetPhase(UARoomPhase.InMatch);
++                    SetStatus(AwaitingSceneStatus, true);
+                     break;
+                 default:
+                     Fail("Invalid host message direction", false);
+                     break;
+             }
+         }
+ 
+         private void TryStartMatch()
+         {
+             if (started || role != RoomRole.Host ||
+                 !deckAccepted[0] || !deckAccepted[1] ||
+                 !ready[0] || !ready[1] || !remoteConnectionId.HasValue)
+                 return;
++            SetPhase(UARoomPhase.InMatch);
+             if (!hostStateInitialized)
+             {
+                 try
+                 {
+                     hostStateInitialized = coordinator.InitializeHostState(
+                         hostStateFactory(localDeck, remoteDeck));
+                 }
+                 catch (Exception)
+                 {
+                     hostStateInitialized = false;
+                 }
+                 if (!hostStateInitialized)
+                 {
++                    SetPhase(UARoomPhase.WaitingForReady);
+                     Fail("Cannot create the host match", false);
+                     return;
+                 }
+             }
+             if (!transport.SendRoomMessage(remoteConnectionId.Value,
+                     UARoomMessage.Start(0)))
+             {
++                SetPhase(UARoomPhase.WaitingForReady);
+                 Fail("Failed to send start signal — both players remain in room", false);
+                 return;
+             }
+             if (!transport.TryLoadScene(BattleSceneName))
+             {
+                 transport.SendRoomMessage(remoteConnectionId.Value,
+                     UARoomMessage.Error(1,
+-                        "Host scene failed to start — both players remain in room"));
+-                Fail("Host scene failed to start — both players remain in room", false);
++                        SceneLoadFailureStatus));
++                SetPhase(UARoomPhase.WaitingForReady);
++                Fail(SceneLoadFailureStatus, false);
+                 return;
+             }
+             started = true;
+             SetStatus("Both players ready — starting match", true);
+             MatchStarting?.Invoke();
+         }
+ 
+         private void RejectRoomInput(ulong sender, string status,
+             bool reply)
+         {
+@@ -900,20 +988,28 @@ namespace FYP.UA.Networking
+             return result;
+         }
+ 
+         private void SetStatus(string status, bool notify)
+         {
+             Status = status;
+             if (notify)
+                 StatusChanged?.Invoke(status);
+         }
+ 
++        private void SetPhase(UARoomPhase phase)
++        {
++            if (Phase == phase)
++                return;
++            Phase = phase;
++            PhaseChanged?.Invoke(phase);
++        }
++
+         private static bool ValidAddress(string address)
+         {
+             if (string.IsNullOrWhiteSpace(address) ||
+                 address.Trim() != address || address.Length > 255)
+                 return false;
+             return Uri.CheckHostName(address) != UriHostNameType.Unknown;
+         }
+ 
+         private static int CreateHostSeed()
+         {
+diff --git a/Assets/Script/Network/Transport/UAReconnectService.cs b/Assets/Script/Network/Transport/UAReconnectService.cs
+index 64780f36..add0e649 100644
+--- a/Assets/Script/Network/Transport/UAReconnectService.cs
++++ b/Assets/Script/Network/Transport/UAReconnectService.cs
+@@ -71,22 +71,32 @@ namespace FYP.UA.Networking
+         public ReconnectGrant Issue(PlayerId player, TimeSpan ttl)
+         {
+             if (player.Value < 0 || player.Value > 1)
+                 throw new ArgumentOutOfRangeException(nameof(player));
+             if (ttl <= TimeSpan.Zero || ttl > TimeSpan.FromMinutes(5))
+                 throw new ArgumentOutOfRangeException(nameof(ttl));
+ 
+             byte[] tokenBytes = new byte[TokenBytes];
+             RandomNumberGenerator.Fill(tokenBytes);
+             string token = ToLowerHex(tokenBytes);
+-            records[player.Value] = new TokenRecord(player,
+-                Hash(tokenBytes), ttl);
++            byte[] verificationHash = Hash(tokenBytes);
++            if (records.TryGetValue(player.Value, out TokenRecord record))
++            {
++                record.PreviousVerificationHash = record.VerificationHash;
++                record.VerificationHash = verificationHash;
++                if (!record.Active)
++                    record.Ttl = ttl;
++                ttl = record.Ttl;
++            }
++            else
++                records[player.Value] = new TokenRecord(player,
++                    verificationHash, ttl);
+             CryptographicOperations.ZeroMemory(tokenBytes);
+             return new ReconnectGrant(player, token, ttl);
+         }
+ 
+         internal bool Activate(PlayerId player)
+         {
+             if (!records.TryGetValue(player.Value, out TokenRecord record))
+                 return false;
+             if (!record.Active)
+                 record.Activate(clock.UtcNow);
+@@ -96,22 +106,26 @@ namespace FYP.UA.Networking
+         public ReconnectResult TryRebind(string token, ulong clientId)
+         {
+             if (!TryDecodeToken(token, out byte[] tokenBytes))
+                 return ReconnectResult.Rejected;
+             byte[] presentedHash = Hash(tokenBytes);
+             CryptographicOperations.ZeroMemory(tokenBytes);
+             try
+             {
+                 foreach (TokenRecord record in records.Values)
+                 {
+-                    if (!CryptographicOperations.FixedTimeEquals(
+-                            presentedHash, record.VerificationHash))
++                    bool matchesCurrent = CryptographicOperations.FixedTimeEquals(
++                        presentedHash, record.VerificationHash);
++                    bool matchesPrevious = record.PreviousVerificationHash != null &&
++                        CryptographicOperations.FixedTimeEquals(presentedHash,
++                            record.PreviousVerificationHash);
++                    if (!matchesCurrent && !matchesPrevious)
+                         continue;
+                     if (record.Player.Value != 1 || !record.Active ||
+                         clock.UtcNow > record.ExpiresAt)
+                         return ReconnectResult.Rejected;
+ 
+                     PlayerId player = record.Player;
+                     records.Remove(player.Value);
+                     ReconnectGrant next = Issue(player, record.Ttl);
+                     return new ReconnectResult(true, player, clientId, next);
+                 }
+@@ -182,20 +196,21 @@ namespace FYP.UA.Networking
+             internal TokenRecord(PlayerId player, byte[] verificationHash,
+                 TimeSpan ttl)
+             {
+                 Player = player;
+                 VerificationHash = verificationHash;
+                 Ttl = ttl;
+             }
+ 
+             internal PlayerId Player;
+             internal byte[] VerificationHash;
++            internal byte[] PreviousVerificationHash;
+             internal TimeSpan Ttl;
+             internal bool Active;
+             internal DateTimeOffset ExpiresAt;
+ 
+             internal void Activate(DateTimeOffset now)
+             {
+                 Active = true;
+                 ExpiresAt = now + Ttl;
+             }
+         }
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index e22c8aba..f8c60e7d 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -1231,22 +1231,25 @@ namespace FYP.UA.Networking.Tests
+             {
+             }
+ 
+             public void Close()
+             {
+             }
+ 
+             internal void Choose(string token) => choose?.Invoke(token);
+         }
+ 
+-        private sealed class ColorTriggerTransport : IUALanTransport
++        private sealed class ColorTriggerTransport : IUANetworkTransport
+         {
++            public bool AttachHost() => IsHost;
++            public bool AttachClient() => IsClient;
++            public void SetExternalReconnectHandler(Func<bool> handler) { }
+             public ulong ServerClientId => 0;
+             public bool IsHost { get; private set; }
+             public bool IsClient => IsHost;
+             public Dictionary<ulong, byte[]> Snapshots { get; } =
+                 new Dictionary<ulong, byte[]>();
+             public List<byte[]> Rejections { get; } = new List<byte[]>();
+             public List<(ulong ClientId, UAReconnectMessage Message)> ReconnectMessages
+                 { get; } = new List<(ulong, UAReconnectMessage)>();
+             public event Action<ulong> ClientConnected;
+             public event Action<ulong> ClientDisconnected;
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index e51bf0a2..b49ad5be 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -11571,22 +11571,25 @@ namespace FYP.UA.Networking.Tests
+             public void Close()
+             {
+                 CloseCount++;
+                 IsOpen = false;
+             }
+ 
+             public void Choose(string token) => choose?.Invoke(token);
+             public void Cancel() => cancel?.Invoke();
+         }
+ 
+-        private sealed class RejectionBindingTransport : IUALanTransport
++        private sealed class RejectionBindingTransport : IUANetworkTransport
+         {
++            public bool AttachHost() => IsHost;
++            public bool AttachClient() => IsClient;
++            public void SetExternalReconnectHandler(Func<bool> handler) { }
+             public ulong ServerClientId => 0;
+             public bool IsHost => false;
+             public bool IsClient { get; private set; }
+             public List<byte[]> Commands { get; } = new();
+             public event Action<ulong> ClientConnected;
+             public event Action<ulong> ClientDisconnected;
+             public event Action<ulong, byte[]> CommandReceived;
+             public event Action<ulong, byte[]> SnapshotReceived;
+             public event Action<ulong, byte[]> RejectionReceived;
+             public event Action<ulong, UAReconnectMessage>
+diff --git a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+index ba64e2e4..d766f2d9 100644
+--- a/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
++++ b/Assets/Tests/PlayMode/UALanFullMatchAcceptanceTests.cs
+@@ -508,21 +508,21 @@ namespace FYP.UA.Networking.Tests
+                 clientManager, clientChannel);
+             hostRoom = new UANetworkRoomSession(hostService, roomDeck,
+                 ids => ids.SequenceEqual(roomDeck.CardIds) ? roomDeck : null,
+                 (host, client) => state, () => new UAReconnectService(clock));
+             clientRoom = new UANetworkRoomSession(clientService, roomDeck,
+                 ids => null, (host, client) => null, () => new UAReconnectService(clock));
+         }
+ 
+         private IEnumerator CompleteRoomHandshake()
+         {
+-            ((IUALanTransport)hostService).ClientConnected += id =>
++            ((IUANetworkTransport)hostService).ClientConnected += id =>
+                 observedHostConnections.Add(id);
+             Assert.That(hostRoom.StartHost(18123), Is.True);
+             Assert.That(clientRoom.StartClient("127.0.0.1", 18123), Is.True);
+             clientRoom.Coordinator.RecoverySnapshotReceived += snapshot =>
+                 recoverySnapshot = snapshot;
+             clientRoom.Coordinator.CommandRejected += reason =>
+                 clientRejections.Add(reason);
+ 
+             float deadline = Time.realtimeSinceStartup + 5f;
+             while ((!clientManager.IsConnectedClient ||
+diff --git a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+index f36dd24b..648c3371 100644
+--- a/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkBootstrapTests.cs
+@@ -21,20 +21,102 @@ using UnityEditor.SceneManagement;
+ #endif
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UANetworkBootstrapTests
+     {
+         private const string DeckHash =
+             "f513f00ea3d31eabcabfdc97ff857b70dc80ab85832a5032c263b1980f206cb1";
+         private readonly List<GameObject> cleanup = new List<GameObject>();
+ 
++        [Test]
++        public void AttachedHostUsesExistingNgoWithoutStartingLanAgain()
++        {
++            var transport = new FakeRoomTransport { IsHost = true };
++            using var room = CreateHostRoom(transport);
++            Assert.That(room.AttachHost(), Is.True);
++            Assert.That(room.AttachHost(), Is.True);
++            Assert.That(transport.AttachHostCalls, Is.EqualTo(1));
++            Assert.That(transport.StartHostCalls, Is.Zero);
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForPlayer));
++            Assert.That(room.Coordinator.TryGetSeat(0, out PlayerId seat), Is.True);
++            Assert.That(seat.Value, Is.Zero);
++        }
++
++        [Test]
++        public void AttachedClientSubmitsDeckWhenNgoWasAlreadyConnected()
++        {
++            var transport = new FakeRoomTransport { IsClient = true };
++            using var room = CreateClientRoom(transport);
++            Assert.That(room.AttachClient(), Is.True);
++            Assert.That(room.AttachClient(), Is.True);
++            transport.Connect(transport.ServerClientId);
++            Assert.That(transport.RoomToServer.Single().Kind,
++                Is.EqualTo(UARoomMessageKind.Deck));
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.ValidatingDecks));
++        }
++
++        [Test]
++        public void AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach()
++        {
++            var transport = new FakeRoomTransport { IsHost = true };
++            using var room = CreateHostRoom(transport);
++            room.AttachHost();
++            transport.Connect(9);
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            transport.ReceiveRoom(9, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            Assert.That(transport.ReconnectMessages.Count(message =>
++                message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2));
++            Assert.That(transport.ReconnectMessages[0].Token,
++                Is.Not.EqualTo(transport.ReconnectMessages[1].Token));
++            transport.ReceiveRoom(9, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            Assert.That(transport.ReconnectMessages.Count(message =>
++                message.Kind == UAReconnectMessageKind.Grant), Is.EqualTo(2),
++                "Repeated accepted Deck messages must not evict the first grant.");
++        }
++
++        [Test]
++        public void AttachedHostReplaysExistingRemoteAndPhasesBeforeStateCreation()
++        {
++            var transport = new FakeRoomTransport { IsHost = true,
++                ExistingRemote = 9 };
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            UANetworkRoomSession room = null;
++            using (room = new UANetworkRoomSession(transport, deck, ids => deck,
++                (host, client) =>
++                {
++                    Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
++                    return MatchSetupEngine.Create("attached", host, client, 17);
++                }, () => new UAReconnectService()))
++            {
++                var phases = new List<UARoomPhase>();
++                room.PhaseChanged += phases.Add;
++                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.NotConnected));
++                Assert.That(room.AttachHost(), Is.True);
++                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.ValidatingDecks));
++                transport.ReceiveRoom(9, UARoomMessage.Deck(1,
++                    UADeckIdentity.FromDeck(deck), deck.CardIds));
++                Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
++                room.SetReady();
++                transport.ReceiveRoom(9, UARoomMessage.Ready(1));
++                room.Dispose();
++                room.Dispose();
++                Assert.That(phases, Is.EqualTo(new[] { UARoomPhase.WaitingForPlayer,
++                    UARoomPhase.ValidatingDecks, UARoomPhase.WaitingForReady,
++                    UARoomPhase.InMatch, UARoomPhase.Closed }));
++            }
++            Assert.That(UARoomMessage.Ready(1).Version,
++                Is.EqualTo(UANetworkRoomSession.RoomProtocolVersion));
++        }
++
+         [Test]
+         public void DeckMessageRoundTripsExactlyFiftyCardIds()
+         {
+             EvaRedDeckDefinition deck = CreateRoomDeck();
+             byte[] payload = UARoomMessageCodec.Serialize(UARoomMessage.Deck(
+                 1, UADeckIdentity.FromDeck(deck), deck.CardIds));
+             Assert.That(UARoomMessageCodec.TryDeserialize(payload,
+                 out UARoomMessage decoded), Is.True);
+             Assert.That(decoded.CardIds, Is.EqualTo(deck.CardIds));
+         }
+@@ -631,25 +713,27 @@ namespace FYP.UA.Networking.Tests
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+                 1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             room.SetReady();
+             transport.RoomSendSucceeds = false;
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+ 
+             Assert.That(starts, Is.Zero);
+             Assert.That(transport.SceneLoads, Is.Empty);
+             Assert.That(room.Status, Does.Contain("send"));
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+ 
+             transport.RoomSendSucceeds = true;
+             room.SetReady();
+             Assert.That(starts, Is.EqualTo(1));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
+         }
+ 
+         [Test]
+         public void NgoSceneLoadRejectionKeepsHostAndClientInRoomForRetry()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport
+             {
+                 SceneLoadSucceeds = false
+             };
+             using var room = CreateHostRoom(transport);
+@@ -659,25 +743,97 @@ namespace FYP.UA.Networking.Tests
+             transport.Connect(1);
+             transport.ReceiveRoom(1, UARoomMessage.Deck(
+                 1, new UADeckIdentity(1, DeckHash), CreateRoomDeck().CardIds));
+             room.SetReady();
+ 
+             transport.ReceiveRoom(1, UARoomMessage.Ready(1));
+ 
+             Assert.That(starts, Is.Zero);
+             Assert.That(room.Status, Does.Contain("scene"));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(1));
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
+ 
+             transport.SceneLoadSucceeds = true;
+             room.SetReady();
+             Assert.That(starts, Is.EqualTo(1));
+             Assert.That(transport.SceneLoads, Has.Count.EqualTo(2));
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
++        }
++
++        [Test]
++        public void SceneLoadFailureAfterDeliveredStartReturnsBothPlayersForRetry()
++        {
++            var hostTransport = new FakeRoomTransport { SceneLoadSucceeds = false };
++            var clientTransport = new FakeRoomTransport();
++            using var hostRoom = CreateHostRoom(hostTransport);
++            using var clientRoom = CreateClientRoom(clientTransport);
++            Assert.That(hostRoom.StartHost(7777), Is.True);
++            Assert.That(clientRoom.StartClient("127.0.0.1", 7777), Is.True);
++            hostTransport.Connect(9);
++            clientTransport.Connect(0);
++            hostTransport.ReceiveRoom(9, clientTransport.RoomToServer.Single());
++            clientTransport.ReceiveRoom(0, hostTransport.RoomToClients.Single(item =>
++                item.Message.Kind == UARoomMessageKind.Validation).Message);
++            Assert.That(clientRoom.SetReady(), Is.True);
++            hostTransport.ReceiveRoom(9, clientTransport.RoomToServer.Last());
++            Assert.That(hostRoom.SetReady(), Is.True);
++
++            UARoomMessage[] firstAttempt = hostTransport.RoomToClients
++                .Select(item => item.Message)
++                .Where(message => message.Kind == UARoomMessageKind.Start ||
++                    message.Kind == UARoomMessageKind.Error).ToArray();
++            Assert.That(firstAttempt.Select(message => message.Kind), Is.EqualTo(
++                new[] { UARoomMessageKind.Start, UARoomMessageKind.Error }));
++            clientTransport.ReceiveRoom(0, firstAttempt[0]);
++            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
++            clientTransport.ReceiveRoom(9, firstAttempt[1]);
++            clientTransport.ReceiveRoom(0, UARoomMessage.Error(1,
++                "Unrelated room error"));
++            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
++            clientTransport.ReceiveRoom(0, firstAttempt[1]);
++            Assert.That(hostRoom.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
++            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
++            Assert.That(clientRoom.CanReady, Is.True);
++
++            hostTransport.SceneLoadSucceeds = true;
++            Assert.That(hostRoom.SetReady(), Is.True);
++            clientTransport.ReceiveRoom(0, hostTransport.RoomToClients.Last(item =>
++                item.Message.Kind == UARoomMessageKind.Start).Message);
++            Assert.That(hostRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
++            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
++            clientTransport.ReceiveRoom(0, UARoomMessage.Error(1,
++                "Unrelated room error"));
++            Assert.That(clientRoom.Phase, Is.EqualTo(UARoomPhase.InMatch));
++        }
++
++        [Test]
++        public void StateCreationFailureRestoresWaitingPhaseAndAllowsRetry()
++        {
++            var transport = new FakeRoomTransport();
++            EvaRedDeckDefinition deck = CreateRoomDeck();
++            int attempts = 0;
++            using var room = new UANetworkRoomSession(transport, deck, ids => deck,
++                (host, client) => ++attempts == 1 ? null :
++                    MatchSetupEngine.Create("retry-state", host, client, 1414),
++                () => new UAReconnectService());
++            room.StartHost(7777);
++            transport.Connect(1);
++            transport.ReceiveRoom(1, UARoomMessage.Deck(1,
++                UADeckIdentity.FromDeck(deck), deck.CardIds));
++            room.SetReady();
++
++            transport.ReceiveRoom(1, UARoomMessage.Ready(1));
++
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.WaitingForReady));
++            Assert.That(room.Status, Does.Contain("Cannot create"));
++            room.SetReady();
++            Assert.That(room.Phase, Is.EqualTo(UARoomPhase.InMatch));
+         }
+ 
+         [Test]
+         public void InvalidSenderSeatMalformedAndOutOfRangeMessagesDoNotPolluteState()
+         {
+             FakeRoomTransport transport = new FakeRoomTransport();
+             using var room = CreateHostRoom(transport);
+             int starts = 0;
+             room.MatchStarting += () => starts++;
+             room.StartHost(7777);
+@@ -1270,20 +1426,24 @@ namespace FYP.UA.Networking.Tests
+             }
+ 
+             public string Name { get; }
+             public UARoomMessageKind Kind { get; }
+             public Dictionary<string, string> Fields { get; }
+             public string[] Required { get; }
+         }
+ 
+         private sealed class FakeBootstrapSession : IUANetworkBootstrapSession
+         {
++            public UARoomPhase Phase => UARoomPhase.NotConnected;
++            public event Action<UARoomPhase> PhaseChanged { add { } remove { } }
++            public bool AttachHost() => true;
++            public bool AttachClient() => true;
+             public bool IsConnected { get; private set; }
+             public bool CanReady { get; private set; }
+             public string Status { get; private set; } = "Not connected";
+             public List<ushort> HostStarts { get; } = new List<ushort>();
+             public List<(string, ushort)> ClientStarts { get; } =
+                 new List<(string, ushort)>();
+             public int ReadyCalls { get; private set; }
+             public event Action<string> StatusChanged;
+             public event Action MatchStarting;
+ 
+@@ -1317,22 +1477,27 @@ namespace FYP.UA.Networking.Tests
+             {
+                 MatchStarting?.Invoke();
+             }
+ 
+             public void Dispose() { }
+         }
+ 
+         private sealed class FakeRoomTransport : IUARoomTransport
+         {
+             public ulong ServerClientId => 0;
+-            public bool IsHost { get; private set; }
+-            public bool IsClient { get; private set; }
++            public bool IsHost { get; set; }
++            public bool IsClient { get; set; }
++            public ulong? ExistingRemote { get; set; }
++            public int AttachHostCalls { get; private set; }
++            public int StartHostCalls { get; private set; }
++            public List<UAReconnectMessage> ReconnectMessages { get; } =
++                new List<UAReconnectMessage>();
+             public List<UARoomMessage> RoomToServer { get; } =
+                 new List<UARoomMessage>();
+             public List<RoomDelivery> RoomToClients { get; } =
+                 new List<RoomDelivery>();
+             public List<string> SceneLoads { get; } = new List<string>();
+             public bool RoomSendSucceeds { get; set; } = true;
+             public bool SceneLoadSucceeds { get; set; } = true;
+             public bool Disposed { get; private set; }
+             public Action<UARoomMessage> BeforeRoomSend { get; set; }
+ 
+@@ -1340,38 +1505,58 @@ namespace FYP.UA.Networking.Tests
+             public event Action<ulong> ClientDisconnected;
+             public event Action<ulong, byte[]> CommandReceived;
+             public event Action<ulong, byte[]> SnapshotReceived;
+             public event Action<ulong, byte[]> RejectionReceived;
+             public event Action<ulong, UAReconnectMessage>
+                 ReconnectMessageReceived;
+             public event Action<ulong, UARoomMessage> RoomMessageReceived;
+ 
+             public bool StartHost(ushort port)
+             {
++                StartHostCalls++;
+                 IsHost = port != 0;
+                 IsClient = IsHost;
+                 return IsHost;
+             }
+ 
+             public bool StartClient(string address, ushort port)
+             {
+                 IsClient = !string.IsNullOrWhiteSpace(address) && port != 0;
+                 return IsClient;
+             }
+ 
+             public bool SendCommandToServer(byte[] payload) => true;
++            public bool AttachHost()
++            {
++                AttachHostCalls++;
++                if (!IsHost) return false;
++                Connect(ServerClientId);
++                if (ExistingRemote.HasValue) Connect(ExistingRemote.Value);
++                return true;
++            }
++            public bool AttachClient()
++            {
++                if (!IsClient) return false;
++                Connect(ServerClientId);
++                return true;
++            }
++            public void SetExternalReconnectHandler(Func<bool> handler) { }
+             public void SendSnapshot(ulong clientId, byte[] payload) { }
+             public void SendRejection(ulong clientId, byte[] payload) { }
+             public bool SendReconnectToServer(UAReconnectMessage message) =>
+                 true;
+             public bool SendReconnect(ulong clientId,
+-                UAReconnectMessage message) => true;
++                UAReconnectMessage message)
++            {
++                ReconnectMessages.Add(message);
++                return true;
++            }
+             public bool RestartClient() => false;
+             public void DisconnectClient(ulong clientId) { }
+             public bool SendRoomMessageToServer(UARoomMessage message)
+             {
+                 RoomToServer.Add(message);
+                 return true;
+             }
+ 
+             public bool SendRoomMessage(ulong clientId, UARoomMessage message)
+             {
+diff --git a/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs b/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
+index 8153c4d1..6f11dcb8 100644
+--- a/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
++++ b/Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
+@@ -15,20 +15,82 @@ using UnityEngine;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.TestTools;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UANetworkCoordinatorTests
+     {
+         private readonly List<GameObject> objects = new List<GameObject>();
+         private readonly List<Action> restorations = new List<Action>();
+ 
++        [Test]
++        public void ExternalReconnectHandlerOwnsOnlineRestart()
++        {
++            var gameObject = NewObject("external-reconnect");
++            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
++            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
++            manager.NetworkConfig = new NetworkConfig();
++            var starter = new FakeNetworkStarter();
++            using var service = new UALanConnectionService(manager, unityTransport,
++                starter, new RecordingNamedMessageChannel());
++            bool requested = false;
++            service.SetExternalReconnectHandler(() => requested = true);
++            using var coordinator = new UANetworkCoordinator(service, null);
++            Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
++            typeof(UALanConnectionService).GetMethod("OnClientDisconnected",
++                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(service,
++                    new object[] { 0UL });
++            Assert.That(requested, Is.True);
++            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
++            Assert.That(coordinator.IsMatchPaused, Is.True);
++        }
++
++        [Test]
++        public void AttachRequiresExistingNgoRoleAndDoesNotStartLan()
++        {
++            var gameObject = NewObject("attach-offline");
++            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
++            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
++            var starter = new FakeNetworkStarter();
++            using var service = new UALanConnectionService(manager, unityTransport,
++                starter, new RecordingNamedMessageChannel());
++            Assert.That(service.AttachHost(), Is.False);
++            Assert.That(service.AttachClient(), Is.False);
++        }
++
++        [UnityTest]
++        public IEnumerator AttachedHostDisposalPreservesNgoAndHooksOnlyOnce()
++        {
++            var gameObject = NewObject("existing-ngo-host");
++            UnityTransport unityTransport = gameObject.AddComponent<UnityTransport>();
++            unityTransport.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
++            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
++            manager.NetworkConfig = new NetworkConfig { NetworkTransport = unityTransport,
++                EnableSceneManagement = false };
++            Assert.That(manager.StartHost(), Is.True);
++            var channel = new RecordingNamedMessageChannel();
++            using var service = new UALanConnectionService(manager, unityTransport,
++                new FakeNetworkStarter(), channel);
++            using var coordinator = new UANetworkCoordinator(service, null);
++            Assert.That(coordinator.AttachHost(), Is.True);
++            Assert.That(coordinator.AttachHost(), Is.True);
++            Assert.That(channel.RegisteredNames, Has.Count.EqualTo(5));
++            Assert.That(coordinator.TryGetSeat(0, out PlayerId host), Is.True);
++            Assert.That(host.Value, Is.Zero);
++            service.Dispose();
++            Assert.That(manager.IsListening, Is.True);
++            Assert.That(manager.ShutdownInProgress, Is.False);
++            Assert.That(channel.UnregisteredNames, Has.Count.EqualTo(5));
++            manager.Shutdown();
++            yield return null;
++        }
++
+         [Test]
+         public void ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity()
+         {
+             MatchState state = CreateState();
+             state.PendingDecision = null;
+             state.Phase = UAPhase.Main;
+             PlayerMatchState owner = state.Player(0);
+             owner.MaximumActionPoints = owner.AvailableActionPoints = 3;
+             var definition = new CardDefinition("UAPR/EVA-1-070U", CardType.Character,
+                 1000, 0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",
+@@ -333,23 +395,23 @@ namespace FYP.UA.Networking.Tests
+                     BindingFlags.DeclaredOnly)
+                 .Select(item => item.Name)
+                 .ToArray();
+ 
+             Assert.That(publicMembers.Intersect(forbidden), Is.Empty);
+         }
+ 
+         [Test]
+         public void ResultTransportEventsCarryNgoSenderIdentity()
+         {
+-            EventInfo snapshot = typeof(IUALanTransport).GetEvent(
++            EventInfo snapshot = typeof(IUANetworkTransport).GetEvent(
+                 "SnapshotReceived");
+-            EventInfo rejection = typeof(IUALanTransport).GetEvent(
++            EventInfo rejection = typeof(IUANetworkTransport).GetEvent(
+                 "RejectionReceived");
+ 
+             Assert.That(snapshot.EventHandlerType,
+                 Is.EqualTo(typeof(Action<ulong, byte[]>)));
+             Assert.That(rejection.EventHandlerType,
+                 Is.EqualTo(typeof(Action<ulong, byte[]>)));
+         }
+ 
+         [Test]
+         public void LanServiceDefinesInternalNamedMessageLifecycleSeam()
+@@ -410,21 +472,21 @@ namespace FYP.UA.Networking.Tests
+         public void HostNamedHandlersRejectSpoofedResultsAndClientDirection()
+         {
+             var gameObject = NewObject("host-handler-direction");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig();
+             var channel = new RecordingNamedMessageChannel();
+             using var service = new UALanConnectionService(manager,
+                 unityTransport, new FakeNetworkStarter(), channel);
+-            var transport = (IUALanTransport)service;
++            var transport = (IUANetworkTransport)service;
+             int commands = 0;
+             int snapshots = 0;
+             int rejections = 0;
+             transport.CommandReceived += (_, __) => commands++;
+             transport.SnapshotReceived += (_, __) => snapshots++;
+             transport.RejectionReceived += (_, __) => rejections++;
+             Assert.That(service.StartHost(8123), Is.True);
+ 
+             channel.Deliver("fyp.ua.command.v1", 7, new byte[] { 1 });
+             channel.Deliver("fyp.ua.snapshot.v1", 7, new byte[] { 1 });
+@@ -449,21 +511,21 @@ namespace FYP.UA.Networking.Tests
+         public void LargeSnapshotUsesNgoFragmentedReliableDelivery()
+         {
+             var gameObject = NewObject("large-snapshot-delivery");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig();
+             var channel = new RecordingNamedMessageChannel();
+             using var service = new UALanConnectionService(manager,
+                 unityTransport, new FakeNetworkStarter(), channel);
+-            var transport = (IUALanTransport)service;
++            var transport = (IUANetworkTransport)service;
+             Assert.That(service.StartHost(8123), Is.True);
+             byte[] snapshot = Enumerable.Range(0, 5139)
+                 .Select(index => (byte)(index % 251)).ToArray();
+ 
+             transport.SendSnapshot(7, snapshot);
+ 
+             NamedDelivery sent = channel.Take("fyp.ua.snapshot.v1", 7);
+             Assert.That(sent.Delivery,
+                 Is.EqualTo(NetworkDelivery.ReliableFragmentedSequenced));
+             CollectionAssert.AreEqual(snapshot, sent.Payload);
+@@ -473,21 +535,21 @@ namespace FYP.UA.Networking.Tests
+         public void ClientNamedHandlersAcceptOnlyServerResultsAndSendOnlyCommands()
+         {
+             var gameObject = NewObject("client-handler-direction");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig();
+             var channel = new RecordingNamedMessageChannel();
+             using var service = new UALanConnectionService(manager,
+                 unityTransport, new FakeNetworkStarter(), channel);
+-            var transport = (IUALanTransport)service;
++            var transport = (IUANetworkTransport)service;
+             int commands = 0;
+             int snapshots = 0;
+             int rejections = 0;
+             transport.CommandReceived += (_, __) => commands++;
+             transport.SnapshotReceived += (_, __) => snapshots++;
+             transport.RejectionReceived += (_, __) => rejections++;
+             Assert.That(service.StartClient("127.0.0.1", 8123), Is.True);
+ 
+             channel.Deliver("fyp.ua.command.v1", 0, new byte[] { 1 });
+             channel.Deliver("fyp.ua.snapshot.v1", 9, new byte[] { 1 });
+@@ -509,21 +571,21 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public void ReconnectNamedHandlerEnforcesTypedRoleSenderAndDirection()
+         {
+             var hostObject = NewObject("host-reconnect-direction");
+             UnityTransport hostUnity = hostObject.AddComponent<UnityTransport>();
+             NetworkManager hostManager = hostObject.AddComponent<NetworkManager>();
+             hostManager.NetworkConfig = new NetworkConfig();
+             var hostChannel = new RecordingNamedMessageChannel();
+             using var host = new UALanConnectionService(hostManager, hostUnity,
+                 new FakeNetworkStarter(), hostChannel);
+-            var hostTransport = (IUALanTransport)host;
++            var hostTransport = (IUANetworkTransport)host;
+             var hostReceived = new List<UAReconnectMessage>();
+             hostTransport.ReconnectMessageReceived += (_, message) =>
+                 hostReceived.Add(message);
+             Assert.That(host.StartHost(8123), Is.True);
+             string token = new string('a', 32);
+ 
+             hostChannel.Deliver("fyp.ua.reconnect.v1", 7,
+                 UAReconnectMessageCodec.Serialize(
+                     UAReconnectMessage.Request(token, 0)));
+             hostChannel.Deliver("fyp.ua.reconnect.v1", 7,
+@@ -546,21 +608,21 @@ namespace FYP.UA.Networking.Tests
+ 
+             var clientObject = NewObject("client-reconnect-direction");
+             UnityTransport clientUnity =
+                 clientObject.AddComponent<UnityTransport>();
+             NetworkManager clientManager =
+                 clientObject.AddComponent<NetworkManager>();
+             clientManager.NetworkConfig = new NetworkConfig();
+             var clientChannel = new RecordingNamedMessageChannel();
+             using var client = new UALanConnectionService(clientManager,
+                 clientUnity, new FakeNetworkStarter(), clientChannel);
+-            var clientTransport = (IUALanTransport)client;
++            var clientTransport = (IUANetworkTransport)client;
+             var clientKinds = new List<UAReconnectMessageKind>();
+             clientTransport.ReconnectMessageReceived += (_, message) =>
+                 clientKinds.Add(message.Kind);
+             Assert.That(client.StartClient("127.0.0.1", 8123), Is.True);
+ 
+             byte[] grant = UAReconnectMessageCodec.Serialize(
+                 UAReconnectMessage.Grant(token));
+             clientChannel.Deliver("fyp.ua.reconnect.v1", 9, grant);
+             clientChannel.Deliver("fyp.ua.reconnect.v1", 0, grant);
+             clientChannel.Deliver("fyp.ua.reconnect.v1", 0,
+@@ -621,21 +683,21 @@ namespace FYP.UA.Networking.Tests
+         {
+             var gameObject = NewObject("lan-client-restart");
+             UnityTransport unityTransport =
+                 gameObject.AddComponent<UnityTransport>();
+             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+             manager.NetworkConfig = new NetworkConfig();
+             var starter = new FakeNetworkStarter();
+             var channel = new RecordingNamedMessageChannel();
+             var service = new UALanConnectionService(manager, unityTransport,
+                 starter, channel);
+-            var transport = (IUALanTransport)service;
++            var transport = (IUANetworkTransport)service;
+             Assert.That(service.StartClient("192.168.1.42", 9000), Is.True);
+ 
+             Assert.That(transport.RestartClient(), Is.True);
+ 
+             Assert.That(starter.ShutdownCalls, Is.EqualTo(1));
+             Assert.That(starter.StartClientCalls, Is.EqualTo(2));
+             Assert.That(channel.UnregisteredNames, Has.Count.EqualTo(5));
+             Assert.That(channel.RegisteredNames, Has.Count.EqualTo(5));
+             Assert.That(unityTransport.ConnectionData.Address,
+                 Is.EqualTo("192.168.1.42"));
+@@ -769,20 +831,21 @@ namespace FYP.UA.Networking.Tests
+                 ids => deck, (host, client) => state, () => new UAReconnectService());
+             using var clientRoom = new UANetworkRoomSession(clientService,
+                 deck, ids => null, (host, client) => null, () => new UAReconnectService());
+             Assert.That(hostRoom.StartHost(8123), Is.True);
+             Assert.That(clientRoom.StartClient("127.0.0.1", 8123), Is.True);
+ 
+             RaiseConnection(hostService, true, 1);
+             Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+             RaiseConnection(clientService, true, 41);
+             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
++            Deliver(hostChannel.Take("fyp.ua.reconnect.v1"), clientChannel, 0);
+             Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
+             Assert.That(clientRoom.SetReady(), Is.True);
+             Deliver(clientChannel.Take("fyp.ua.room.v1"), hostChannel, 1);
+             Assert.That(hostRoom.SetReady(), Is.True);
+             Deliver(hostChannel.Take("fyp.ua.room.v1"), clientChannel, 0);
+             Assert.That(hostRoom.Coordinator.Submit(
+                 new DecideMulliganCommand(false)), Is.True);
+             hostRoom.Coordinator.PublishCurrentSnapshots();
+             Deliver(hostChannel.Take("fyp.ua.snapshot.v1", 1), clientChannel, 0);
+ 
+@@ -1177,22 +1240,25 @@ namespace FYP.UA.Networking.Tests
+                 Payload = payload;
+                 Delivery = delivery;
+             }
+ 
+             public string Name { get; }
+             public ulong ClientId { get; }
+             public byte[] Payload { get; }
+             public NetworkDelivery Delivery { get; }
+         }
+ 
+-        internal sealed class FakeLanTransport : IUALanTransport
++        internal sealed class FakeLanTransport : IUANetworkTransport
+         {
++            public bool AttachHost() => IsHost;
++            public bool AttachClient() => IsClient;
++            public void SetExternalReconnectHandler(Func<bool> handler) { }
+             public ulong ServerClientId => 0;
+             public bool IsHost { get; private set; }
+             public bool IsClient { get; private set; }
+             public List<ulong> DisconnectedClients { get; } = new List<ulong>();
+             public List<SentPayload> Snapshots { get; } =
+                 new List<SentPayload>();
+             public List<SentPayload> Rejections { get; } =
+                 new List<SentPayload>();
+             public List<byte[]> ClientCommands { get; } = new List<byte[]>();
+ 
+diff --git a/Assets/Tests/PlayMode/UAReconnectTests.cs b/Assets/Tests/PlayMode/UAReconnectTests.cs
+index cab0e828..b54c2327 100644
+--- a/Assets/Tests/PlayMode/UAReconnectTests.cs
++++ b/Assets/Tests/PlayMode/UAReconnectTests.cs
+@@ -40,20 +40,69 @@ namespace FYP.UA.Networking.Tests
+             Type[] storageTypes = typeof(UAReconnectService)
+                 .GetNestedTypes(BindingFlags.NonPublic)
+                 .Append(typeof(UAReconnectService)).ToArray();
+             Assert.That(storageTypes.SelectMany(type => type.GetFields(
+                     BindingFlags.Instance | BindingFlags.NonPublic |
+                     BindingFlags.Public))
+                 .Where(field => field.FieldType == typeof(string)), Is.Empty,
+                 "Host token records must contain only verification material.");
+         }
+ 
++        [Test]
++        public void LostRefreshKeepsPreviousGrantUntilOriginalDeadlineAndConsumesBoth()
++        {
++            var clock = new FakeClock();
++            var service = new UAReconnectService(clock);
++            ReconnectGrant original = service.Issue(new PlayerId(1),
++                TimeSpan.FromSeconds(30));
++            ReconnectGrant refreshed = service.Issue(new PlayerId(1),
++                TimeSpan.FromSeconds(30));
++            ReconnectGrant otherSeat = service.Issue(new PlayerId(0),
++                TimeSpan.FromSeconds(30));
++            service.Activate(new PlayerId(1));
++            service.Activate(new PlayerId(0));
++            clock.Advance(TimeSpan.FromSeconds(30));
++
++            Assert.That(service.TryRebind(otherSeat.Token, 8).Accepted, Is.False);
++            ReconnectResult result = service.TryRebind(original.Token, 8);
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(result.Player, Is.EqualTo(new PlayerId(1)));
++            Assert.That(service.TryRebind(original.Token, 9).Accepted, Is.False);
++            Assert.That(service.TryRebind(refreshed.Token, 9).Accepted, Is.False);
++            service.Activate(new PlayerId(1));
++            Assert.That(service.TryRebind(refreshed.Token, 9).Accepted, Is.False,
++                "Consuming the old token must revoke its refreshed sibling.");
++            Assert.That(service.TryRebind(result.NextGrant.Token, 9).Accepted,
++                Is.True);
++        }
++
++        [Test]
++        public void RefreshWindowRetainsOnlyLatestTwoHashesWithoutExtendingGrace()
++        {
++            var clock = new FakeClock();
++            var service = new UAReconnectService(clock);
++            ReconnectGrant oldest = service.Issue(new PlayerId(1),
++                TimeSpan.FromSeconds(30));
++            service.Activate(new PlayerId(1));
++            clock.Advance(TimeSpan.FromSeconds(20));
++            ReconnectGrant previous = service.Issue(new PlayerId(1),
++                TimeSpan.FromSeconds(30));
++            ReconnectGrant current = service.Issue(new PlayerId(1),
++                TimeSpan.FromSeconds(30));
++
++            Assert.That(service.TryRebind(oldest.Token, 8).Accepted, Is.False);
++            clock.Advance(TimeSpan.FromSeconds(10) + TimeSpan.FromTicks(1));
++            Assert.That(service.IsExpired(new PlayerId(1)), Is.True);
++            Assert.That(service.TryRebind(previous.Token, 8).Accepted, Is.False);
++            Assert.That(service.TryRebind(current.Token, 8).Accepted, Is.False);
++        }
++
+         [Test]
+         public void GraceStartsAtDisconnectAndIncludesExactThirtySecondBoundary()
+         {
+             var clock = new FakeClock();
+             var service = new UAReconnectService(clock);
+             ReconnectGrant grant = service.Issue(new PlayerId(1),
+                 TimeSpan.FromSeconds(30));
+ 
+             clock.Advance(TimeSpan.FromMinutes(8));
+             Assert.That(service.TryRebind(grant.Token, 7).Accepted, Is.False,
+@@ -1307,22 +1356,25 @@ namespace FYP.UA.Networking.Tests
+             internal override RuleResult ResolveCompletedEffect(MatchState state,
+                 EffectSessionResolutionState resolution, out bool handled)
+             {
+                 handled = resolution.RuleId == NestedRuleId;
+                 if (handled)
+                     state.CompletedEffectSession = null;
+                 return RuleResult.Accept();
+             }
+         }
+ 
+-        private sealed class ReconnectTransport : IUALanTransport
++        private sealed class ReconnectTransport : IUANetworkTransport
+         {
++            public bool AttachHost() => IsHost;
++            public bool AttachClient() => IsClient;
++            public void SetExternalReconnectHandler(Func<bool> handler) { }
+             public ulong ServerClientId => 0;
+             public bool IsHost { get; private set; }
+             public bool IsClient { get; private set; }
+             public int HostMigrationStarts { get; private set; }
+             public int ClientRestartRequests { get; private set; }
+             public bool ReconnectToServerSucceeds { get; set; } = true;
+             public List<byte[]> ClientCommands { get; } = new List<byte[]>();
+             public List<ReconnectDelivery> ReconnectToClients { get; } =
+                 new List<ReconnectDelivery>();
+             public List<UAReconnectMessage> ReconnectToServer { get; } =

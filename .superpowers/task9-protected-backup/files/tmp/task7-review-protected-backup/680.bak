@@ -1,0 +1,157 @@
+### Task 1：建立 `UACollapsiblePanel` 状态模型与统一视觉
+
+**Files:**
+- Create: `Assets/Script/Network/Presentation/UACollapsiblePanel.cs`
+- Create: `Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta`
+- Create: `Assets/Tests/PlayMode/UACollapsiblePanelTests.cs`
+- Create: `Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta`
+
+**Interfaces:**
+- Consumes: UGUI `CanvasGroup`、`Button`、`RectTransform`，TextMeshPro `TMP_Text`。
+- Produces:
+  - `public static event Action<UACollapsiblePanel, bool> GlobalCollapseStateChanged`
+  - `public static event Action<UACollapsiblePanel> GlobalExpandRequested`
+  - `public static event Action<UACollapsiblePanel> GlobalOperationBegan`
+  - `public bool IsOpen { get; }`
+  - `public bool IsCollapsed { get; }`
+  - `public string OperationId { get; }`
+  - `public static UACollapsiblePanel Attach(GameObject operationRoot, GameObject fullContent, Graphic backdrop)`
+  - `public void BeginOperation(string operationId, string title, string progressText = null)`
+  - `public void UpdateStatus(string title, string progressText = null)`
+  - `public void Collapse()` / `public void Expand()` / `public void EndOperation()` / `public void ResetForLifecycle()`
+
+- [ ] **Step 1：先写失败的状态与视觉测试。**
+
+在 `UACollapsiblePanelTests.cs` 建立 Canvas、全屏 Root、Backdrop Image 与 Content；测试以下具体行为：
+
+```csharp
+[UnityTest]
+public IEnumerator SameOperationKeepsCollapseAndNewOperationExpands()
+{
+    UACollapsiblePanel panel = CreatePanel(out GameObject content,
+        out Image backdrop);
+    panel.BeginOperation("effect:s1:0:top", "Arrange cards", "1/2");
+    panel.Collapse();
+    yield return WaitForTransition();
+    Assert.That(panel.IsCollapsed, Is.True);
+    Assert.That(content.activeSelf, Is.False);
+    Assert.That(backdrop.raycastTarget, Is.False);
+
+    panel.BeginOperation("effect:s1:0:top", "Arrange cards", "2/2");
+    Assert.That(panel.IsCollapsed, Is.True);
+
+    panel.BeginOperation("effect:s1:1:bottom", "Arrange bottom", "0/1");
+    Assert.That(panel.IsCollapsed, Is.False);
+    Assert.That(content.activeSelf, Is.True);
+}
+
+[UnityTest]
+public IEnumerator EndAndLifecycleResetClearOperationAndStatusBar()
+{
+    UACollapsiblePanel panel = CreatePanel(out _, out _);
+    panel.BeginOperation("block:m1:attacker", "Block");
+    panel.Collapse();
+    panel.EndOperation();
+    yield return null;
+    Assert.That(panel.IsOpen, Is.False);
+    Assert.That(panel.OperationId, Is.Null);
+    Assert.That(FindChild(panel.transform, "Collapsed Status Bar")
+        .gameObject.activeSelf, Is.False);
+
+    panel.BeginOperation("block:m1:attacker", "Block");
+    panel.Collapse();
+    panel.ResetForLifecycle();
+    Assert.That(panel.IsCollapsed, Is.False);
+    Assert.That(panel.IsOpen, Is.False);
+}
+```
+
+同时覆盖：重复 `Collapse`/`Expand` 幂等、空标题显示 `Action pending`、状态条 `anchorMin.x == anchorMax.x == 0.5`、`sizeDelta.x <= canvasRect.rect.width * 0.7f`、缺失 CanvasGroup 时无异常立即切换，以及禁用对象停止协程后回到确定状态。
+
+- [ ] **Step 2：运行聚焦测试，确认因类型不存在而失败。**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: FAIL，编译错误明确指出 `UACollapsiblePanel` 尚不存在；不得出现无关测试程序集失败。
+
+- [ ] **Step 3：实现最小且完整的组件。**
+
+实现时保持以下状态转换，所有协程使用 unscaled time：
+
+```csharp
+public void BeginOperation(string operationId, string title,
+    string progressText = null)
+{
+    string next = string.IsNullOrWhiteSpace(operationId)
+        ? BuildFallbackOperationId(title)
+        : operationId;
+    bool sameOperation = IsOpen && string.Equals(OperationId, next,
+        StringComparison.Ordinal);
+    IsOpen = true;
+    OperationId = next;
+    UpdateStatus(title, progressText);
+    EnsureVisuals();
+    if (!sameOperation)
+    {
+        SetCollapsed(false, false);
+        GlobalOperationBegan?.Invoke(this);
+    }
+    ApplyCurrentState(false);
+}
+
+public void Collapse()
+{
+    if (!IsOpen || IsCollapsed)
+        return;
+    SetCollapsed(true, true);
+}
+
+public void Expand()
+{
+    if (!IsOpen || !IsCollapsed)
+        return;
+    GlobalExpandRequested?.Invoke(this);
+    SetCollapsed(false, true);
+}
+
+public void EndOperation()
+{
+    StopTransition();
+    IsOpen = false;
+    OperationId = null;
+    SetCollapsed(false, false);
+    ApplyCurrentState(false);
+}
+```
+
+`EnsureVisuals()` 只能在没有同名子对象时创建：
+
+- `Collapse Button` 放在完整内容右上角，文字为 `Minimize`。
+- `Collapsed Status Bar` 挂在操作 Root 下，anchor/pivot 为顶部中央，内含状态文字和 `Expand` 按钮。
+- 状态文字为标题；有进度时拼成 `Title · progress`。
+- 使用 `ContentSizeFitter` 与 `LayoutElement.flexibleWidth`，另在 `OnRectTransformDimensionsChange()` 中把 `preferredWidth` 限制为 Canvas 宽度的 `0.7f`。
+- 完整内容和 Backdrop 的 `CanvasGroup.alpha/interactable/blocksRaycasts` 在 0.2 秒内切换；过渡一开始就关闭即将隐藏一侧的 Raycast，结束时关闭完整内容对象。
+- `OnDisable` 调用 `StopTransition()` 后立刻应用当前确定状态；`OnDestroy` 不保留静态订阅。
+
+- [ ] **Step 4：运行聚焦测试并检查代码格式。**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check -- 'Assets/Script/Network/Presentation/UACollapsiblePanel.cs' 'Assets/Tests/PlayMode/UACollapsiblePanelTests.cs'
+```
+
+Expected: `UACollapsiblePanelTests` 全部 PASS，`git diff --check` 无输出。
+
+- [ ] **Step 5：只提交本任务文件。**
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UACollapsiblePanel.cs' 'Assets/Script/Network/Presentation/UACollapsiblePanel.cs.meta' 'Assets/Tests/PlayMode/UACollapsiblePanelTests.cs' 'Assets/Tests/PlayMode/UACollapsiblePanelTests.cs.meta'
+git commit -m 'feat: add collapsible battle panel component'
+```
+

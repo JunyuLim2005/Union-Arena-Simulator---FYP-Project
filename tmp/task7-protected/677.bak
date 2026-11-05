@@ -1,0 +1,29 @@
+# Collapsible panels final review fixes
+
+HEAD: `d21c53e6`. 本轮只改 `UABattlePresenter.cs`、`UAYesNoConfirmationDialog.cs` 和 `UABattlePresenterTests.cs`；未提交，也未清理工作区原有改动。所有新 Unity 结果写入 `C:\Users\Inori\AppData\Local\Temp`，没有覆盖仓库的 `TestResults`。
+
+## Important
+
+1. 普通快照结束已收缩的 ExtraDraw 操作时，`HandlePanelCollapseStateChanged(false)` 清除了收缩状态却未关闭只读 Inspector。匹配分支增加 `readOnlyInspector?.Close()`。`OrdinarySnapshotEndingCollapsedDecisionClosesInspector`：RED `final-fix-inspector-end-red.xml` 0/1；GREEN `final-fix-inspector-end-green.xml` 1/1。
+2. Presenter disable 时隐藏 Mulligan；enable 仅重绘现有状态，不从已接受快照恢复 Mulligan。`OnEnable()` 以 `latestAcceptedSnapshot` 更新该弹窗。`ReenableRestoresPendingMulliganWithoutNewSnapshot`：RED `final-fix-mulligan-enable-red.xml` 0/1；GREEN `final-fix-mulligan-enable-green.xml` 1/1。
+3. Phase advance 确认框由同 Canvas 的其他组件建立，不在 Presenter 的 lifecycle reset 内；Recovery、新比赛和 disable 后旧 Yes 回调仍可用。`ResetConfirmationPanelsForLifecycle()` 找到同 Canvas 的 `Phase advance confirmation`，重置收缩状态并 `Hide()` 清空回调。`PresenterLifecycleClosesPhaseConfirmationAndOldYes` 六种展开/收缩组合：RED `final-fix-phase-lifecycle-red.xml` 0/6；GREEN `final-fix-phase-lifecycle-green.xml` 6/6。
+4. 运行时 Yes/No 与 Mulligan 弹窗仅在根节点有遮罩 Image，内容 Panel 无 CanvasGroup，使 Collapse 不能渐隐内容与独立遮罩。两处创建路径将 Image + CanvasGroup 放在独立 `BackgroundBlocker` 子节点，内容 Panel 增加 CanvasGroup，根节点不增加 CanvasGroup，状态条保持可见。`RuntimeYesNoCollapseFadesContentAndIndependentBackdrop`：RED `final-fix-yesno-fade-red.xml` 0/1、GREEN `final-fix-yesno-fade-green.xml` 1/1；`RuntimeMulliganCollapseFadesContentAndIndependentBackdrop`：RED `final-fix-mulligan-fade-red.xml` 0/1、GREEN `final-fix-mulligan-fade-green.xml` 1/1。两测试还检查中途 alpha 为 0–1、结束为 0。
+
+## Minor
+
+5. `OpeningReadOnlyInspectorPreservesPendingSelection` 原只比较计数与 request，现还检查两枚候选 token 的选择顺序、原 confirm/cancel 委托 identity。仅加强既有测试，无产品行为改动；不需要人为制造 RED。
+6. 只读模式中 `HandleCardClicked` 无条件设置 `canViewDetails`，即使 Inspector 和 detail presenter 都缺失仍显示空动作。新增 `CollapsedWithoutAnyDetailViewerDoesNotOfferEmptyAction`：RED `final-fix-minor6-red-2.xml` 0/1（期望无菜单，实际创建菜单）。最小修复为仅当至少一个详情查看器存在时启用 View Details；与原有 `CollapsedWithoutInspectorFallsBackToDetailsOnly` 一同 GREEN，`final-fix-minors-green.xml` 3/3（含 Minor 5 测试）。
+
+## 验证边界
+
+最终聚焦回归：`final-fix-focused-regression.xml` 13/13 通过，Unity exit 0；包含上述全部修复测试、两个 Minor 测试及原有详情回退测试。`git diff --check` 对三个代码/测试文件无错误。
+
+## 完整验证与提交审计
+
+- 完整 EditMode：`C:\Users\Inori\AppData\Local\Temp\final-fix-full-editmode.xml`，Unity exit 0，918/918 passed、0 failed、0 skipped。
+- 完整 `FYP.UA.Networking.Tests` PlayMode：`C:\Users\Inori\AppData\Local\Temp\final-fix-full-networking.xml`，Unity exit 0，760/760 passed、0 failed、0 skipped。
+- Network verifier：直接运行 `FYP.UA.Editor.UANetworkBuildVerifier.Verify`（与 `Tools/RunNetworkVerifier.ps1` 相同 executeMethod；避免脚本删除项目既有 `Logs/NetworkVerifier.log`），Unity exit 0，`C:\Users\Inori\AppData\Local\Temp\final-fix-network-verifier.log` 含 `UA_NETWORK_BUILD_VERIFY_OK`。
+- Windows64 Player：`-buildWindows64Player C:\Users\Inori\Unity\FYP\Builds\Windows\FYP.exe`，Unity exit 0；`C:\Users\Inori\AppData\Local\Temp\final-fix-windows-player.log` 含 `Build Finished, Result: Success.` 和最终 return code 0；`error CS` 0、Build Failed 0；目标 EXE 存在。增量构建未改变 EXE 的旧时间戳。Unity 云配置连接超时为非致命日志。
+- 三个目标文件的 `git diff --check` exit 0；暂存前 index 为空。四个 UA Scene 在工作开始前已是 modified，本轮未编辑或暂存。
+
+提交前暂存区只含 `Assets/Script/Network/Presentation/UABattlePresenter.cs`、`Assets/Script/Network/Presentation/UAYesNoConfirmationDialog.cs`、`Assets/Tests/PlayMode/UABattlePresenterTests.cs`；`git diff --cached --check` exit 0，四个既有 UA Scene 保持未暂存。提交 `3700688c`（`fix: close collapsible panel lifecycle gaps`），3 files changed、257 insertions、16 deletions。本地报告被 gitignore，不进入提交。

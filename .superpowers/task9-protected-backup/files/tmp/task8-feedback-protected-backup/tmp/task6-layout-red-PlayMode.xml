@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="15" result="Failed(Child)" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.5014084">
+  <test-suite type="TestSuite" id="2161" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.501408" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2153" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="997" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.474472" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="7612" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2154" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="997" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.458385" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2155" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="997" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.441804" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2156" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="997" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.426606" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2157" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="997" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.411822" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2136" name="UATutorialOverlayUITests" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" testcasecount="15" result="Failed" site="Child" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.401135" total="15" passed="14" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2151" name="AnimationLockClosesHoleAndRestoresTheCurrentTarget" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.AnimationLockClosesHoleAndRestoresTheCurrentTarget" methodname="AnimationLockClosesHoleAndRestoresTheCurrentTarget" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1189942082" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.146180" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2148" name="CoachStaysInsideSafeBounds" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.CoachStaysInsideSafeBounds" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.017004" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2145" name="CoachStaysInsideSafeBounds(1920,1080)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.CoachStaysInsideSafeBounds(1920,1080)" methodname="CoachStaysInsideSafeBounds" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="312540411" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.006575" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2146" name="CoachStaysInsideSafeBounds(1600,900)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.CoachStaysInsideSafeBounds(1600,900)" methodname="CoachStaysInsideSafeBounds" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1792681150" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.003033" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2147" name="CoachStaysInsideSafeBounds(1280,720)" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.CoachStaysInsideSafeBounds(1280,720)" methodname="CoachStaysInsideSafeBounds" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="874315993" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.002380" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2144" name="ComponentSetsTheExactEnglishControlCopy" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.ComponentSetsTheExactEnglishControlCopy" methodname="ComponentSetsTheExactEnglishControlCopy" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="733373596" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.010878" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2149" name="ContinueTargetKeepsCoachStableAndFocusAlignedAcrossRepeatedLayout" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.ContinueTargetKeepsCoachStableAndFocusAlignedAcrossRepeatedLayout" methodname="ContinueTargetKeepsCoachStableAndFocusAlignedAcrossRepeatedLayout" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1359921113" result="Failed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.007824" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: (-936.00, 86.00, 0.00)
+  But was:  (436.00, 86.00, 0.00)
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialOverlayUITests.ContinueTargetKeepsCoachStableAndFocusAlignedAcrossRepeatedLayout () [0x00058] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialOverlayUITests.cs:200
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2141" name="EscapeTogglesOnlyResumeRestartAndExitAndRoutesEvents" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.EscapeTogglesOnlyResumeRestartAndExitAndRoutesEvents" methodname="EscapeTogglesOnlyResumeRestartAndExitAndRoutesEvents" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="124732667" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.004550" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2139" name="FourBlockersCoverShadeWithoutOverlappingTargetAndRejectClicks" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.FourBlockersCoverShadeWithoutOverlappingTargetAndRejectClicks" methodname="FourBlockersCoverShadeWithoutOverlappingTargetAndRejectClicks" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="147893052" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.008124" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2137" name="HintAppearsAfterSixSecondsWithoutValidAction" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.HintAppearsAfterSixSecondsWithoutValidAction" methodname="HintAppearsAfterSixSecondsWithoutValidAction" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1735620553" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.025394" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2152" name="OwnerRoutesContinuePauseFeedbackPlayAgainAndExitThroughHost" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.OwnerRoutesContinuePauseFeedbackPlayAgainAndExitThroughHost" methodname="OwnerRoutesContinuePauseFeedbackPlayAgainAndExitThroughHost" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="438082225" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.143706" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="2143" name="RecoveryEscapeSurvivesHostRefreshAndResumeRestoresRecovery" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.RecoveryEscapeSurvivesHostRefreshAndResumeRestoresRecovery" methodname="RecoveryEscapeSurvivesHostRefreshAndResumeRestoresRecovery" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="616595377" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.003819" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2142" name="RecoveryFatalSummaryAndContinueShowOnlyApprovedButtons" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.RecoveryFatalSummaryAndContinueShowOnlyApprovedButtons" methodname="RecoveryFatalSummaryAndContinueShowOnlyApprovedButtons" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1497350229" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.004744" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2150" name="ResolverUsesSerializedTargetsAndReadOnlyPresentationKeys" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.ResolverUsesSerializedTargetsAndReadOnlyPresentationKeys" methodname="ResolverUsesSerializedTargetsAndReadOnlyPresentationKeys" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="2107593361" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.004293" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2140" name="SystemViewCoversAllBattleInputAndShowsWaitingCopy" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.SystemViewCoversAllBattleInputAndShowsWaitingCopy" methodname="SystemViewCoversAllBattleInputAndShowsWaitingCopy" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="1941386116" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.004184" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2138" name="ValidActionResetsHintButRepeatedRenderAndWrongClickDoNot" fullname="FYP.UA.Networking.Tests.UATutorialOverlayUITests.ValidActionResetsHintButRepeatedRenderAndWrongClickDoNot" methodname="ValidActionResetsHintButRepeatedRenderAndWrongClickDoNot" classname="FYP.UA.Networking.Tests.UATutorialOverlayUITests" runstate="Runnable" seed="204697116" result="Passed" start-time="2026-10-29 12:18:00Z" end-time="2026-10-29 12:18:00Z" duration="0.002979" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

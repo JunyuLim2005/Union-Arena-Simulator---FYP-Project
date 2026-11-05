@@ -1,0 +1,56 @@
+test_cli_requires_an_explicit_output_path (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_cli_requires_an_explicit_output_path) ... usage: python.exe -m unittest [-h] --output OUTPUT
+python.exe -m unittest: error: the following arguments are required: --output
+ok
+test_each_failure_stage_preserves_target_and_never_saves (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_each_failure_stage_preserves_target_and_never_saves) ... ok
+test_formal_catalog_output_is_rejected_before_crawling (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_formal_catalog_output_is_rejected_before_crawling) ... ok
+test_success_writes_once_after_all_titles_and_returns_sorted_cards (Tests.UAData.test_ua_crawler.UaCrawlerTransactionTests.test_success_writes_once_after_all_titles_and_returns_sorted_cards) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.027s
+
+OK
+
+========================================
+【开始抓取系列】Early title
+========================================
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】Early title
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】コードギアス 反逆のルルーシュ
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+【开始抓取系列】ヱヴァンゲリヲン新劇場版
+========================================
+共发现 1 张卡牌。
+  -> 进度：1/1
+
+========================================
+全部完成，共抓取 3 张卡牌。
+输出文件：C:\Users\Inori\Unity\FYP\.superpowers\sdd\2026-10-14-card-content-one-click-publishing\tmp\tmpgra8716v\crawl.json
+========================================

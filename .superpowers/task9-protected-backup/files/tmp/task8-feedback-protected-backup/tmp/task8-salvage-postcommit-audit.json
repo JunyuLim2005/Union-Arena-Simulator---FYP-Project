@@ -1,0 +1,17 @@
+{
+  "Commit": "a85970099cc29e53aadab7201b32b8cecb2b5229",
+  "Parent": "34ad9f979ec7ea693f215580fda2884cbd9ad49f",
+  "Branch": "codex/public-network",
+  "Files": [
+    "Assets/Script/Network/Presentation/Tutorial/UATutorialMatchHost.cs",
+    "Assets/Script/Network/Presentation/UABattlePresenter.cs",
+    "Assets/Script/UATutorialBootstrapRuntimeOwner.cs",
+    "Assets/Tests/PlayMode/UATutorialFullFlowTests.cs",
+    "Assets/Tests/PlayMode/UATutorialFullFlowTests.cs.meta"
+  ],
+  "IndexEmpty": true,
+  "ReviewedSourcesSHA256": "MATCH",
+  "FinalSuite": "1000 total / 1000 passed / 0 failed / 0 skipped",
+  "Report": ".superpowers/sdd/task-8-report.md",
+  "Protection": "tmp/task8-salvage-final-protection.json"
+}

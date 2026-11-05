@@ -1,0 +1,22 @@
+# Final-review fix brief
+
+Base: `8161064c`
+
+1. In `UAEffectSessionPresenter.OpenRaidCards`, Raid body and replacement
+   candidates must keep their public instance ID as the selection token, but
+   must use the matched public `CardSnapshot.Zone` for display text:
+   `Front line` for `CardZone.FrontLine`, `Energy line` for
+   `CardZone.EnergyLine`, and an empty display string when no public card
+   matches. The selection panel must not display internal instance IDs as the
+   zone label. Add regression coverage for both Raid body and replacement
+   candidate production.
+
+2. In
+   `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally`, the second
+   snapshot must have a newer revision so reconciliation actually runs. The
+   test must verify the same `UnityEngine.UI.Outline` component is reused and
+   only one Outline component exists on the visible card graphic, while
+   preserving the existing blue-hand, gold-field, and local-only assertions.
+
+Keep the change minimal and preserve the existing authoritative snapshot and
+selection flow. The full `FYP.UA.Networking.Tests` PlayMode suite must pass.

@@ -1,0 +1,105 @@
+### Task 6: Bootstrap 风格 Online Lobby UI
+
+**Files:**
+- Create: `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs`
+- Create: `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs.meta`
+- Create: `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`
+- Create: `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs.meta`
+- Modify: `Assets/Script/Network/Presentation/FYP.UA.Presentation.asmdef`
+- Modify: `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs`
+
+**Interfaces:**
+- Consumes: `UAOnlineSession`、现有 `DeckSelectionResult` 与牌组选择模式。
+- Produces: 房间列表、建立/刷新/加入、Ready/离开、状态与错误显示；无 IP/Port 控件。
+
+- [ ] **Step 1: 写 UI 失败测试**
+
+```csharp
+[UnityTest]
+public IEnumerator RoomRowShowsAllRequiredColumns()
+{
+    UAOnlineLobbyUI ui = CreateUi();
+    ui.RenderRooms(new[] { CompatibleWaitingRoom("room") });
+    Transform row = ui.RoomListRoot.GetChild(0);
+    Assert.That(row.Find("Room Name").GetComponent<TMP_Text>().text,
+        Is.EqualTo("Room"));
+    Assert.That(row.Find("Host Name").GetComponent<TMP_Text>().text,
+        Is.EqualTo("Host"));
+    Assert.That(row.Find("Players").GetComponent<TMP_Text>().text,
+        Is.EqualTo("1/2"));
+    Assert.That(row.Find("Status").GetComponent<TMP_Text>().text,
+        Is.EqualTo("等待玩家"));
+    Assert.That(row.Find("Region").GetComponent<TMP_Text>().text,
+        Is.EqualTo("asia"));
+    yield return null;
+}
+
+[UnityTest]
+public IEnumerator BusyLocksControlsAndErrorUnlocksThem()
+{
+    UAOnlineLobbyUI ui = CreateUi();
+    ui.RenderState(UAOnlineSessionState.Joining);
+    Assert.That(ui.CreateButton.interactable, Is.False);
+    Assert.That(ui.RefreshButton.interactable, Is.False);
+    Assert.That(ui.DeckDropdown.interactable, Is.False);
+    ui.RenderError(UAOnlineErrorCode.RoomFull, "房间已经满员");
+    ui.RenderState(UAOnlineSessionState.Browsing);
+    Assert.That(ui.CreateButton.interactable, Is.True);
+    Assert.That(ui.StatusText.text, Is.EqualTo("房间已经满员"));
+    yield return null;
+}
+
+[Test]
+public void OnlineLobbyContainsNoIpOrPortControls()
+{
+    string[] names = CreateUi().GetComponentsInChildren<Transform>(true)
+        .Select(item => item.name).ToArray();
+    Assert.That(names, Has.None.Contains("IP").IgnoreCase);
+    Assert.That(names, Has.None.Contains("Port").IgnoreCase);
+}
+```
+
+- [ ] **Step 2: 运行 RED**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: 编译失败，`UAOnlineLobbyUI` 不存在。
+
+- [ ] **Step 3: 实作一个 UI 类**
+
+Presentation asmdef 增加 `FYP.UA.Online` 引用。不用额外 `UAOnlineRoomRowView`；克隆序列化 `rowTemplate`。API：
+
+```csharp
+public void Bind(UAOnlineSession session,
+    IReadOnlyList<string> deckNames,
+    Func<string, DeckSelectionResult> selectDeck);
+public void RenderRooms(IReadOnlyList<UAOnlineRoomInfo> rooms);
+public void RenderState(UAOnlineSessionState state);
+public void RenderError(UAOnlineErrorCode code, string message);
+```
+
+Browsing 包含 Player Name、Deck、Room Name、Create、Refresh、五栏列表与 Back；InRoom 包含房名、区域、双方玩家名称、验证/Ready 状态、Ready 与 Leave。`Update()` 只在 Browsing、没有编辑名称、距上次 ≥5 秒且没有 refresh 时启动刷新。所有 async click handler 用 `try/finally` 结束 loading；查询失败时原位置显示“重试”按钮，Back 始终可用。
+
+Task 5 已将 typed UI binding 留给本任务：`UAOnlineBootstrapRuntimeOwner`
+新增 serialized `UAOnlineLobbyUI` 引用，完成 Online session 初始化后使用
+`AvailableDeckNames` 与 `SelectDeck` 调用 `Bind`。Task 7 的 scene builder 再负责
+把该 serialized 引用接到场景实例。可在 `UAOnlineLobbyUITests.cs` 验证
+owner/UI binding，但不得提前建立占位场景 UI。
+
+实作前确认 `DeckSelectionResult` 所属 assembly；如 Presentation 需要新的
+asmdef reference，只在现有 `FYP.UA.Presentation.asmdef` 内解决，不新增无关
+assembly。
+
+- [ ] **Step 4: 运行 GREEN**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: UI tests、空列表、满房、错误恢复和无 IP/Port 断言 PASS。
+
+- [ ] **Step 5: 提交**
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs' 'Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs.meta' 'Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs' 'Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs.meta' 'Assets/Script/Network/Presentation/FYP.UA.Presentation.asmdef' 'Assets/Script/UAOnlineBootstrapRuntimeOwner.cs'
+git commit -m "feat: add public online room lobby ui"
+```
+

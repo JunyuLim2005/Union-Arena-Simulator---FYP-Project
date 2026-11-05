@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.ResourceLocations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 using FYP.CardContent.Editor;
 
 namespace FYP.CardContent.Tests.EditMode
@@ -126,6 +130,36 @@ namespace FYP.CardContent.Tests.EditMode
             Assert.That(json, Does.Contain("/windows-cards.bundle\""));
             Assert.That(json, Does.Contain("/windows-shared.bundle\""));
             Assert.That(json, Does.Contain("RuntimePath}/local.bundle"));
+        }
+
+        [Test]
+        public void RewriteRemoteBundleInternalIds_aligns_bundle_cache_name_and_preserves_tokenized_internal_id()
+        {
+            string source = Path.Combine(tempRoot, "source");
+            const string baseUrl =
+                "https://github.com/JunyuLim2005/FYP-CardContent/releases/download/tag/";
+            string catalog = WriteAddressablesCatalog(source, baseUrl);
+            string cards = Write(source, "cards.bundle", new byte[] { 1 });
+
+            CardContentCatalogRewriter.RewriteRemoteBundleInternalIds(
+                catalog,
+                "WindowsPlayer",
+                baseUrl,
+                Inputs(cards));
+
+            ContentCatalogData rewritten = JsonUtility.FromJson<ContentCatalogData>(
+                File.ReadAllText(catalog));
+            ResourceLocationMap locator = rewritten.CreateLocator();
+            Assert.That(locator.Locate("cards.bundle", typeof(IAssetBundleResource),
+                out IList<IResourceLocation> locations), Is.True);
+            var options = locations.Single().Data as AssetBundleRequestOptions;
+            Assert.That(options, Is.Not.Null);
+            Assert.That(options.BundleName, Is.EqualTo("windows-cards.bundle"));
+
+            Assert.That(
+                rewritten.InternalIds,
+                Does.Contain(
+                    "{UnityEngine.AddressableAssets.Addressables.RuntimePath}/local.json"));
         }
 
         [Test]
@@ -256,6 +290,38 @@ namespace FYP.CardContent.Tests.EditMode
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, name);
             File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        private static string WriteAddressablesCatalog(
+            string root,
+            string baseUrl)
+        {
+            Directory.CreateDirectory(root);
+            string path = Path.Combine(root, "catalog.json");
+            var entries = new List<ContentCatalogDataEntry>
+            {
+                new ContentCatalogDataEntry(
+                    typeof(IAssetBundleResource),
+                    baseUrl + "cards.bundle",
+                    "UnityEngine.ResourceManagement.ResourceProviders.AssetBundleProvider",
+                    new object[] { "cards.bundle" },
+                    extraData: new AssetBundleRequestOptions
+                    {
+                        BundleName = "cards",
+                        Hash = "0123456789abcdef0123456789abcdef"
+                    }),
+                new ContentCatalogDataEntry(
+                    typeof(TextAsset),
+                    "{UnityEngine.AddressableAssets.Addressables.RuntimePath}/local.json",
+                    "test-provider",
+                    new object[] { "local.json" })
+            };
+            var catalog = new ContentCatalogData(entries, "test-catalog");
+            File.WriteAllText(
+                path,
+                JsonUtility.ToJson(catalog),
+                new UTF8Encoding(false));
             return path;
         }
 

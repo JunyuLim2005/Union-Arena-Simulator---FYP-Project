@@ -1,0 +1,256 @@
+# Review package: 4fae3741..9cf62d4d
+
+## Commits
+9cf62d4d fix: defer active trigger target through damage animation
+
+## Files changed
+ .../Network/Presentation/UABattlePresenter.cs      | 22 ++++++---
+ Assets/Tests/EditMode/AttackResolutionTests.cs     | 53 ++++++++++++++++++++++
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 43 +++++++++++++++++-
+ 3 files changed, 110 insertions(+), 8 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index fb38848d..84f208ea 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -440,23 +440,24 @@ public sealed class UABattlePresenter : MonoBehaviour
+             preparedAnimation?.Contains(
+                 UACombatAnimationCueType.LifeDamage) == true;
+         bool startsBlockAnimation =
+             preparedAnimation?.Contains(UACombatAnimationCueType.Block) == true;
+         if (startsBlockAnimation)
+             deferredBlockSequence = preparedAnimation;
+         if (preparedRetirement != null)
+             deferredRetirementSequence = preparedRetirement;
+         if (preparedReturnToDeck != null)
+             deferredReturnToDeckSequence = preparedReturnToDeck;
+-        if (!IsLifeTriggerSession(snapshot))
++        if (!IsLifeTriggerFlow(snapshot))
+             deferredTriggerSequence = null;
+-        bool deferTriggerPanel = !recovery && IsLifeTriggerSession(snapshot) &&
++        bool deferTriggerPanel = !recovery &&
++            ShouldDeferLifeTriggerPanel(snapshot) &&
+             (startsLifeDamageAnimation || deferredTriggerSequence != null);
+         if (startsLifeDamageAnimation && deferTriggerPanel)
+             deferredTriggerSequence = preparedAnimation;
+ 
+         ClearActionableOutlines();
+         RetireLegacyVisuals();
+         inputAdapter?.ApplySnapshot(snapshot, recovery);
+         ProcessSnapshotEvents(snapshot.Events);
+         foreach (RevealedIdentitySnapshot revealed in
+             snapshot.RevealedIdentities)
+@@ -601,27 +602,34 @@ public sealed class UABattlePresenter : MonoBehaviour
+                 CancelDeferredDamagePresentation(preparedAnimation,
+                     deferredRevealedLife, deferTriggerPanel);
+                 CancelDeferredRetirement(preparedRetirement);
+                 CancelDeferredReturnToDeck(preparedReturnToDeck);
+                 CancelDeferredPresentation(preparedPresentation,
+                     hiddenEntries, hiddenDrawCards);
+             }
+         }
+     }
+ 
+-    private static bool IsLifeTriggerSession(PlayerSnapshot snapshot)
++    private static bool IsLifeTriggerFlow(PlayerSnapshot snapshot)
+     {
+-        if (snapshot?.PendingTriggerCheck == null)
++        return snapshot?.PendingTriggerCheck != null &&
++            snapshot.PendingEffectSession != null;
++    }
++
++    private static bool ShouldDeferLifeTriggerPanel(PlayerSnapshot snapshot)
++    {
++        if (!IsLifeTriggerFlow(snapshot))
+             return false;
+-        string ruleId = snapshot.PendingEffectSession?.RuleId;
+-        return ruleId == nameof(EffectSessionKind.LifeTriggerOrder) ||
+-            ruleId == UATriggerEngine.LifeCardChoiceRuleId;
++
++        string ruleId = snapshot.PendingEffectSession.RuleId;
++        return ruleId != UATriggerEngine.LifeCardSidelineRuleId &&
++            ruleId != UATriggerEngine.LifeTriggerActivationRuleId;
+     }
+ 
+     private void ReconcileSnapshotVisuals(PlayerSnapshot snapshot)
+     {
+         desiredVisualKeys.Clear();
+         ResetBoardBpBadges();
+         foreach (PlayerStateSnapshot player in snapshot.Players)
+             ReconcilePlayer(player, desiredVisualKeys);
+     }
+ 
+diff --git a/Assets/Tests/EditMode/AttackResolutionTests.cs b/Assets/Tests/EditMode/AttackResolutionTests.cs
+index 2024e9d8..1645fba1 100644
+--- a/Assets/Tests/EditMode/AttackResolutionTests.cs
++++ b/Assets/Tests/EditMode/AttackResolutionTests.cs
+@@ -779,20 +779,73 @@ namespace FYP.UA.MatchCore.Tests
+             RuleResult result = attacks.DeclareAttack(
+                 state, new PlayerId(0), second.TopInstanceId);
+ 
+             Assert.That(result.Accepted, Is.True);
+             Assert.That(state.PendingAttack.AttackerInstanceId,
+                 Is.EqualTo(second.TopInstanceId));
+             Assert.That(state.AttackStep,
+                 Is.EqualTo(AttackStep.SelectingInitialLife));
+         }
+ 
++        [Test]
++        public void ActiveTriggerFinishesBeforeOpposingAttackEndDecisionOpens()
++        {
++            var rule = new AttackEndProbeRule();
++            var registry = new EvaRedRuleRegistry(
++                new EvaRedCardRule[] { rule });
++            var commandProcessor = new MatchCommandProcessor(registry);
++            MatchState state = CreateAttackMatch();
++            state.ActivePlayer = new PlayerId(1);
++            ReplaceLifeWithTriggers(state, 0, 2, TriggerKind.Active);
++            CardState target = AddFrontCharacter(
++                state, 0, "active-trigger-target", 1000);
++            state.Player(0).FrontLine.Remove(target);
++            target.Zone = CardZone.EnergyLine;
++            target.Slot = 0;
++            state.Player(0).EnergyLine.Add(target);
++            CardState attacker = AddFrontCharacter(state, 1,
++                "attack-end-attacker", 3000,
++                cardId: AttackEndProbeRule.ProbeCardId);
++
++            Assert.That(Process(commandProcessor, state, new PlayerId(1),
++                "cross-player-attack",
++                new DeclareAttackCommand(attacker.TopInstanceId)).Accepted, Is.True);
++            EffectSessionState life = state.PendingEffectSession;
++            Assert.That(Process(commandProcessor, state, new PlayerId(1),
++                "cross-player-life", new SelectLifeCardsCommand(life.Id,
++                    new[] { life.CandidateTokens.First() })).Accepted, Is.True);
++            EffectSessionState choose = state.PendingEffectSession;
++            Assert.That(Process(commandProcessor, state, new PlayerId(0),
++                "cross-player-choose", new ChooseCardsCommand(choose.Id,
++                    new[] { choose.CandidateTokens.Single() })).Accepted, Is.True);
++            EffectSessionState confirm = state.PendingEffectSession;
++            Assert.That(Process(commandProcessor, state, new PlayerId(0),
++                "cross-player-confirm", new ChooseOptionCommand(confirm.Id,
++                    confirm.CandidateTokens.Single())).Accepted, Is.True);
++
++            EffectSessionState active = state.PendingEffectSession;
++            Assert.That(active.Kind,
++                Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
++            Assert.That(active.Owner, Is.EqualTo(new PlayerId(0)));
++            Assert.That(state.PendingAttackEndQueue, Is.Null);
++
++            Assert.That(Process(commandProcessor, state, new PlayerId(0),
++                "cross-player-active", new ResolveTriggerTargetCommand(active.Id,
++                    active.TokenFor(target.TopInstanceId))).Accepted, Is.True);
++
++            Assert.That(state.PendingAttackEndQueue, Is.Not.Null);
++            Assert.That(state.PendingEffectSession.RuleId,
++                Is.EqualTo(UAAttackEndEngine.ActivationRuleId));
++            Assert.That(state.PendingEffectSession.Owner,
++                Is.EqualTo(new PlayerId(1)));
++        }
++
+         [Test]
+         public void LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation()
+         {
+             var rule = new AttackEndProbeRule();
+             var registry = new EvaRedRuleRegistry(
+                 new EvaRedCardRule[] { rule });
+             var commandProcessor = new MatchCommandProcessor(registry);
+             MatchState state = CreateAttackMatch();
+             ReplaceLifeWithNoTriggers(state, 1, 1);
+             CardState attacker = AddFrontCharacter(
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 493b2900..b1c58eee 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -3424,27 +3424,36 @@ namespace FYP.UA.Networking.Tests
+                 confirmationRuleId: UATriggerEngine.LifeCardSidelineRuleId);
+         }
+ 
+         [UnityTest]
+         public IEnumerator LifeTriggerActivationConfirmationOpensWithoutNewCombatCue()
+         {
+             return CheckDeferredLifeTrigger(
+                 confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId);
+         }
+ 
++        [UnityTest]
++        public IEnumerator ActiveTriggerTargetWaitsForDamageAnimationAfterConfirmation()
++        {
++            return CheckDeferredLifeTrigger(
++                confirmationRuleId: UATriggerEngine.LifeTriggerActivationRuleId,
++                targetRuleId: nameof(EffectSessionKind.ActiveTriggerTarget));
++        }
++
+         private IEnumerator CheckDeferredLifeTrigger(bool reenable = false,
+             bool queueEarlierDamage = false,
+             bool receiveTriggerWhileInactive = false,
+             bool disableControllerBeforeHigherRevision = false,
+             bool verifyRevealTiming = false,
+             string confirmationRuleId = null,
+-            string cancelMode = null)
++            string cancelMode = null,
++            string targetRuleId = null)
+         {
+             GameObject canvas = new GameObject("presenter-canvas",
+                 typeof(RectTransform), typeof(Canvas));
+             GameObject owner = new GameObject("presenter", typeof(RectTransform));
+             GameObject front = new GameObject("front", typeof(RectTransform));
+             GameObject life = new GameObject("life", typeof(RectTransform));
+             GameObject revealed = new GameObject("revealed", typeof(RectTransform));
+             GameObject prefab = new GameObject("card-prefab",
+                 typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+             try
+@@ -3583,20 +3592,52 @@ namespace FYP.UA.Networking.Tests
+                     Assert.That(UACombatAnimationPlanner.Build(damage, confirmed),
+                         Is.Empty, "Choosing a life card must not replay combat cues.");
+ 
+                     presenter.ApplySnapshot(confirmed);
+ 
+                     Assert.That(controller.IsPlaying, Is.True);
+                     Assert.That(cardView.IsOpen, Is.False);
+                     Assert.That(optionView.IsOpen, Is.True,
+                         "Life confirmation must open immediately, even during an existing sequence.");
+                     Assert.That(optionView.Request.AllowCancel, Is.EqualTo(activation));
++                    if (targetRuleId != null)
++                    {
++                        var target = new EffectSessionSnapshot("active-trigger-target",
++                            targetRuleId, "life-card", new PlayerId(1), 0,
++                            "legacy", EffectChoiceKind.Cards, 1, 1, false,
++                            null, new[]
++                            {
++                                new EffectSessionCandidateSnapshot(
++                                    "friendly-target", "DEF/friendly", "Friendly")
++                            });
++                        PlayerSnapshot targetSnapshot = Snapshot(revision++,
++                            Player(0, front: Zone(attacker)),
++                            Player(1, revealed: Zone(revealedCard)), attack,
++                            AttackStep.TriggerCheck, selectedTrigger, target);
++
++                        presenter.ApplySnapshot(targetSnapshot);
++
++                        Assert.That(optionView.IsOpen, Is.False,
++                            "The consumed activation confirmation must close.");
++                        Assert.That(cardView.IsOpen, Is.False,
++                            "The target Panel must remain behind the active damage sequence.");
++                        float targetDeadline = Time.realtimeSinceStartup + 5f;
++                        while (controller.IsPlaying &&
++                            Time.realtimeSinceStartup < targetDeadline)
++                            yield return null;
++                        Assert.That(controller.IsPlaying, Is.False);
++                        Assert.That(cardView.IsOpen, Is.True,
++                            "Animation completion must present the latest Active Trigger target.");
++                        Assert.That(cardView.Request.SessionId, Is.EqualTo(target.Id));
++                        Assert.That(cardView.InteractionEnabled, Is.True);
++                        yield break;
++                    }
+                     if (cancelMode != null)
+                     {
+                         controller.CancelAll();
+                         typeof(UABattlePresenter).GetMethod(
+                             "CancelDeferredTriggerPanel",
+                             BindingFlags.Instance | BindingFlags.NonPublic)
+                             .Invoke(presenter, new object[] { deferredSequence });
+                     }
+                     float confirmationDeadline = Time.realtimeSinceStartup + 5f;
+                     while (controller.IsPlaying &&

@@ -14,6 +14,27 @@ namespace FYP.UA.MatchCore
             EvaRedDeckDefinition playerOneDeck,
             int seed)
         {
+            return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
+                shuffle: true);
+        }
+
+        public static MatchState CreateOrdered(
+            string matchId,
+            EvaRedDeckDefinition playerZeroDeck,
+            EvaRedDeckDefinition playerOneDeck,
+            int seed)
+        {
+            return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
+                shuffle: false);
+        }
+
+        private static MatchState CreateCore(
+            string matchId,
+            EvaRedDeckDefinition playerZeroDeck,
+            EvaRedDeckDefinition playerOneDeck,
+            int seed,
+            bool shuffle)
+        {
             if (string.IsNullOrWhiteSpace(matchId))
             {
                 throw new ArgumentException(
@@ -41,8 +62,11 @@ namespace FYP.UA.MatchCore
                 seed,
                 playerZero,
                 playerOne);
-            Shuffle(state, playerZero.Deck);
-            Shuffle(state, playerOne.Deck);
+            if (shuffle)
+            {
+                Shuffle(state, playerZero.Deck);
+                Shuffle(state, playerOne.Deck);
+            }
             DealTop(playerZero, playerZero.Hand, OpeningHandSize, CardZone.Hand);
             DealTop(playerOne, playerOne.Hand, OpeningHandSize, CardZone.Hand);
             playerZero.TurnsStarted = 1;

@@ -1,0 +1,52 @@
+### Task 2: Global viewer dismissal through decision refreshes
+
+**Files:**
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:4184-4217,4451-4575`
+- Modify only if the exact regression is red: `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:239-257,418-434`
+
+**Interfaces:**
+- Consumes: `UAAuthoritativeZonePanelUI.Apply(UAPublicZonePanelView view)`, `UACardSelectionModalUI.CurrentViewerKey`, `SetAuthoritativeInteractionEnabled(bool enabled)`, and `CloseAuthoritative()`.
+- Produces: unchanged API; any non-null `CurrentViewerKey` keeps Close local and immediately usable, while ordinary authoritative requests continue to honor `AllowCancel`.
+
+- [ ] **Step 1: Add the exact opponent AP-draw regression**
+
+Add `OpponentSidelineCloseSurvivesApDrawDecisionRefresh`. Build a presenter fixture with the real modal and an `Opponent` `UAAuthoritativeZonePanelUI`. Apply a Draw-phase snapshot whose `PendingDecisionSnapshot` is an opponent `ExtraDraw`, open the opponent graveyard, then apply the next snapshot without that pending decision and with changed graveyard contents. Assert:
+
+- the modal remains active;
+- `CurrentViewerKey` is `Opponent:graveyard`;
+- the refreshed card count/content is present;
+- the Close button is interactable;
+- clicking Close deactivates the modal and clears `CurrentViewerKey`.
+
+- [ ] **Step 2: Generalize the blocked-input regression beyond Sideline**
+
+Keep `SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked` parameterized for graveyard, removed, and under-card keys. Add `OpponentRemoveAreaCloseSurvivesRemoteEffectResolution`: apply a snapshot with an opponent-owned pending effect, open Remove Area through the real opponent zone panel, then apply the resolved snapshot with changed Remove Area contents and close it. Retain the existing mandatory-selection and later-snapshot-does-not-reopen assertions.
+
+- [ ] **Step 3: Run the PlayMode assembly and inspect the signal**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected for a remaining defect: failure at Close interactivity, dismissal, or viewer identity. If these exact regressions already pass, the shared fix in `21b0c34f`/`8d366ef3` already covers the reported lifecycle and no further production change is justified. If Unity fails before discovery, preserve the tests and report that no runtime verdict was available.
+
+- [ ] **Step 4: If RED, fix only the shared modal seam**
+
+In `UACardSelectionModalUI`, make local viewer dismissal take precedence whenever `CurrentViewerKey != null`: Close must call the modal's local `Close()` path regardless of authoritative interaction gating. Keep authoritative Cancel callback behavior and `AllowCancel` unchanged when `CurrentViewerKey == null`. Do not edit `UAAuthoritativeZonePanelUI` for a named panel exception.
+
+- [ ] **Step 5: Re-run PlayMode verification**
+
+Run the same command. Expected: exit `0`, with AP-draw, effect/input-block, mandatory selection, and no-reopen coverage passing. If testing remains license-blocked, run `git diff --check` and static checks but report tests as unverified.
+
+- [ ] **Step 6: Commit Task 2**
+
+Stage only files changed by this task and commit:
+
+```powershell
+git commit -m "test: cover global viewer dismissal refreshes"
+```
+
+Use `fix: keep refreshed viewers locally dismissible` instead if Task 2 requires production code.
+

@@ -63,6 +63,8 @@ namespace FYP.CardContent
 
         private async Task RunAsync(int generation, IOperationCancellation source)
         {
+            bool previousRunInBackground = Application.runInBackground;
+            Application.runInBackground = true;
             try
             {
                 CardContentResult result = await GetCoordinator().EnsureReadyAsync(
@@ -84,6 +86,7 @@ namespace FYP.CardContent
             }
             finally
             {
+                Application.runInBackground = previousRunInBackground;
                 source.Dispose();
                 if (source == operationCancellation) operationCancellation = null;
             }

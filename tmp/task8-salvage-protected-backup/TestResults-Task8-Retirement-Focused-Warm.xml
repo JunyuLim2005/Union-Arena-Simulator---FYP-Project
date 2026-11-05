@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.4108559">
+  <test-suite type="TestSuite" id="2009" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="918" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.410856" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2001" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/public-network-task7-manual/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="868" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.388105" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25796" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2002" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="868" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.377678" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2003" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="868" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.366643" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2004" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="868" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.354703" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2005" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="868" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.344205" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1494" name="UACombatAnimationTests" fullname="FYP.UA.Networking.Tests.UACombatAnimationTests" classname="FYP.UA.Networking.Tests.UACombatAnimationTests" runstate="Runnable" testcasecount="143" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.331573" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1496" name="RetirementReachesOpponentOutside" fullname="FYP.UA.Networking.Tests.UACombatAnimationTests.RetirementReachesOpponentOutside" methodname="RetirementReachesOpponentOutside" classname="FYP.UA.Networking.Tests.UACombatAnimationTests" runstate="Runnable" seed="2113753398" result="Passed" start-time="2026-10-22 23:12:19Z" end-time="2026-10-22 23:12:21Z" duration="1.303409" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Retirement with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

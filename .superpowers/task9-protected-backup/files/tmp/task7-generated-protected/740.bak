@@ -1,0 +1,219 @@
+### Task 3：以 TDD 接入 Presenter、隐藏手牌并延后 Panel
+
+**Files:**
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Test: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+**Interfaces:**
+- Consumes: Task 1 的 Planner 与 Task 2 的 `Enqueue` 逐 cue 回调。
+- Produces: reconcile 后的 Draw sequence、`HideDrawnHandsUntilAnimation`、`CompleteDrawCue`、`CompleteDeferredDrawPresentation`、`CancelDeferredDrawPresentation`。
+- Produces: `deferredDrawSequence` 身份守卫，确保只能恢复最新快照的 Panel。
+
+- [ ] **Step 1：添加 Presenter 时序失败测试**
+
+新增三条 `UnityTest`：
+
+1. `DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion`：revision 1 为 deck 20 + 旧手牌，revision 2 为 deck 19 + 新手牌 + 本地 ExtraDraw；立即断言新卡 `CanvasGroup.alpha == 0`、ExtraDraw dialog 不可见、Controller 正在播放；约 1.7 秒后断言卡可见、dialog 可见。
+2. `NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes`：动画期间再应用无新增抽卡但带 Effect Session 的 revision 3，断言旧动画完成前 Panel 不出现，完成后只显示 revision 3 的 session。
+3. `RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce`：动画中应用 recovery snapshot，断言 Controller 停止、隐藏卡恢复、recovery Panel 立即出现，等待 1.7 秒后不会被旧回调重复打开。
+
+关键断言：
+
+```csharp
+CanvasGroup drawnGroup = FindPresented(fixture.PlayerHand, "drawn")
+    .GetComponent<CanvasGroup>();
+UACombatAnimationController controller = fixture.Presenter
+    .GetComponent<UACombatAnimationController>();
+Assert.That(controller.IsPlaying, Is.True);
+Assert.That(drawnGroup.alpha, Is.Zero);
+Assert.That(dialog.gameObject.activeSelf, Is.False);
+
+yield return new WaitForSecondsRealtime(1.7f);
+
+Assert.That(controller.IsPlaying, Is.False);
+Assert.That(drawnGroup.alpha, Is.EqualTo(1f));
+Assert.That(dialog.gameObject.activeSelf, Is.True);
+```
+
+- [ ] **Step 2：运行测试并确认 RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 当前 Presenter 会立即显示新手牌与 Panel，三条时序测试失败。
+
+- [ ] **Step 3：在 reconcile 前规划、reconcile 后准备 Draw 序列**
+
+在 `ApplySnapshot` 中保留现有 combat cue 的 prepare 位置，以免新快照移除旧战斗视觉后丢失代理；另行在前后快照有效时先 Build Draw cue，但必须等 `ReconcilePlayer` 完成后再调用 `combatAnimation.Prepare(drawCues, ResolveCombatVisual)`，使新手牌目标视觉已经存在。
+
+```csharp
+IReadOnlyList<UACombatAnimationCue> drawCues = Array.Empty<UACombatAnimationCue>();
+if (!recovery && latestAcceptedSnapshot != null)
+{
+    drawCues = UADrawAnimationPlanner.Build(latestAcceptedSnapshot,
+        snapshot, new PlayerId(localPlayerSeat));
+}
+
+// ReconcilePlayer 与停用旧 visuals 完成后：
+UACombatPreparedSequence preparedDraw = drawCues.Count == 0
+    ? null
+    : combatAnimation?.Prepare(drawCues, ResolveCombatVisual);
+IReadOnlyDictionary<string, CanvasGroup> hiddenDrawCards =
+    HideDrawnHandsUntilAnimation(drawCues);
+bool startsDrawAnimation = preparedDraw?.Contains(
+    UACombatAnimationCueType.Draw) == true;
+```
+
+`HideDrawnHandsUntilAnimation` 只处理 `DestinationKey`，记录到本序列自己的字典，并隐藏真实手牌：
+
+```csharp
+private IReadOnlyDictionary<string, CanvasGroup>
+    HideDrawnHandsUntilAnimation(
+        IEnumerable<UACombatAnimationCue> cues)
+{
+    var hidden = new Dictionary<string, CanvasGroup>(
+        StringComparer.Ordinal);
+    foreach (UACombatAnimationCue cue in cues.Where(item =>
+                 item?.Type == UACombatAnimationCueType.Draw &&
+                 !string.IsNullOrWhiteSpace(item.DestinationKey)))
+    {
+        if (!visuals.TryGetValue(cue.DestinationKey,
+                out GameObject visual) || visual == null)
+            continue;
+        CanvasGroup group = visual.GetComponent<CanvasGroup>() ??
+            visual.AddComponent<CanvasGroup>();
+        group.alpha = 0f;
+        group.blocksRaycasts = false;
+        group.interactable = false;
+        hidden[cue.DestinationKey] = group;
+    }
+    return hidden;
+}
+
+private static void RevealDrawGroup(CanvasGroup group)
+{
+    if (group == null)
+        return;
+    group.alpha = 1f;
+    group.blocksRaycasts = true;
+    group.interactable = true;
+}
+
+private static void RevealDrawGroups(IEnumerable<CanvasGroup> groups)
+{
+    foreach (CanvasGroup group in groups.Where(item => item != null))
+        RevealDrawGroup(group);
+}
+```
+
+- [ ] **Step 4：延后 Panel 并用序列身份防止旧回调**
+
+新增字段：
+
+```csharp
+private UACombatPreparedSequence deferredDrawSequence;
+```
+
+当 `startsDrawAnimation` 为真时将其设为 `preparedDraw`。当 `deferredDrawSequence != null` 时，后续无新增 Draw 的普通快照也不得立即显示 ExtraDraw 或 Effect Session；必须先 `extraDrawDialog?.Hide()`，并对 Effect Presenter 应用 `null`。完成函数只在 sequence 仍等于字段值时清字段并从 `latestAcceptedSnapshot` 恢复最新 Panel：
+
+```csharp
+if (startsDrawAnimation)
+    deferredDrawSequence = preparedDraw;
+bool deferAnyPanel = !recovery &&
+    (deferTriggerPanel || deferredDrawSequence != null);
+if (deferAnyPanel)
+    extraDrawDialog?.Hide();
+else
+    UpdateExtraDrawDialog(snapshot);
+effectSessionPresenter?.ApplySnapshot(
+    deferAnyPanel ? null : snapshot.PendingEffectSession,
+    new PlayerId(localPlayerSeat), snapshot);
+```
+
+```csharp
+private void CompleteDrawCue(UACombatAnimationCue cue,
+    IReadOnlyDictionary<string, CanvasGroup> hidden)
+{
+    if (cue?.Type != UACombatAnimationCueType.Draw ||
+        cue.DestinationKey == null ||
+        !hidden.TryGetValue(cue.DestinationKey, out CanvasGroup group))
+        return;
+    RevealDrawGroup(group);
+}
+
+private void CompleteDeferredDrawPresentation(
+    UACombatPreparedSequence sequence,
+    IReadOnlyDictionary<string, CanvasGroup> hidden)
+{
+    RevealDrawGroups(hidden.Values);
+    if (deferredDrawSequence != sequence)
+        return;
+    deferredDrawSequence = null;
+    PresentLatestPanelsAfterAnimations();
+}
+
+private void CancelDeferredDrawPresentation(
+    UACombatPreparedSequence sequence,
+    IReadOnlyDictionary<string, CanvasGroup> hidden)
+{
+    RevealDrawGroups(hidden.Values);
+    if (deferredDrawSequence != sequence)
+        return;
+    deferredDrawSequence = null;
+    PresentLatestPanelsAfterAnimations();
+}
+```
+
+`ApplySnapshot` 在 `deferredDrawSequence != null` 或现有 life-trigger 延后仍有效时隐藏 ExtraDraw 与 Effect Panel。共同恢复函数必须只读取 `latestAcceptedSnapshot`：
+
+```csharp
+private void PresentLatestPanelsAfterAnimations()
+{
+    if (recoveryInProgress || !isActiveAndEnabled ||
+        latestAcceptedSnapshot == null ||
+        deferredDrawSequence != null || deferredTriggerSequence != null)
+        return;
+
+    UpdateExtraDrawDialog(latestAcceptedSnapshot);
+    effectSessionPresenter?.ApplySnapshot(
+        latestAcceptedSnapshot.PendingEffectSession,
+        new PlayerId(localPlayerSeat), latestAcceptedSnapshot);
+}
+```
+
+现有 `PresentDeferredTriggerPanel` 在通过 sequence 身份检查并清除 `deferredTriggerSequence` 后，改为调用 `PresentLatestPanelsAfterAnimations()`，不得直接打开 Effect Panel。这样 combat 与 draw 同时排队时，前一个序列结束不会提前打开 Panel。
+
+入队顺序必须是现有 combat sequence 在前、draw sequence 在后：
+
+```csharp
+if (preparedAnimation != null)
+    combatAnimation.Enqueue(preparedAnimation,
+        combatCompleted, combatCancelled);
+if (preparedDraw != null)
+{
+    combatAnimation.Enqueue(preparedDraw,
+        () => CompleteDeferredDrawPresentation(
+            preparedDraw, hiddenDrawCards),
+        () => CancelDeferredDrawPresentation(
+            preparedDraw, hiddenDrawCards),
+        cue => CompleteDrawCue(cue, hiddenDrawCards));
+}
+```
+
+- [ ] **Step 5：完成 lifecycle 清理**
+
+在 `BeginRecovery`、recovery `ApplySnapshot`、`ResetForNewMatch`、`OnDisable` 与 `OnDestroy` 的取消路径中，先清除或使 `deferredDrawSequence` 失效，再取消动画；取消回调仍须恢复它持有的隐藏卡，但不得重开旧 Panel。recovery snapshot 正常 reconcile 完成后沿用现有流程立即显示 recovery 的最新 Panel，不创建 Draw cue。
+
+- [ ] **Step 6：运行测试并提交 Task 3**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check
+git add -- Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs
+git commit -m "feat: defer draw cards and panels until animation"
+```
+
+Expected: 完整 Networking PlayMode 测试 0 failed；新增测试证明正常完成、更新快照、取消与 recovery 均不会留下隐藏卡或 stale Panel。
+

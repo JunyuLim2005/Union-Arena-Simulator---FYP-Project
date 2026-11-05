@@ -1,0 +1,948 @@
+# Review package: 40c5b5cce9c98abcd3756b11e5dc15d196cad97e..e0610d3f
+
+## Commits
+e0610d3f fix: preserve main battle UI with English copy
+
+## Files changed
+ Assets/Scenes/UA/UA Battle Zone.unity              |  30 +--
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     | 251 +++++++++++----------
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      |  97 ++------
+ Assets/Tests/EditMode/UAEnglishUiAuditTests.cs     |   1 +
+ 4 files changed, 174 insertions(+), 205 deletions(-)
+
+## Diff
+diff --git a/Assets/Scenes/UA/UA Battle Zone.unity b/Assets/Scenes/UA/UA Battle Zone.unity
+index 96fe5108..629661e2 100644
+--- a/Assets/Scenes/UA/UA Battle Zone.unity	
++++ b/Assets/Scenes/UA/UA Battle Zone.unity	
+@@ -1122,21 +1122,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 724411384}
+   - {fileID: 1473904216}
+   m_Father: {fileID: 1734256253}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.75, y: 0.3}
+   m_AnchorMax: {x: 0.75, y: 0.3}
+-  m_AnchoredPosition: {x: 0, y: 0}
++  m_AnchoredPosition: {x: 0, y: -37}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &221811787
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 221811785}
+   m_Enabled: 1
+@@ -1863,21 +1863,21 @@ RectTransform:
+   m_GameObject: {fileID: 317776572}
+   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children: []
+   m_Father: {fileID: 1476452185}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 1, y: 1}
+-  m_AnchoredPosition: {x: 0, y: 10}
++  m_AnchoredPosition: {x: 0, y: 36}
+   m_SizeDelta: {x: -8, y: -28}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &317776574
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 317776572}
+   m_Enabled: 1
+@@ -2584,21 +2584,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 1040137791}
+   - {fileID: 1360283654}
+   m_Father: {fileID: 194815119}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.75, y: 0.52}
+   m_AnchorMax: {x: 0.75, y: 0.52}
+-  m_AnchoredPosition: {x: 0, y: -0}
++  m_AnchoredPosition: {x: -698, y: 66}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &388752801
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 388752799}
+   m_Enabled: 1
+@@ -3584,21 +3584,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: New text
++  m_text: 
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -3698,21 +3698,21 @@ RectTransform:
+   m_GameObject: {fileID: 562352294}
+   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children: []
+   m_Father: {fileID: 1470720104}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 1, y: 1}
+-  m_AnchoredPosition: {x: 0, y: 10}
++  m_AnchoredPosition: {x: 0, y: 37}
+   m_SizeDelta: {x: -8, y: -28}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &562352296
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 562352294}
+   m_Enabled: 1
+@@ -4281,21 +4281,21 @@ RectTransform:
+   m_GameObject: {fileID: 724411383}
+   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children: []
+   m_Father: {fileID: 221811786}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 1, y: 1}
+-  m_AnchoredPosition: {x: 0, y: 10}
++  m_AnchoredPosition: {x: 0, y: 33}
+   m_SizeDelta: {x: -8, y: -28}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &724411385
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 724411383}
+   m_Enabled: 1
+@@ -6044,21 +6044,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 1349472813}
+   - {fileID: 794328051}
+   m_Father: {fileID: 194815119}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.75, y: 0.7}
+   m_AnchorMax: {x: 0.75, y: 0.7}
+-  m_AnchoredPosition: {x: 0, y: -0}
++  m_AnchoredPosition: {x: -698, y: 57}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &1080793102
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1080793100}
+   m_Enabled: 1
+@@ -8490,21 +8490,21 @@ RectTransform:
+   m_GameObject: {fileID: 1360283653}
+   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children: []
+   m_Father: {fileID: 388752800}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0, y: 0}
+   m_AnchorMax: {x: 1, y: 1}
+-  m_AnchoredPosition: {x: 0, y: -10}
++  m_AnchoredPosition: {x: 0, y: -9}
+   m_SizeDelta: {x: -8, y: -28}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &1360283655
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1360283653}
+   m_Enabled: 1
+@@ -9489,21 +9489,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 562352295}
+   - {fileID: 888414599}
+   m_Father: {fileID: 1734256253}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.75, y: 0.48}
+   m_AnchorMax: {x: 0.75, y: 0.48}
+-  m_AnchoredPosition: {x: 0, y: 0}
++  m_AnchoredPosition: {x: 0, y: -45}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &1470720105
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1470720103}
+   m_Enabled: 1
+@@ -9704,21 +9704,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 317776573}
+   - {fileID: 1544055254}
+   m_Father: {fileID: 1734256253}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.25, y: 0.3}
+   m_AnchorMax: {x: 0.25, y: 0.3}
+-  m_AnchoredPosition: {x: 0, y: 0}
++  m_AnchoredPosition: {x: 50, y: -37}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &1476452186
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1476452184}
+   m_Enabled: 1
+@@ -9921,21 +9921,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: Choose 1 effect
++  m_text: Choose an effect
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -10393,21 +10393,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: New text
++  m_text: 
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -11074,21 +11074,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: New text
++  m_text: 
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+@@ -12902,21 +12902,21 @@ RectTransform:
+   m_LocalPosition: {x: 0, y: 0, z: 0}
+   m_LocalScale: {x: 1, y: 1, z: 1}
+   m_ConstrainProportionsScale: 0
+   m_Children:
+   - {fileID: 150150394}
+   - {fileID: 137297090}
+   m_Father: {fileID: 194815119}
+   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+   m_AnchorMin: {x: 0.25, y: 0.7}
+   m_AnchorMax: {x: 0.25, y: 0.7}
+-  m_AnchoredPosition: {x: 0, y: -0}
++  m_AnchoredPosition: {x: 771, y: 57}
+   m_SizeDelta: {x: 100, y: 140}
+   m_Pivot: {x: 0.5, y: 0.5}
+ --- !u!114 &1826596404
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1826596402}
+   m_Enabled: 1
+@@ -13240,21 +13240,21 @@ MonoBehaviour:
+   m_Name: 
+   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+   m_Material: {fileID: 0}
+   m_Color: {r: 1, g: 1, b: 1, a: 1}
+   m_RaycastTarget: 1
+   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+   m_Maskable: 1
+   m_OnCullStateChanged:
+     m_PersistentCalls:
+       m_Calls: []
+-  m_text: New text
++  m_text: 
+   m_isRightToLeft: 0
+   m_fontAsset: {fileID: 11400000, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_sharedMaterial: {fileID: -4835825448259939947, guid: 45039dae1ead71342b7c32e57b3d1646, type: 2}
+   m_fontSharedMaterials: []
+   m_fontMaterial: {fileID: 0}
+   m_fontMaterials: []
+   m_fontColor32:
+     serializedVersion: 2
+     rgba: 4294967295
+   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index 0eb884e2..e64a5376 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -1,12 +1,16 @@
+ using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.IO;
+ using System.Linq;
++using System.Text;
+ using FYP.CardContent.Editor;
+ using FYP.UA.Presentation;
+ using NUnit.Framework;
+ using TMPro;
+ using Unity.Netcode;
+ using Unity.Netcode.Transports.UTP;
+ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
+@@ -126,82 +130,122 @@ namespace FYP.UA.EditorTests
+             Assert.That(scrollRect.GetComponent<RectTransform>().rect.width,
+                 Is.GreaterThan(0f));
+             Assert.That(scrollRect.GetComponent<RectTransform>().rect.height,
+                 Is.GreaterThan(0f));
+             Assert.That(scrollRect.viewport.rect.width, Is.GreaterThan(0f));
+             Assert.That(scrollRect.viewport.rect.height, Is.GreaterThan(0f));
+             Assert.That(scrollRect.content.GetComponentInChildren<TMP_Text>(true),
+                 Is.Not.Null);
+         }
+ 
++        [Test]
++        public void BattleSceneMatchesLocalMainExceptUiText()
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++            string scenePath = CardContentBuildSceneOrder.BattleScenePath;
++            string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
++            string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
++
++            Assert.That(WithoutUiText(workingScene),
++                Is.EqualTo(WithoutUiText(localMainScene)),
++                "Battle UI must match the local main ref except m_text/m_Text values.");
++        }
++
++        [Test]
++        public void BattleSceneHasAccurateEnglishDefaultsWithoutPlaceholders()
++        {
++            Scene scene = EditorSceneManager.OpenScene(
++                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
++            string[] copy = scene.GetRootGameObjects().SelectMany(root =>
++                    root.GetComponentsInChildren<TMP_Text>(true))
++                .Select(text => text.text)
++                .Concat(scene.GetRootGameObjects().SelectMany(root =>
++                    root.GetComponentsInChildren<Text>(true)).Select(text => text.text))
++                .ToArray();
++
++            Assert.That(copy, Does.Contain("AP draw"));
++            Assert.That(copy, Does.Contain("Skip block"));
++            Assert.That(copy, Does.Contain("Opponent AP 0/0"));
++            Assert.That(copy, Does.Contain("Current phase"));
++            Assert.That(copy, Does.Contain("Next phase"));
++            Assert.That(copy, Does.Contain("Choose an effect"));
++            Assert.That(copy, Does.Not.Contain("New Text"));
++            Assert.That(copy, Does.Not.Contain("New text"));
++            Assert.That(copy, Does.Not.Contain("Choose 1 effect"));
++        }
++
++        [Test]
++        public void BattleWiringPassPreservesAuthoredLocalMainUi()
++        {
++            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
++            string scenePath = CardContentBuildSceneOrder.BattleScenePath;
++            string before = File.ReadAllText(Path.Combine(projectRoot, scenePath));
++
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
++
++            string after = File.ReadAllText(Path.Combine(projectRoot, scenePath));
++            Assert.That(WithoutUiText(after), Is.EqualTo(WithoutUiText(before)),
++                "Battle wiring may change copy but must preserve authored UI.");
++            Assert.That(WithoutUiText(after),
++                Is.EqualTo(WithoutUiText(ReadLocalMainBattleScene(
++                    projectRoot, scenePath))));
++        }
++
+         [Test]
+         public void BattleButtonBuilderRunsTwiceWithoutDuplicates()
+         {
+             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+ 
+             GameObject[] roots = SceneManager.GetActiveScene()
+                 .GetRootGameObjects();
+             Transform[] allTransforms = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<Transform>(true)).ToArray();
+             Transform[] passBlocks = allTransforms
+                 .Where(item => item.name == "Pass Block Button").ToArray();
+             Transform[] drawButtons = allTransforms
+                 .Where(item => item.name == "AP Draw Button").ToArray();
+             Assert.That(passBlocks, Has.Length.EqualTo(1));
+             Assert.That(drawButtons, Has.Length.EqualTo(1));
+-            CanvasScaler canvasScaler = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<CanvasScaler>(true))
+-                .Single();
+-            Assert.That(canvasScaler.uiScaleMode,
+-                Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+-            Assert.That(canvasScaler.referenceResolution,
+-                Is.EqualTo(new Vector2(1920f, 1080f)));
+-            Assert.That(canvasScaler.screenMatchMode, Is.EqualTo(
+-                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight));
+-            Assert.That(canvasScaler.matchWidthOrHeight,
+-                Is.EqualTo(0.5f).Within(0.001f));
+-
+-            Transform phaseSection = allTransforms.Single(item =>
+-                item.name == "Phase Section");
+-            Assert.That(passBlocks[0].parent, Is.EqualTo(phaseSection));
+-            Assert.That(drawButtons[0].parent, Is.EqualTo(phaseSection));
+-            Assert.That(drawButtons[0].GetSiblingIndex(),
+-                Is.GreaterThan(passBlocks[0].GetSiblingIndex()));
+-            Assert.That(((RectTransform)phaseSection).sizeDelta.y,
+-                Is.GreaterThanOrEqualTo(203f));
++            Assert.That(passBlocks[0].GetComponent<Button>(), Is.Not.Null);
++            Assert.That(drawButtons[0].GetComponent<Button>(), Is.Not.Null);
++            Assert.That(passBlocks[0].GetComponentInChildren<Text>(true).text,
++                Is.EqualTo("Skip block"));
++            Assert.That(drawButtons[0].GetComponentInChildren<Text>(true).text,
++                Is.EqualTo("AP draw"));
+ 
+             UABattlePresenter presenter = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UABattlePresenter>(true))
+                 .Single();
+             SerializedObject serialized = new SerializedObject(presenter);
++            Assert.That(serialized.FindProperty("passBlockButton")
++                .objectReferenceValue, Is.EqualTo(
++                passBlocks[0].GetComponent<Button>()));
+             Assert.That(serialized.FindProperty("apDrawCardButton")
+                 .objectReferenceValue, Is.EqualTo(
+                 drawButtons[0].GetComponent<Button>()));
+             TMP_Text opponentAp = serialized.FindProperty(
+                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
+             Assert.That(opponentAp, Is.Not.Null);
+             UABattleInfoUI info = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UABattleInfoUI>(true))
+                 .Single();
+             Assert.That(serialized.FindProperty("localEnergyText")
+                 .objectReferenceValue, Is.SameAs(info.energyText));
+             Type layoutType = Type.GetType(
+                 "UABattleRelativeLayout, Assembly-CSharp");
+             Assert.That(layoutType, Is.Not.Null);
+             Assert.That(allTransforms.Select(item =>
+                     item.GetComponent(layoutType))
+                 .Where(item => item != null), Is.Empty);
+ 
+-            RectTransform battleField = allTransforms.Single(item =>
+-                item.name == "Right_Battle_Field") as RectTransform;
+-
+             UAAuthoritativeZonePanelUI[] zonePanels = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                 .ToArray();
+             Assert.That(zonePanels, Has.Length.EqualTo(2));
+             var panelsByKey = zonePanels.ToDictionary(panel =>
+                 new SerializedObject(panel).FindProperty("panelKey")
+                     .stringValue);
+             Assert.That(panelsByKey.Keys,
+                 Is.EquivalentTo(new[] { "Player", "Opponent" }));
+             foreach (UAAuthoritativeZonePanelUI panel in zonePanels)
+@@ -212,68 +256,42 @@ namespace FYP.UA.EditorTests
+                     "modalUI", "deckCountText", "graveyardCountText",
+                     "removeAreaCountText", "graveyardButton",
+                     "removeAreaButton"
+                 })
+                 {
+                     Assert.That(panelState.FindProperty(fieldName)
+                         .objectReferenceValue, Is.Not.Null,
+                         $"{panel.name}.{fieldName}");
+                 }
+             }
+-            AssertMirroredZoneCenters(battleField,
+-                panelsByKey["Player"], panelsByKey["Opponent"]);
+-            Assert.That(drawButtons[0].GetSiblingIndex(),
+-                Is.EqualTo(passBlocks[0].GetSiblingIndex() + 1));
+             Transform nextPhase = allTransforms.Single(item =>
+                 item.name == "Switch Phase Button");
+             Assert.That(nextPhase.GetComponentInChildren<TextMeshProUGUI>(
+                 true).text, Is.EqualTo("Next phase"));
+         }
+ 
+         [Test]
+-        public void BattleZoneTilesMatchReferenceUiAtAuthoredPlayerPositions()
++        public void BattleZonePanelsRetainRuntimeReferences()
+         {
+             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+             FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattlePassBlockButton();
+ 
+             GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+             UAAuthoritativeZonePanelUI[] panels = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UAAuthoritativeZonePanelUI>(true))
+                 .ToArray();
+             var byKey = panels.ToDictionary(panel => new SerializedObject(panel)
+                 .FindProperty("panelKey").stringValue);
+             Assert.That(byKey.Keys, Is.EquivalentTo(new[] { "Player", "Opponent" }));
+             UAAuthoritativeZonePanelUI player = byKey["Player"];
+             UAAuthoritativeZonePanelUI opponent = byKey["Opponent"];
+ 
+-            Assert.That(GetZoneTileRect(player, "deckCountText").anchorMin,
+-                Is.EqualTo(new Vector2(0.75f, 0.48f)));
+-            Assert.That(GetZoneTileRect(player, "graveyardButton").anchorMin,
+-                Is.EqualTo(new Vector2(0.75f, 0.30f)));
+-            Assert.That(GetZoneTileRect(player, "removeAreaButton").anchorMin,
+-                Is.EqualTo(new Vector2(0.25f, 0.30f)));
+-            foreach (string fieldName in new[]
+-            {
+-                "deckCountText", "graveyardButton", "removeAreaButton"
+-            })
+-            {
+-                Assert.That(GetZoneTileRect(player, fieldName).sizeDelta,
+-                    Is.EqualTo(new Vector2(100f, 140f)), fieldName);
+-            }
+-
+-            AssertZoneTile(GetZoneTileRect(player, "deckCountText"),
+-                GetZoneTileRect(opponent, "deckCountText"), "Deck", false);
+-            AssertZoneTile(GetZoneTileRect(player, "graveyardButton"),
+-                GetZoneTileRect(opponent, "graveyardButton"), "Graveyard", true);
+-            AssertZoneTile(GetZoneTileRect(player, "removeAreaButton"),
+-                GetZoneTileRect(opponent, "removeAreaButton"), "Remove", true);
+-
+             Assert.That((player.GetComponent<UABattleZonePanelUI>()).enabled,
+                 Is.False);
+             UABattlePresenter presenter = roots.SelectMany(root =>
+                 root.GetComponentsInChildren<UABattlePresenter>(true)).Single();
+             SerializedObject presenterState = new SerializedObject(presenter);
+             Assert.That(presenterState.FindProperty("localZonePanelProvider")
+                 .objectReferenceValue, Is.EqualTo(player));
+             Assert.That(presenterState.FindProperty("opponentZonePanelProvider")
+                 .objectReferenceValue, Is.EqualTo(opponent));
+             Assert.That(presenterState.FindProperty("playerDeck")
+@@ -287,100 +305,107 @@ namespace FYP.UA.EditorTests
+                 Is.EqualTo(GetZoneTileRect(player, "removeAreaButton")));
+             Assert.That(presenterState.FindProperty("opponentDeck")
+                 .objectReferenceValue,
+                 Is.EqualTo(GetZoneTileRect(opponent, "deckCountText")));
+             Assert.That(presenterState.FindProperty("opponentOutside")
+                 .objectReferenceValue,
+                 Is.EqualTo(GetZoneTileRect(opponent, "graveyardButton")));
+             Assert.That(presenterState.FindProperty("opponentRemoved")
+                 .objectReferenceValue,
+                 Is.EqualTo(GetZoneTileRect(opponent, "removeAreaButton")));
+-
+-            Transform phase = roots.SelectMany(root =>
+-                root.GetComponentsInChildren<Transform>(true)).Single(item =>
+-                item.name == "Phase Section");
+-            Assert.That(((RectTransform)phase).anchoredPosition,
+-                Is.EqualTo(new Vector2(627.8f, -170f)));
+-            Assert.That(((RectTransform)opponent.transform).anchoredPosition,
+-                Is.EqualTo(Vector2.zero));
+-            TMP_FontAsset simHei = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                "Assets/TextMesh Pro/Fonts/SimHei SDF.asset");
+-            Assert.That(simHei, Is.Not.Null);
+-            foreach (TMP_Text text in roots.SelectMany(root =>
+-                root.GetComponentsInChildren<TMP_Text>(true)))
+-            {
+-                if (text.font == simHei)
+-                    Assert.That(text.fontSharedMaterial,
+-                        Is.EqualTo(simHei.material), text.name);
+-            }
++            UAAuthoritativeSelectionViewAdapter adapter = roots.SelectMany(
++                root => root.GetComponentsInChildren<
++                    UAAuthoritativeSelectionViewAdapter>(true)).Single();
++            Assert.That(new SerializedObject(adapter).FindProperty("modalUI")
++                .objectReferenceValue, Is.Not.Null);
++            UAEffectSessionPresenter effectPresenter = roots.SelectMany(
++                root => root.GetComponentsInChildren<
++                    UAEffectSessionPresenter>(true)).Single();
++            SerializedObject effectState = new SerializedObject(effectPresenter);
++            Assert.That(effectState.FindProperty("cardSelectionViewProvider")
++                .objectReferenceValue, Is.EqualTo(adapter));
++            Assert.That(effectState.FindProperty("optionSelectionViewProvider")
++                .objectReferenceValue, Is.Not.Null);
+         }
+ 
+         private static RectTransform GetZoneTileRect(
+             UAAuthoritativeZonePanelUI panel, string fieldName)
+         {
+             Component control = new SerializedObject(panel).FindProperty(fieldName)
+                 .objectReferenceValue as Component;
+             Assert.That(control, Is.Not.Null, fieldName);
+             return fieldName == "deckCountText"
+                 ? control.transform.parent as RectTransform
+                 : control.transform as RectTransform;
+         }
+ 
+-        private static void AssertZoneTile(RectTransform player,
+-            RectTransform opponent, string title, bool interactive)
+-        {
+-            foreach (RectTransform tile in new[] { player, opponent })
+-            {
+-                Image background = tile.GetComponent<Image>();
+-                Assert.That(background, Is.Not.Null, title);
+-                Assert.That(background.color, Is.EqualTo(
+-                    new Color(0.12f, 0.17f, 0.24f, 0.9f)), title);
+-                TMP_Text label = tile.Find("Label").GetComponent<TMP_Text>();
+-                TMP_Text count = tile.Find("Count").GetComponent<TMP_Text>();
+-                Assert.That(label.text, Is.EqualTo(title));
+-                Assert.That(count, Is.Not.Null);
+-                Assert.That(tile.GetComponents<Button>(), interactive
+-                    ? Has.Length.EqualTo(1) : Is.Empty, title);
+-                Assert.That(tile.childCount, Is.EqualTo(2), title);
+-            }
+-        }
+-
+         private static void AssertSingle<T>(GameObject[] roots)
+             where T : Component
+         {
+             Assert.That(roots.SelectMany(root =>
+                 root.GetComponentsInChildren<T>(true)).Count(), Is.EqualTo(1));
+         }
+ 
+-        private static void AssertMirroredZoneCenters(RectTransform battleField,
+-            UAAuthoritativeZonePanelUI player,
+-            UAAuthoritativeZonePanelUI opponent)
++        private static string ReadLocalMainBattleScene(string projectRoot,
++            string scenePath)
+         {
+-            var playerState = new SerializedObject(player);
+-            var opponentState = new SerializedObject(opponent);
+-            foreach (string fieldName in new[]
++            var start = new ProcessStartInfo
+             {
+-                "deckCountText", "graveyardButton", "removeAreaButton"
+-            })
++                FileName = "git",
++                Arguments = $"show \"main:{scenePath.Replace('\\', '/')}\"",
++                WorkingDirectory = projectRoot,
++                RedirectStandardOutput = true,
++                RedirectStandardError = true,
++                UseShellExecute = false,
++                CreateNoWindow = true
++            };
++            using (Process process = Process.Start(start))
++            {
++                string output = process.StandardOutput.ReadToEnd();
++                string error = process.StandardError.ReadToEnd();
++                process.WaitForExit();
++                Assert.That(process.ExitCode, Is.Zero,
++                    "Unable to read local main Battle Scene: " + error);
++                return output;
++            }
++        }
++
++        private static string WithoutUiText(string yaml)
++        {
++            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
++                .Split('\n');
++            var result = new StringBuilder(yaml.Length);
++            for (int index = 0; index < lines.Length; index++)
+             {
+-                Component playerControl = playerState.FindProperty(fieldName)
+-                    .objectReferenceValue as Component;
+-                Component opponentControl = opponentState.FindProperty(fieldName)
+-                    .objectReferenceValue as Component;
+-                RectTransform playerRect = fieldName == "deckCountText"
+-                    ? playerControl.transform.parent as RectTransform
+-                    : playerControl.transform as RectTransform;
+-                RectTransform opponentRect = fieldName == "deckCountText"
+-                    ? opponentControl.transform.parent as RectTransform
+-                    : opponentControl.transform as RectTransform;
+-                Vector3 playerCenter = battleField.InverseTransformPoint(
+-                    playerRect.TransformPoint(playerRect.rect.center));
+-                Vector3 opponentCenter = battleField.InverseTransformPoint(
+-                    opponentRect.TransformPoint(opponentRect.rect.center));
+-                Assert.That(opponentCenter.x,
+-                    Is.EqualTo(playerCenter.x).Within(0.5f), fieldName);
+-                Assert.That(opponentCenter.y,
+-                    Is.EqualTo(-playerCenter.y).Within(0.5f), fieldName);
++                string line = lines[index];
++                string trimmed = line.TrimStart();
++                string property = trimmed.StartsWith("m_text:",
++                        StringComparison.Ordinal)
++                    ? "m_text:"
++                    : trimmed.StartsWith("m_Text:", StringComparison.Ordinal)
++                        ? "m_Text:"
++                        : null;
++                if (property == null)
++                {
++                    result.AppendLine(line);
++                    continue;
++                }
++
++                int propertyOffset = line.IndexOf(property, StringComparison.Ordinal);
++                string scalar = trimmed.Substring(property.Length).TrimStart();
++                result.Append(line.Substring(0, propertyOffset))
++                    .AppendLine("<ui-text>");
++                if (!scalar.StartsWith("'", StringComparison.Ordinal) ||
++                    scalar.Length > 1 && scalar.EndsWith("'", StringComparison.Ordinal))
++                    continue;
++
++                while (index + 1 < lines.Length)
++                {
++                    index++;
++                    if (lines[index].EndsWith("'", StringComparison.Ordinal))
++                        break;
++                }
+             }
++            return result.ToString();
+         }
+     }
+ }
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index 96512922..15fe4d29 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -267,127 +267,70 @@ namespace FYP.UA.Editor
+         [MenuItem("FYP/UA/Ensure Battle Pass Block Button")]
+         public static void EnsureBattlePassBlockButton()
+         {
+             Scene scene = EditorSceneManager.OpenScene(
+                 CardContentBuildSceneOrder.BattleScenePath,
+                 OpenSceneMode.Single);
+             GameObject[] roots = scene.GetRootGameObjects();
+             UABattlePresenter presenter = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UABattlePresenter>(true))
+                 .Single();
+-            Canvas canvas = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<Canvas>(true))
+-                .First();
+-            CanvasScaler canvasScaler =
+-                canvas.GetComponent<CanvasScaler>() ??
+-                canvas.gameObject.AddComponent<CanvasScaler>();
+-            canvasScaler.uiScaleMode =
+-                CanvasScaler.ScaleMode.ScaleWithScreenSize;
+-            canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+-            canvasScaler.screenMatchMode =
+-                CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+-            canvasScaler.matchWidthOrHeight = 0.5f;
+-            Transform existing = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<Transform>(true))
+-                .SingleOrDefault(transform =>
+-                    transform.name == "Pass Block Button");
+-            Transform existingDraw = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<Transform>(true))
+-                .SingleOrDefault(transform =>
+-                    transform.name == "AP Draw Button");
+-            Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+-            TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+-                UiTmpFontPath);
+-            if (font == null || tmpFont == null)
+-                throw new InvalidOperationException(
+-                    "NotoSansJP UI fonts were not found.");
+-            Button button = existing != null
+-                ? existing.GetComponent<Button>()
+-                : CreateButton(canvas.transform, "Pass Block Button",
+-                    "Skip block", font, Vector2.zero);
+-            if (button == null)
++            Button button = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<Button>(true))
++                .SingleOrDefault(control => control.name == "Pass Block Button");
++            Button drawButton = roots.SelectMany(root =>
++                    root.GetComponentsInChildren<Button>(true))
++                .SingleOrDefault(control => control.name == "AP Draw Button");
++            if (button == null || drawButton == null)
+                 throw new InvalidOperationException(
+-                    "Pass Block Button is missing its Button component.");
+-            Button drawButton = existingDraw != null
+-                ? existingDraw.GetComponent<Button>()
+-                : CreateButton(canvas.transform, "AP Draw Button",
+-                    "AP draw", font, Vector2.zero);
+-            if (drawButton == null)
+-                throw new InvalidOperationException(
+-                    "AP Draw Button is missing its Button component.");
+-            Transform phaseSection = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<Transform>(true))
+-                .Single(transform => transform.name == "Phase Section");
+-            button.transform.SetParent(phaseSection, false);
+-            button.transform.SetAsLastSibling();
+-            drawButton.transform.SetParent(phaseSection, false);
+-            drawButton.transform.SetAsLastSibling();
+-            RectTransform phaseRect = (RectTransform)phaseSection;
+-            phaseRect.sizeDelta = new Vector2(phaseRect.sizeDelta.x,
+-                Mathf.Max(phaseRect.sizeDelta.y, 203f));
++                    "Authored Battle buttons or Button components are missing.");
+             Text buttonLabel = button.GetComponentInChildren<Text>(true);
+-            if (buttonLabel != null)
+-            {
+-                buttonLabel.font = font;
+-                buttonLabel.text = "Skip block";
+-            }
++            Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
++            if (buttonLabel == null || drawLabel == null)
++                throw new InvalidOperationException(
++                    "Authored Battle button labels are missing.");
++            buttonLabel.text = "Skip block";
++            drawLabel.text = "AP draw";
+             Transform nextPhase = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<Transform>(true))
+                 .Single(transform => transform.name == "Switch Phase Button");
+-            TextMeshProUGUI nextPhaseLabel =
+-                nextPhase.GetComponentInChildren<TextMeshProUGUI>(true);
+-            if (nextPhaseLabel != null)
+-                nextPhaseLabel.text = "Next phase";
+-            Text legacyNextPhaseLabel =
+-                nextPhase.GetComponentInChildren<Text>(true);
+-            if (legacyNextPhaseLabel != null)
+-                legacyNextPhaseLabel.text = "Next phase";
+-            Text drawLabel = drawButton.GetComponentInChildren<Text>(true);
+-            if (drawLabel != null)
+-            {
+-                drawLabel.font = font;
+-                drawLabel.text = "AP draw";
+-            }
++            TMP_Text nextPhaseLabel =
++                nextPhase.GetComponentInChildren<TMP_Text>(true);
++            if (nextPhaseLabel == null)
++                throw new InvalidOperationException(
++                    "Authored next-phase label is missing.");
++            nextPhaseLabel.text = "Next phase";
+             SerializedObject serialized = new SerializedObject(presenter);
+             serialized.FindProperty("passBlockButton").objectReferenceValue =
+                 button;
+             serialized.FindProperty("apDrawCardButton").objectReferenceValue =
+                 drawButton;
+             UABattleInfoUI info = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UABattleInfoUI>(true))
+                 .Single();
+             serialized.FindProperty("localEnergyText").objectReferenceValue =
+                 info.energyText;
+             TMP_Text opponentAp = serialized.FindProperty(
+                 "opponentActionPointsText").objectReferenceValue as TMP_Text;
+             if (opponentAp == null)
+                 throw new InvalidOperationException(
+                     "Opponent AP text is missing.");
+-            Transform battleField = roots.SelectMany(root =>
+-                    root.GetComponentsInChildren<Transform>(true))
+-                .Single(transform => transform.name == "Right_Battle_Field");
+-            opponentAp.alignment = TextAlignmentOptions.Center;
+-            opponentAp.font = tmpFont;
+-            opponentAp.fontSize = 28f;
+             opponentAp.text = "Opponent AP 0/0";
+             serialized.ApplyModifiedPropertiesWithoutUndo();
+             UACardSelectionModalUI selectionModal = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UACardSelectionModalUI>(true))
+                 .Single();
+             UAOptionSelectionModalUI optionModal = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<UAOptionSelectionModalUI>(true))
+                 .Single();
+             EnsureAuthoritativeSelectionAdapter(presenter, selectionModal,
+                 optionModal);
+-            EnsureAuthoritativeZonePanels(presenter, selectionModal, tmpFont,
+-                (RectTransform)battleField, roots);
+-            EnsureReferenceBattleUi(roots, tmpFont);
+             if (!EditorSceneManager.SaveScene(scene,
+                     CardContentBuildSceneOrder.BattleScenePath))
+                 throw new InvalidOperationException(
+                     "Failed to save Battle pass-block wiring.");
+             AssetDatabase.SaveAssets();
+             Debug.Log("UA Battle pass-block button wired.");
+         }
+ 
+         private static void EnsureAuthoritativeSelectionAdapter(
+             UABattlePresenter presenter, UACardSelectionModalUI selectionModal,
+diff --git a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+index c792f978..b63f38dd 100644
+--- a/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
++++ b/Assets/Tests/EditMode/UAEnglishUiAuditTests.cs
+@@ -98,20 +98,21 @@ namespace FYP.UA.Tests.EditMode
+         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Confirm download")]
+         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Checking card image resources...")]
+         [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "Deck builder")]
+         [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "LAN TCG simulator")]
+         [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Network lobby")]
+         [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Choose deck · connect · ready")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "AP draw")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Skip block")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Opponent AP 0/0")]
+         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Next phase")]
++        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Choose an effect")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck count:")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck name")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Card type")]
+         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Search...")]
+         public void FixedSceneOwnedCopyExistsInSentenceCase(string path,
+             string label)
+         {
+             Scene scene = EditorSceneManager.OpenScene(path,
+                 OpenSceneMode.Single);
+             Assert.That(UiStrings(scene).Select(item => item.Value),

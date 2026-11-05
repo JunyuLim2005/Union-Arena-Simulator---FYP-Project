@@ -1,0 +1,1155 @@
+# Review package: 731409c7659b5343b548533636a6ce3c44387953..a1c517db5776ca215df67f6f6879d3bac6eadebc
+
+## Commits
+a1c517db feat: add tutorial menu and bootstrap flow
+
+## Files changed
+ .../Editor/CardContentBuildSceneOrder.cs           |   3 +
+ .../CardContentBootstrapSceneBuilderTests.cs       |   8 +-
+ .../Editor/Tests/UAMainMenuSceneBuilderTests.cs    |  39 ++-
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    |   1 +
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     |   1 +
+ Assets/Script/Editor/UAMainMenuSceneBuilder.cs     |  22 +-
+ .../Presentation/Tutorial/UATutorialBootstrapUI.cs |  52 +++
+ .../Tutorial/UATutorialBootstrapUI.cs.meta         |  11 +
+ Assets/Script/UATutorialBootstrapRuntimeOwner.cs   | 171 +++++++++
+ .../Script/UATutorialBootstrapRuntimeOwner.cs.meta |  11 +
+ Assets/Script/UI/UAMainMenuUI.cs                   |   6 +-
+ .../UATutorialBootstrapRuntimeOwnerTests.cs        | 385 +++++++++++++++++++++
+ .../UATutorialBootstrapRuntimeOwnerTests.cs.meta   |  11 +
+ 13 files changed, 708 insertions(+), 13 deletions(-)
+
+## Diff
+diff --git a/Assets/CardContent/Editor/CardContentBuildSceneOrder.cs b/Assets/CardContent/Editor/CardContentBuildSceneOrder.cs
+index d1a07aba..daa6c33e 100644
+--- a/Assets/CardContent/Editor/CardContentBuildSceneOrder.cs
++++ b/Assets/CardContent/Editor/CardContentBuildSceneOrder.cs
+@@ -7,34 +7,37 @@ namespace FYP.CardContent.Editor
+     public static class CardContentBuildSceneOrder
+     {
+         public const string CardContentComparisonScenePath =
+             "Assets/Scenes/UA/Card Content Download Bootstrap.unity";
+         public const string CardContentBootstrapScenePath =
+             "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity";
+         public const string MainMenuScenePath =
+             "Assets/Scenes/UA/UA Main Menu.unity";
+         public const string SettingsScenePath =
+             "Assets/Scenes/UA/UA Settings.unity";
++        public const string TutorialBootstrapScenePath =
++            "Assets/Scenes/UA/UA Tutorial Bootstrap.unity";
+         public const string NetworkBootstrapScenePath =
+             "Assets/Scenes/UA/UA Network Bootstrap.unity";
+         public const string OnlineLobbyScenePath =
+             "Assets/Scenes/UA/UA Online Lobby.unity";
+         public const string BattleScenePath =
+             "Assets/Scenes/UA/UA Battle Zone.unity";
+         public const string DeckBuilderScenePath =
+             "Assets/Scenes/UA/UA Deck Builder Scene.unity";
+ 
+         private static readonly ReadOnlyCollection<string> ScenePaths =
+             Array.AsReadOnly(new[]
+             {
+                 CardContentBootstrapScenePath,
+                 MainMenuScenePath,
+                 SettingsScenePath,
++                TutorialBootstrapScenePath,
+                 NetworkBootstrapScenePath,
+                 OnlineLobbyScenePath,
+                 BattleScenePath,
+                 DeckBuilderScenePath
+             });
+ 
+         public static IReadOnlyList<string> Paths => ScenePaths;
+     }
+ }
+diff --git a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+index e472c5ee..ce16eaf5 100644
+--- a/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
++++ b/Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs
+@@ -16,39 +16,42 @@ namespace FYP.CardContent.Tests.EditMode
+             "Assets/Scenes/UA/UA Battle Zone.unity";
+ 
+         [Test]
+         public void SharedBuildSceneOrderMatchesIndependentExpectedContract()
+         {
+             CollectionAssert.AreEqual(new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, FYP.CardContent.Editor.CardContentBuildSceneOrder.Paths);
+         }
+ 
+         [Test]
+-        public void CurrentBuildSettingsContainOnlySevenEnabledScenes()
++        public void BuiltBootstrapUsesOnlyEightEnabledScenes()
+         {
++            FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
+             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
+ 
+-            Assert.That(scenes, Has.Length.EqualTo(7));
++            Assert.That(scenes, Has.Length.EqualTo(8));
+             Assert.That(scenes.All(scene => scene.enabled), Is.True);
+             CollectionAssert.AreEqual(new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, scenes.Select(scene => scene.path));
+         }
+ 
+         [Test]
+         public void BuiltBootstrapSceneUsesEnglishUiCopy()
+         {
+@@ -101,18 +104,19 @@ namespace FYP.CardContent.Tests.EditMode
+                 "The comparison scene must remain byte-identical.");
+             CollectionAssert.AreEqual(firstScene, secondScene,
+                 "Repeated builds must serialize byte-identical scene YAML.");
+             FYP.CardContent.Editor.CardContentBootstrapSceneBuilder
+                 .BuildTwiceAndValidate();
+             CollectionAssert.AreEqual(new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, EditorBuildSettings.scenes.Select(scene => scene.path));
+         }
+     }
+ }
+diff --git a/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
+index 5adea4a2..d1fe246d 100644
+--- a/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs
+@@ -18,20 +18,21 @@ namespace FYP.UA.EditorTests
+     public sealed class UAMainMenuSceneBuilderTests
+     {
+         [Test]
+         public void BuildOrderIncludesMainMenuBeforeNetworkLobby()
+         {
+             CollectionAssert.AreEqual(new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, CardContentBuildSceneOrder.Paths);
+         }
+ 
+         [UnityTest]
+         public IEnumerator SettingsLoadsSettingsScene()
+         {
+@@ -53,37 +54,41 @@ namespace FYP.UA.EditorTests
+ 
+         [Test]
+         public void MainMenuButtonsUseInjectedNavigationAndQuitDelegates()
+         {
+             var root = new GameObject("Main menu test", typeof(RectTransform));
+             try
+             {
+                 UAMainMenuUI menu = root.AddComponent<UAMainMenuUI>();
+                 Button play = CreateButton(root.transform, "Play");
+                 Button online = CreateButton(root.transform, "Online Battle Button");
++                Button tutorial = CreateButton(root.transform, "Tutorial");
+                 Button deckBuilder = CreateButton(root.transform, "Deck builder");
+                 Button settings = CreateButton(root.transform, "Settings");
+                 Button exit = CreateButton(root.transform, "Exit");
+                 TMP_Text status = CreateText(root.transform, "Status");
+                 Bind(menu, play, deckBuilder, settings, exit, status);
+                 var state = new SerializedObject(menu);
+                 Assert.That(state.FindProperty("onlineBattleButton"), Is.Not.Null);
+                 state.FindProperty("onlineBattleButton").objectReferenceValue = online;
++                state.FindProperty("tutorialButton").objectReferenceValue = tutorial;
+                 state.ApplyModifiedPropertiesWithoutUndo();
+                 string loaded = null;
+                 int quits = 0;
+                 menu.ConfigureForTests(scene => loaded = scene, () => quits++);
+ 
+                 play.onClick.Invoke();
+                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.NetworkSceneName));
+                 online.onClick.Invoke();
+                 Assert.That(loaded, Is.EqualTo("UA Online Lobby"));
++                tutorial.onClick.Invoke();
++                Assert.That(loaded, Is.EqualTo(UAMainMenuUI.TutorialSceneName));
+                 deckBuilder.onClick.Invoke();
+                 Assert.That(loaded,
+                     Is.EqualTo(UAMainMenuUI.DeckBuilderSceneName));
+                 settings.onClick.Invoke();
+                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
+                 exit.onClick.Invoke();
+                 Assert.That(quits, Is.EqualTo(1));
+             }
+             finally
+             {
+@@ -91,28 +96,60 @@ namespace FYP.UA.EditorTests
+             }
+         }
+ 
+         [Test]
+         public void MainMenuHasExactlyOneOnlineBattleEntryAndPreservesExistingButtons()
+         {
+             FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate();
+             GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
+             Button[] buttons = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true)).ToArray();
+             Assert.That(buttons.Select(button => button.name), Is.EquivalentTo(new[]
+-            { "Play", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
++            { "Play", "Tutorial", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
+             UAMainMenuUI menu = roots.SelectMany(root => root.GetComponentsInChildren<UAMainMenuUI>(true)).Single();
+             var state = new SerializedObject(menu);
+             Assert.That(state.FindProperty("onlineBattleButton")?.objectReferenceValue,
+                 Is.SameAs(buttons.Single(button => button.name == "Online Battle Button")));
+             Assert.That(state.FindProperty("onlineLobbySceneName")?.stringValue, Is.EqualTo("UA Online Lobby"));
+         }
+ 
++        [Test]
++        public void TutorialButtonLoadsTutorialBootstrap()
++        {
++            var root = new GameObject("Main menu tutorial test", typeof(RectTransform));
++            try
++            {
++                UAMainMenuUI menu = root.AddComponent<UAMainMenuUI>();
++                Button play = CreateButton(root.transform, "Play");
++                Button online = CreateButton(root.transform, "Online Battle Button");
++                Button tutorial = CreateButton(root.transform, "Tutorial");
++                Button deckBuilder = CreateButton(root.transform, "Deck builder");
++                Button settings = CreateButton(root.transform, "Settings");
++                Button exit = CreateButton(root.transform, "Exit");
++                TMP_Text status = CreateText(root.transform, "Status");
++                Bind(menu, play, deckBuilder, settings, exit, status);
++                var state = new SerializedObject(menu);
++                state.FindProperty("onlineBattleButton").objectReferenceValue = online;
++                state.FindProperty("tutorialButton").objectReferenceValue = tutorial;
++                state.ApplyModifiedPropertiesWithoutUndo();
++                string loaded = null;
++                menu.ConfigureForTests(scene => loaded = scene, () => { });
++
++                tutorial.onClick.Invoke();
++
++                Assert.That(loaded, Is.EqualTo("UA Tutorial Bootstrap"));
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(root);
++            }
++        }
++
+         [Test]
+         public void DeckBuilderBackLoadsMainMenu()
+         {
+             FYP.UA.Editor.UAMainMenuSceneBuilder.Build();
+             Scene scene = EditorSceneManager.OpenScene(
+                 CardContentBuildSceneOrder.DeckBuilderScenePath,
+                 OpenSceneMode.Single);
+             UASceneBackButton back = scene.GetRootGameObjects()
+                 .SelectMany(root => root.GetComponentsInChildren<
+                     UASceneBackButton>(true)).Single();
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index ed2dec2c..a19e52fd 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -883,20 +883,21 @@ namespace FYP.UA.EditorTests
+                     "UA-Rules/card_usage_restrictions_jp"));
+         }
+ 
+         private static string[] ExpectedScenes()
+         {
+             return new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             };
+         }
+ 
+         private static string[] RequiredVerifierTests()
+         {
+             return new[]
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index b9b3ae47..9511c7a5 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -375,20 +375,21 @@ namespace FYP.UA.EditorTests
+             UANetworkBootstrapRuntimeOwner owner = roots.SelectMany(root =>
+                     root.GetComponentsInChildren<
+                         UANetworkBootstrapRuntimeOwner>(true)).Single();
+             Assert.That(new SerializedObject(owner).FindProperty(
+                 "restrictionSnapshot").objectReferenceValue, Is.Not.Null);
+             CollectionAssert.AreEqual(new[]
+             {
+                 "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+                 "Assets/Scenes/UA/UA Main Menu.unity",
+                 "Assets/Scenes/UA/UA Settings.unity",
++                "Assets/Scenes/UA/UA Tutorial Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
+                 "Assets/Scenes/UA/UA Online Lobby.unity",
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+             }, EditorBuildSettings.scenes.Select(item => item.path));
+         }
+ 
+         [Test]
+         public void BattleSceneUsesOnlyAuthoredRectTransformPositions()
+         {
+diff --git a/Assets/Script/Editor/UAMainMenuSceneBuilder.cs b/Assets/Script/Editor/UAMainMenuSceneBuilder.cs
+index 4df43d81..73d8fc42 100644
+--- a/Assets/Script/Editor/UAMainMenuSceneBuilder.cs
++++ b/Assets/Script/Editor/UAMainMenuSceneBuilder.cs
+@@ -55,37 +55,39 @@ namespace FYP.UA.Editor
+             subtitle.color = new Color(0.58f, 0.68f, 0.8f, 1f);
+ 
+             Image actions = CreatePanel(backdrop.transform, "Actions",
+                 new Color(0.06f, 0.09f, 0.15f, 1f), new Vector2(410f, 0f),
+                 new Vector2(680f, 780f));
+             Text actionTitle = CreateText(actions.transform, "Menu title",
+                 "Union Arena", font, 34, new Vector2(0f, 285f),
+                 new Vector2(520f, 55f));
+             actionTitle.alignment = TextAnchor.MiddleCenter;
+             Button play = CreateButton(actions.transform, "Play", "Play",
+-                font, new Vector2(0f, 185f));
++                font, new Vector2(0f, 230f));
++            Button tutorial = CreateButton(actions.transform, "Tutorial", "Tutorial",
++                font, new Vector2(0f, 150f));
+             Button online = CreateButton(actions.transform, "Online Battle Button",
+-                "Online battle", font, new Vector2(0f, 95f));
++                "Online battle", font, new Vector2(0f, 70f));
+             Button deckBuilder = CreateButton(actions.transform,
+                 "Deck builder", "Deck builder", font,
+-                new Vector2(0f, 5f));
++                new Vector2(0f, -10f));
+             Button settings = CreateButton(actions.transform, "Settings",
+-                "Settings", font, new Vector2(0f, -85f));
++                "Settings", font, new Vector2(0f, -90f));
+             Button exit = CreateButton(actions.transform, "Exit", "Exit",
+-                font, new Vector2(0f, -175f));
++                font, new Vector2(0f, -170f));
+             TMP_Text status = CreateTmpText(actions.transform, "Status", "",
+                 tmpFont, 20f, new Vector2(0f, -245f), new Vector2(540f, 48f));
+             status.alignment = TextAlignmentOptions.Center;
+             status.color = new Color(0.58f, 0.68f, 0.8f, 1f);
+ 
+             UAMainMenuUI menu = canvas.gameObject.AddComponent<UAMainMenuUI>();
+-            BindMenu(menu, play, online, deckBuilder, settings, exit, status);
++            BindMenu(menu, play, tutorial, online, deckBuilder, settings, exit, status);
+             new GameObject("EventSystem", typeof(EventSystem),
+                 typeof(StandaloneInputModule));
+             Save(scene, ScenePath, "Failed to save UA Main Menu scene.");
+             PatchDeckBuilderBackButton(font);
+             PatchCardContentNextScene();
+             WriteBuildSettings();
+             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+             AssetDatabase.SaveAssets();
+             AssetDatabase.Refresh();
+             Debug.Log("UA Main Menu scene and Build Settings built.");
+@@ -94,25 +96,25 @@ namespace FYP.UA.Editor
+         public static void BuildTwiceAndValidate()
+         {
+             Build();
+             Build();
+             GameObject[] menuRoots = SceneManager.GetActiveScene()
+                 .GetRootGameObjects();
+             RequireSingle<Canvas>(menuRoots, "Main menu Canvas");
+             RequireSingle<EventSystem>(menuRoots, "Main menu EventSystem");
+             RequireSingle<UAMainMenuUI>(menuRoots, "Main menu controller");
+             if (menuRoots.SelectMany(root => root.GetComponentsInChildren<
+-                    Button>(true)).Count() != 5 ||
++                    Button>(true)).Count() != 6 ||
+                 menuRoots.SelectMany(root => root.GetComponentsInChildren<Button>(true))
+                     .Count(button => button.name == "Online Battle Button") != 1)
+                 throw new InvalidOperationException(
+-                    "Main menu requires five buttons and exactly one Online Battle Button.");
++                    "Main menu requires six buttons and exactly one Online Battle Button.");
+ 
+             Scene deckScene = EditorSceneManager.OpenScene(
+                 CardContentBuildSceneOrder.DeckBuilderScenePath,
+                 OpenSceneMode.Single);
+             GameObject[] deckRoots = deckScene.GetRootGameObjects();
+             RequireSingle<UASceneBackButton>(deckRoots, "Deck builder Back");
+             if (deckRoots.SelectMany(root => root.GetComponentsInChildren<
+                     Button>(true)).Count(button => button.name == "Back") != 1)
+                 throw new InvalidOperationException(
+                     "Deck builder requires exactly one Back button.");
+@@ -255,27 +257,29 @@ namespace FYP.UA.Editor
+             rect.anchoredPosition = position;
+             rect.sizeDelta = dimensions;
+             TextMeshProUGUI text = gameObject.GetComponent<TextMeshProUGUI>();
+             text.font = font;
+             text.fontSize = size;
+             text.text = value;
+             text.raycastTarget = false;
+             return text;
+         }
+ 
+-        private static void BindMenu(UAMainMenuUI menu, Button play, Button online,
++        private static void BindMenu(UAMainMenuUI menu, Button play,
++            Button tutorial, Button online,
+             Button deckBuilder, Button settings, Button exit, TMP_Text status)
+         {
+             SerializedObject serialized = new SerializedObject(menu);
+             serialized.FindProperty("playButton").objectReferenceValue = play;
+             serialized.FindProperty("onlineBattleButton").objectReferenceValue = online;
+             serialized.FindProperty("onlineLobbySceneName").stringValue = "UA Online Lobby";
++            serialized.FindProperty("tutorialButton").objectReferenceValue = tutorial;
+             serialized.FindProperty("deckBuilderButton").objectReferenceValue =
+                 deckBuilder;
+             serialized.FindProperty("settingsButton").objectReferenceValue =
+                 settings;
+             serialized.FindProperty("exitButton").objectReferenceValue = exit;
+             serialized.FindProperty("statusText").objectReferenceValue = status;
+             serialized.ApplyModifiedPropertiesWithoutUndo();
+         }
+ 
+         private static void BindBack(UASceneBackButton controller,
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs b/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs
+new file mode 100644
+index 00000000..9354de3e
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs
+@@ -0,0 +1,52 @@
++using System;
++using TMPro;
++using UnityEngine;
++using UnityEngine.UI;
++
++namespace FYP.UA.Presentation
++{
++    public sealed class UATutorialBootstrapUI : MonoBehaviour
++    {
++        public const string PreparingTitle = "Preparing Tutorial";
++        public const string PreparingMessage = "Loading the fixed EVA lesson…";
++        public const string FailureMessage = "Tutorial could not be prepared.";
++        public const string BackLabel = "Back";
++
++        [SerializeField] private TMP_Text titleText;
++        [SerializeField] private TMP_Text messageText;
++        [SerializeField] private Button backButton;
++        [SerializeField] private TMP_Text backLabel;
++        private Action backAction;
++        private bool wired;
++
++        private void Awake() => WireBack();
++
++        public void ShowPreparing()
++        {
++            if (titleText != null) titleText.text = PreparingTitle;
++            if (messageText != null) messageText.text = PreparingMessage;
++            if (backLabel != null) backLabel.text = BackLabel;
++        }
++
++        public void ShowFailure(string message)
++        {
++            if (titleText != null) titleText.text = PreparingTitle;
++            if (messageText != null) messageText.text = string.IsNullOrWhiteSpace(message)
++                ? FailureMessage : message;
++            if (backLabel != null) backLabel.text = BackLabel;
++        }
++
++        public void BindBack(Action action)
++        {
++            backAction = action ?? throw new ArgumentNullException(nameof(action));
++            WireBack();
++        }
++
++        private void WireBack()
++        {
++            if (wired || backButton == null) return;
++            backButton.onClick.AddListener(() => backAction?.Invoke());
++            wired = true;
++        }
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs.meta b/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs.meta
+new file mode 100644
+index 00000000..69a0fbe4
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 6d48d9a5e6d34243be4ae965ce270f19
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Script/UATutorialBootstrapRuntimeOwner.cs b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+new file mode 100644
+index 00000000..5658c58f
+--- /dev/null
++++ b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+@@ -0,0 +1,171 @@
++using System;
++using FYP.UA.MatchCore;
++using FYP.UA.Network.Adapters;
++using FYP.UA.Presentation;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++[DefaultExecutionOrder(100)]
++public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
++{
++    private const int TutorialSeed = 12012;
++    private const string BattleSceneName = "UA Battle Zone";
++    private const string MainMenuSceneName = "UA Main Menu";
++
++    [SerializeField] private TextAsset evaRedDeckJson;
++    [SerializeField] private TextAsset restrictionSnapshot;
++    [SerializeField] private UACardDatabase cardDatabase;
++    [SerializeField] private UATutorialBootstrapUI bootstrapUI;
++
++    private Func<EvaRedDeckDefinition> deckFactory;
++    private Func<CardUsageRestrictionPolicy> restrictionsFactory;
++    private Action<string> loadScene = SceneManager.LoadScene;
++    private Action<MatchState> stateSink;
++    private EvaRedDeckDefinition preparedDeck;
++    private CardUsageRestrictionPolicy preparedRestrictions;
++    private MatchState state;
++    private UATutorialMatchHost host;
++    private UABattlePresenter presenter;
++    private bool subscribed;
++    private bool exiting;
++
++    public UATutorialMatchHost Host => host;
++
++    private void Start()
++    {
++        if (exiting) return;
++        if (bootstrapUI != null)
++        {
++            bootstrapUI.ShowPreparing();
++            bootstrapUI.BindBack(ExitToMainMenu);
++        }
++        DontDestroyOnLoad(gameObject);
++        Subscribe();
++        PrepareAndLoad();
++    }
++
++    public void RestartTutorial()
++    {
++        if (exiting) return;
++        host?.Dispose();
++        host = null;
++        PrepareAndLoad();
++    }
++
++    public void ExitToMainMenu()
++    {
++        if (exiting) return;
++        exiting = true;
++        Unsubscribe();
++        host?.Dispose();
++        host = null;
++        Destroy(gameObject);
++        loadScene(MainMenuSceneName);
++    }
++
++    private void Update()
++    {
++        host?.Tick(presenter != null && presenter.isActiveAndEnabled &&
++            presenter.gameObject.activeInHierarchy);
++    }
++
++    private void PrepareAndLoad()
++    {
++        state = null;
++        presenter = null;
++        try
++        {
++            CardUsageRestrictionPolicy restrictions = restrictionsFactory != null
++                ? restrictionsFactory()
++                : preparedRestrictions ?? EvaRedDeckLoader.LoadRestrictions(restrictionSnapshot);
++            EvaRedDeckDefinition deck = deckFactory != null
++                ? deckFactory()
++                : preparedDeck ?? EvaRedDeckLoader.Load(evaRedDeckJson, cardDatabase);
++            if (deck == null || restrictions == null)
++                throw new InvalidOperationException("Tutorial resources are missing.");
++            DeckValidationResult validation = DeckValidator.Validate(
++                deck.CardIds, deck.Catalog, restrictions);
++            if (!validation.IsValid)
++                throw new InvalidOperationException("The EVA tutorial deck is invalid.");
++
++            EvaRedDeckDefinition playerZero = UATutorialDeckOrder.CreatePlayerZero(deck);
++            EvaRedDeckDefinition playerOne = UATutorialDeckOrder.CreatePlayerOne(deck);
++            state = MatchSetupEngine.CreateOrdered(
++                "tutorial-" + Guid.NewGuid().ToString("N"), playerZero,
++                playerOne, TutorialSeed);
++            Submit(new PlayerId(0), new DecideMulliganCommand(false), 1);
++            Submit(new PlayerId(1), new DecideMulliganCommand(false), 2);
++            Submit(new PlayerId(0), new DecideExtraDrawCommand(false), 3);
++            preparedDeck = deck;
++            preparedRestrictions = restrictions;
++            stateSink?.Invoke(state);
++            loadScene(BattleSceneName);
++        }
++        catch (Exception error)
++        {
++            state = null;
++            Debug.LogWarning("Tutorial could not be prepared: " + error.Message);
++            bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
++        }
++    }
++
++    private void Submit(PlayerId player, MatchCommand command, int sequence)
++    {
++        var envelope = new MatchCommandEnvelope(state.MatchId,
++            "tutorial-setup-" + sequence, state.Revision, command);
++        CommandResult result = new MatchCommandProcessor().Process(state,
++            player, envelope);
++        if (!result.Accepted)
++            throw new InvalidOperationException(
++                "Tutorial setup command was rejected: " + result.Reason);
++    }
++
++    private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
++    {
++        if (scene.name != BattleSceneName || state == null || exiting) return;
++        host?.Dispose();
++        host = null;
++        presenter = FindFirstObjectByType<UABattlePresenter>();
++        UAInputCommandAdapter input = FindFirstObjectByType<UAInputCommandAdapter>();
++        UAEffectSessionPresenter effects = FindFirstObjectByType<UAEffectSessionPresenter>();
++        UAInMemoryMatchHost inMemory = FindFirstObjectByType<UAInMemoryMatchHost>();
++        if (inMemory != null) inMemory.enabled = false;
++        if (presenter == null || input == null || effects == null)
++        {
++            bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
++            return;
++        }
++        host = new UATutorialMatchHost(state, presenter, input, effects, inMemory);
++    }
++
++    private void Subscribe()
++    {
++        if (subscribed) return;
++        SceneManager.sceneLoaded += HandleSceneLoaded;
++        subscribed = true;
++    }
++
++    private void Unsubscribe()
++    {
++        if (!subscribed) return;
++        SceneManager.sceneLoaded -= HandleSceneLoaded;
++        subscribed = false;
++    }
++
++    private void OnDestroy()
++    {
++        Unsubscribe();
++        host?.Dispose();
++        host = null;
++    }
++
++    private void ConfigureForTests(Func<EvaRedDeckDefinition> deck,
++        Func<CardUsageRestrictionPolicy> restrictions, Action<string> sceneLoader,
++        Action<MatchState> onStateCreated)
++    {
++        deckFactory = deck;
++        restrictionsFactory = restrictions;
++        loadScene = sceneLoader ?? throw new ArgumentNullException(nameof(sceneLoader));
++        stateSink = onStateCreated;
++    }
++}
+diff --git a/Assets/Script/UATutorialBootstrapRuntimeOwner.cs.meta b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs.meta
+new file mode 100644
+index 00000000..80b761b2
+--- /dev/null
++++ b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 18f29ee166714005a9b7479f6a6bcdf7
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 
+diff --git a/Assets/Script/UI/UAMainMenuUI.cs b/Assets/Script/UI/UAMainMenuUI.cs
+index f5a78c9d..fde46b28 100644
+--- a/Assets/Script/UI/UAMainMenuUI.cs
++++ b/Assets/Script/UI/UAMainMenuUI.cs
+@@ -5,44 +5,48 @@ using UnityEngine.SceneManagement;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.Presentation
+ {
+     public sealed class UAMainMenuUI : MonoBehaviour
+     {
+         public const string SceneName = "UA Main Menu";
+         public const string NetworkSceneName = "UA Network Bootstrap";
+         public const string DeckBuilderSceneName = "UA Deck Builder Scene";
+         public const string SettingsSceneName = "UA Settings";
++        public const string TutorialSceneName = "UA Tutorial Bootstrap";
+ 
+         [SerializeField] private Button playButton;
+         [SerializeField] private Button onlineBattleButton;
++        [SerializeField] private Button tutorialButton;
+         [SerializeField] private string onlineLobbySceneName = "UA Online Lobby";
+         [SerializeField] private Button deckBuilderButton;
+         [SerializeField] private Button settingsButton;
+         [SerializeField] private Button exitButton;
+         [SerializeField] private TMP_Text statusText;
+ 
+         private Action<string> loadScene = SceneManager.LoadScene;
+         private Action quit = QuitApplication;
+         private bool wired;
+ 
+         private void Awake()
+         {
+             WireControls();
+         }
+ 
+         private void WireControls()
+         {
+-            if (wired || playButton == null || onlineBattleButton == null || deckBuilderButton == null ||
++            if (wired || playButton == null || onlineBattleButton == null ||
++                tutorialButton == null || deckBuilderButton == null ||
+                 settingsButton == null || exitButton == null)
+                 return;
+             playButton.onClick.AddListener(() => loadScene(NetworkSceneName));
++            tutorialButton.onClick.AddListener(() => loadScene(TutorialSceneName));
+             onlineBattleButton.onClick.AddListener(() => loadScene(onlineLobbySceneName));
+             deckBuilderButton.onClick.AddListener(
+                 () => loadScene(DeckBuilderSceneName));
+             settingsButton.onClick.AddListener(() => loadScene(SettingsSceneName));
+             exitButton.onClick.AddListener(() => quit());
+             wired = true;
+         }
+ 
+         private static void QuitApplication()
+         {
+diff --git a/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs
+new file mode 100644
+index 00000000..10ccb7bf
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs
+@@ -0,0 +1,385 @@
++using System;
++using System.Collections;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Reflection;
++using FYP.UA.MatchCore;
++using FYP.UA.Presentation;
++using NUnit.Framework;
++using TMPro;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++using UnityEngine.TestTools;
++using UnityEngine.UI;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UATutorialBootstrapRuntimeOwnerTests
++    {
++        private readonly List<GameObject> cleanup = new();
++
++        [UnitySetUp]
++        public IEnumerator SetUp()
++        {
++            Scene testScene = SceneManager.CreateScene("Tutorial owner tests " + Guid.NewGuid().ToString("N"));
++            SceneManager.SetActiveScene(testScene);
++            Scene[] previousScenes = Enumerable.Range(0, SceneManager.sceneCount)
++                .Select(SceneManager.GetSceneAt).Where(scene => scene.handle != testScene.handle &&
++                    (scene.name == "UA Battle Zone" ||
++                     scene.name.StartsWith("Tutorial owner tests ", StringComparison.Ordinal))).ToArray();
++            foreach (Scene scene in previousScenes)
++                if (scene.IsValid() && scene.isLoaded)
++                    yield return SceneManager.UnloadSceneAsync(scene);
++        }
++
++        [TearDown]
++        public void TearDown()
++        {
++            foreach (GameObject item in cleanup)
++                if (item != null) UnityEngine.Object.DestroyImmediate(item);
++            cleanup.Clear();
++        }
++
++        [UnityTest]
++        public IEnumerator ValidDeckCreatesOrderedStartedMatchAndLoadsBattle()
++        {
++            var loads = new List<string>();
++            MatchState created = null;
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, loads.Add, state => created = state);
++
++            Invoke(owner, "Start");
++
++            Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone" }));
++            Assert.That(created, Is.Not.Null);
++            Assert.That(created.Revision, Is.EqualTo(3));
++            Assert.That(created.PendingDecision, Is.Null);
++            Assert.That(created.Player(0).Hand.Count, Is.EqualTo(7));
++            Assert.That(created.Player(0).Hand.Select(card => card.DefinitionId),
++                Is.EqualTo(new[] { UATutorialDeckOrder.Eva069, UATutorialDeckOrder.Eva069,
++                    UATutorialDeckOrder.Eva071, UATutorialDeckOrder.Eva074,
++                    UATutorialDeckOrder.Eva080, UATutorialDeckOrder.Eva094,
++                    UATutorialDeckOrder.Eva100 }));
++            Assert.That(created.Player(1).Life[0].DefinitionId, Is.EqualTo(UATutorialDeckOrder.Eva069));
++            yield break;
++        }
++
++        [UnityTest]
++        public IEnumerator MissingDeckDoesNotLoadBattle()
++        {
++            var loads = new List<string>();
++            Component owner = CreateOwner();
++            var titleObject = Track(new GameObject("Title", typeof(TextMeshProUGUI)));
++            var messageObject = Track(new GameObject("Message", typeof(TextMeshProUGUI)));
++            Component ui = Track(new GameObject("Tutorial UI")).AddComponent(
++                Type.GetType("FYP.UA.Presentation.UATutorialBootstrapUI, FYP.UA.Presentation", true));
++            SetField(ui, "titleText", titleObject.GetComponent<TMP_Text>());
++            SetField(ui, "messageText", messageObject.GetComponent<TMP_Text>());
++            SetField(owner, "bootstrapUI", ui);
++            Configure(owner, () => null, Restrictions, loads.Add, _ => { });
++
++            Invoke(owner, "Start");
++
++            Assert.That(loads, Is.Empty);
++            Assert.That(titleObject.GetComponent<TMP_Text>().text, Is.EqualTo("Preparing Tutorial"));
++            Assert.That(messageObject.GetComponent<TMP_Text>().text,
++                Is.EqualTo("Tutorial could not be prepared."));
++            yield break;
++        }
++
++        [UnityTest]
++        public IEnumerator InvalidDeckDoesNotLoadBattle()
++        {
++            var loads = new List<string>();
++            EvaRedDeckDefinition source = Deck();
++            Component owner = CreateOwner();
++            Configure(owner, () => new EvaRedDeckDefinition(
++                Enumerable.Repeat(source.CardIds[0], 50), source.Catalog,
++                "invalid-tutorial-test"), Restrictions, loads.Add, _ => { });
++
++            Invoke(owner, "Start");
++
++            Assert.That(loads, Is.Empty);
++            yield break;
++        }
++
++        [UnityTest]
++        public IEnumerator RestartCreatesNewMatchAndReloadsBattle()
++        {
++            var loads = new List<string>();
++            var states = new List<MatchState>();
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, loads.Add, states.Add);
++            Invoke(owner, "Start");
++            Invoke(owner, "RestartTutorial");
++
++            Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone" }));
++            Assert.That(states, Has.Count.EqualTo(2));
++            Assert.That(states[1], Is.Not.SameAs(states[0]));
++            Assert.That(states[1].MatchId, Is.Not.EqualTo(states[0].MatchId));
++            Assert.That(states[1].Revision, Is.EqualTo(3));
++            Assert.That(states[1].Player(0).Hand.Select(card => card.Definition.CardId),
++                Is.EqualTo(states[0].Player(0).Hand.Select(card => card.Definition.CardId)));
++            yield break;
++        }
++
++        [Test]
++        public void RestartUsesValidatedProductionDeckAfterBootstrapDatabaseIsDestroyed()
++        {
++            var loads = new List<string>();
++            var states = new List<MatchState>();
++            Component owner = CreateOwner();
++            var databaseObject = Track(new GameObject("Bootstrap production database"));
++            Component database = databaseObject.AddComponent(
++                Type.GetType("UACardDatabase, Assembly-CSharp", true));
++            var deckJson = new TextAsset(File.ReadAllText(Path.Combine(
++                Application.dataPath, "Decks/UA/Eva Red.json")));
++            try
++            {
++                SetField(owner, "evaRedDeckJson", deckJson);
++                SetField(owner, "restrictionSnapshot", Resources.Load<TextAsset>(
++                    "UA-Rules/card_usage_restrictions_jp"));
++                SetField(owner, "cardDatabase", database);
++                Configure(owner, null, null, loads.Add, states.Add);
++                Invoke(owner, "Start");
++                Assert.That(states, Has.Count.EqualTo(1), "Production resources must prepare successfully.");
++                UnityEngine.Object.DestroyImmediate(databaseObject);
++
++                Invoke(owner, "RestartTutorial");
++
++                Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone" }));
++                Assert.That(states, Has.Count.EqualTo(2));
++                Assert.That(states[1], Is.Not.SameAs(states[0]));
++                Assert.That(states[1].MatchId, Is.Not.EqualTo(states[0].MatchId));
++                Assert.That(states[1].Revision, Is.EqualTo(3));
++                Assert.That(states[1].Player(0).Hand.Select(card => card.DefinitionId),
++                    Is.EqualTo(states[0].Player(0).Hand.Select(card => card.DefinitionId)));
++                Assert.That(states[1].Player(0).Life.Select(card => card.DefinitionId),
++                    Is.EqualTo(states[0].Player(0).Life.Select(card => card.DefinitionId)));
++                Assert.That(states[1].Player(0).Deck[0].DefinitionId, Is.EqualTo(UATutorialDeckOrder.Eva085));
++            }
++            finally { UnityEngine.Object.DestroyImmediate(deckJson); }
++        }
++
++        [UnityTest]
++        public IEnumerator ExitLoadsMainMenuAndDisposesOwner()
++        {
++            var loads = new List<string>();
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, loads.Add, _ => { });
++
++            Invoke(owner, "ExitToMainMenu");
++            yield return null;
++
++            Assert.That(loads, Is.EqualTo(new[] { "UA Main Menu" }));
++            Assert.That(owner == null, Is.True);
++        }
++
++        [Test]
++        public void StartAfterExitDoesNotPrepareOrLoadBattle()
++        {
++            var loads = new List<string>();
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, loads.Add, _ => { });
++            Invoke(owner, "ExitToMainMenu");
++            Invoke(owner, "Start");
++            Invoke(owner, "RestartTutorial");
++            Assert.That(loads, Is.EqualTo(new[] { "UA Main Menu" }));
++        }
++
++        [Test]
++        public void RestartFailureClearsPreviousSetupAndHost()
++        {
++            var loads = new List<string>();
++            Component owner = CreateOwner();
++            bool valid = true;
++            Configure(owner, () => valid ? Deck() : null, Restrictions, loads.Add, _ => { });
++            Invoke(owner, "Start");
++            valid = false;
++            Invoke(owner, "RestartTutorial");
++            Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone" }));
++            Assert.That(GetField(owner, "state"), Is.Null);
++            Assert.That(GetField(owner, "host"), Is.Null);
++        }
++
++        [UnityTest]
++        public IEnumerator BattleLoadReplacesAuthorityAndRestartDisposesHost()
++        {
++            var loads = new List<string>();
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, loads.Add, _ => { });
++            Invoke(owner, "Start");
++            var root = Track(new GameObject("Tutorial battle binding"));
++            var input = root.AddComponent<UAInputCommandAdapter>();
++            var effects = root.AddComponent<UAEffectSessionPresenter>();
++            root.AddComponent<UABattlePresenter>();
++            var inMemory = root.AddComponent<UAInMemoryMatchHost>();
++            Scene battle = SceneManager.CreateScene("UA Battle Zone");
++            AsyncOperation unload = null;
++            try
++            {
++                Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                var host = (UATutorialMatchHost)GetField(owner, "host");
++                Assert.That(host, Is.Not.Null);
++                Assert.That(inMemory.enabled, Is.False);
++                Assert.That(input.LocalPlayer, Is.EqualTo(new PlayerId(0)));
++                Assert.That(input.CurrentSnapshot, Is.SameAs(host.LastSnapshot));
++                host.ContinueLesson();
++                host.ContinueLesson();
++                Assert.That(input.InputEnabled, Is.True);
++                Invoke(owner, "RestartTutorial");
++                Assert.That(GetField(owner, "host"), Is.Null);
++                Assert.That(input.InputEnabled, Is.False);
++                Assert.That(effects.InteractionEnabled, Is.False);
++                Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone" }));
++                Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                Assert.That(GetField(owner, "host"), Is.Not.Null);
++                Invoke(owner, "ExitToMainMenu");
++                Invoke(owner, "ExitToMainMenu");
++                Assert.That(GetField(owner, "host"), Is.Null);
++                Assert.That(input.InputEnabled, Is.False);
++                Assert.That(effects.InteractionEnabled, Is.False);
++                Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone", "UA Main Menu" }));
++            }
++            finally { unload = SceneManager.UnloadSceneAsync(battle); }
++            yield return unload;
++        }
++
++        [UnityTest]
++        public IEnumerator MissingBattlePresentersDisableAuthorityAndClearDisposedHost()
++        {
++            Component owner = CreateOwner();
++            Configure(owner, Deck, Restrictions, _ => { }, _ => { });
++            Invoke(owner, "Start");
++            var root = Track(new GameObject("Incomplete tutorial battle"));
++            var input = root.AddComponent<UAInputCommandAdapter>();
++            var effects = root.AddComponent<UAEffectSessionPresenter>();
++            var presenter = root.AddComponent<UABattlePresenter>();
++            var inMemory = root.AddComponent<UAInMemoryMatchHost>();
++            Scene battle = SceneManager.CreateScene("UA Battle Zone");
++            AsyncOperation unload = null;
++            try
++            {
++                Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                Assert.That(GetField(owner, "host"), Is.Not.Null);
++                UnityEngine.Object.DestroyImmediate(presenter);
++                UnityEngine.Object.DestroyImmediate(input);
++                UnityEngine.Object.DestroyImmediate(effects);
++                inMemory.enabled = true;
++                Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                Assert.That(GetField(owner, "host"), Is.Null);
++                Assert.That(inMemory.enabled, Is.False);
++            }
++            finally { unload = SceneManager.UnloadSceneAsync(battle); }
++            yield return unload;
++        }
++
++        [Test]
++        public void BootstrapShowsExactPreparingCopyAndBindsBackOnce()
++        {
++            var root = Track(new GameObject("Tutorial bootstrap UI"));
++            var ui = root.AddComponent<UATutorialBootstrapUI>();
++            var title = Track(new GameObject("Title", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
++            var message = Track(new GameObject("Message", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
++            var label = Track(new GameObject("Back label", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
++            var back = Track(new GameObject("Back", typeof(RectTransform), typeof(Button))).GetComponent<Button>();
++            SetField(ui, "titleText", title);
++            SetField(ui, "messageText", message);
++            SetField(ui, "backLabel", label);
++            SetField(ui, "backButton", back);
++            int clicks = 0;
++            ui.BindBack(() => clicks += 10);
++            ui.BindBack(() => clicks++);
++            ui.ShowPreparing();
++            Assert.That(title.text, Is.EqualTo("Preparing Tutorial"));
++            Assert.That(message.text, Is.EqualTo("Loading the fixed EVA lesson…"));
++            Assert.That(label.text, Is.EqualTo("Back"));
++            back.onClick.Invoke();
++            Assert.That(clicks, Is.EqualTo(1));
++            ui.ShowFailure(null);
++            Assert.That(message.text, Is.EqualTo("Tutorial could not be prepared."));
++        }
++
++        private Component CreateOwner()
++        {
++            var owner = (MonoBehaviour)Track(new GameObject("Tutorial owner")).AddComponent(
++                Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true));
++            owner.enabled = false;
++            return owner;
++        }
++
++        private static object GetField(object target, string name) =>
++            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
++                .GetValue(target);
++
++        private static void Configure(Component owner,
++            Func<EvaRedDeckDefinition> deck,
++            Func<CardUsageRestrictionPolicy> restrictions,
++            Action<string> loadScene, Action<MatchState> stateSink)
++        {
++            Invoke(owner, "ConfigureForTests", deck, restrictions, loadScene, stateSink);
++        }
++
++        private static object Invoke(Component owner, string name, params object[] args)
++        {
++            MethodInfo method = owner.GetType().GetMethod(name,
++                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
++            Assert.That(method, Is.Not.Null, name);
++            return method.Invoke(owner, args);
++        }
++
++        private static void SetField(object target, string name, object value)
++        {
++            FieldInfo field = target.GetType().GetField(name,
++                BindingFlags.Instance | BindingFlags.NonPublic);
++            Assert.That(field, Is.Not.Null, name);
++            field.SetValue(target, value);
++        }
++
++        private GameObject Track(GameObject value)
++        {
++            cleanup.Add(value);
++            return value;
++        }
++
++        private static CardUsageRestrictionPolicy Restrictions() =>
++            new(new Dictionary<string, int>());
++
++        private static EvaRedDeckDefinition Deck()
++        {
++            var ids = new List<string>();
++            var catalog = new Dictionary<string, CardDefinition>();
++            string[] tutorialCards =
++            {
++                UATutorialDeckOrder.Eva069, UATutorialDeckOrder.Eva069,
++                UATutorialDeckOrder.Eva071, UATutorialDeckOrder.Eva074,
++                UATutorialDeckOrder.Eva080, UATutorialDeckOrder.Eva094,
++                UATutorialDeckOrder.Eva100, UATutorialDeckOrder.Eva084,
++                UATutorialDeckOrder.Eva075, UATutorialDeckOrder.Eva071,
++                UATutorialDeckOrder.Eva080, UATutorialDeckOrder.Eva094,
++                UATutorialDeckOrder.Eva105, UATutorialDeckOrder.Eva105, UATutorialDeckOrder.Eva070Promo,
++                UATutorialDeckOrder.Eva085, UATutorialDeckOrder.Eva074
++            };
++            foreach (string id in tutorialCards)
++            {
++                ids.Add(id);
++                catalog[id] = new CardDefinition(id, CardType.Character, 3000,
++                    0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",
++                    TriggerKind.Draw, string.Empty, Array.Empty<Keyword>(), "Test",
++                    null, 0, 1);
++            }
++            for (int number = 1; ids.Count < 50; number++)
++            {
++                string id = $"UA44BT/EVA-1-{number:000}C";
++                if (catalog.ContainsKey(id)) continue;
++                ids.AddRange(Enumerable.Repeat(id, Math.Min(2, 50 - ids.Count)));
++                catalog[id] = new CardDefinition(id, CardType.Character, 3000,
++                    0, EnergyRequirement.None, EnergyRequirement.None, "-", "-",
++                    TriggerKind.Draw, string.Empty, Array.Empty<Keyword>(), "Test",
++                    null, 0, 1);
++            }
++            return new EvaRedDeckDefinition(ids, catalog, "tutorial-test");
++        }
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs.meta b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs.meta
+new file mode 100644
+index 00000000..ba2bfe49
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs.meta
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: ca2bf8b29c79468ba122604f65f5a979
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData: 
++  assetBundleName: 
++  assetBundleVariant: 

@@ -1,0 +1,249 @@
+### Task 1：以 TDD 建立纯快照 Draw Planner
+
+**Files:**
+- Create: `Assets/Script/Network/Presentation/UADrawAnimationPlanner.cs`
+- Modify: `Assets/Script/Network/Presentation/UACombatAnimationController.cs:11-45`
+- Modify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Test: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+**Interfaces:**
+- Consumes: `PlayerSnapshot`, `PlayerStateSnapshot.Deck.Count`, `PlayerStateSnapshot.Hand.Cards`, `CardSnapshot.InstanceId`, `CardSnapshot.BackToken`、`CardSnapshot.Slot`。
+- Produces: `UADrawAnimationPlanner.Build(PlayerSnapshot previous, PlayerSnapshot current, PlayerId viewer) -> IReadOnlyList<UACombatAnimationCue>`。
+- Produces: Draw cue 的 `DestinationKey` 与 `RevealDestinationFace`，供 Task 2 与 Task 3 使用。
+
+- [ ] **Step 1：添加会失败的 Planner 测试**
+
+在 `UACombatAnimationTests` 中加入以下四类测试，并在测试文件底部加入独立的 `DrawSnapshot`、`DrawPlayer`、`HandCard` helper，避免改动现有战斗 helper 的参数顺序：
+
+```csharp
+[Test]
+public void LocalDeckDecreaseAndNewHandCardProducesFaceUpDrawCue()
+{
+    CardSnapshot existing = HandCard("old", null, 0, 0);
+    CardSnapshot drawn = HandCard("drawn", null, 0, 1);
+    PlayerSnapshot before = DrawSnapshot(1,
+        DrawPlayer(0, 20, existing), DrawPlayer(1, 20));
+    PlayerSnapshot after = DrawSnapshot(2,
+        DrawPlayer(0, 19, existing, drawn), DrawPlayer(1, 20));
+
+    UACombatAnimationCue cue = UADrawAnimationPlanner.Build(
+        before, after, new PlayerId(0)).Single();
+
+    Assert.That(cue.Type, Is.EqualTo(UACombatAnimationCueType.Draw));
+    Assert.That(cue.SourceKeys,
+        Is.EqualTo(new[] { "deck-back:0", "instance:drawn" }));
+    Assert.That(cue.DestinationKey, Is.EqualTo("instance:drawn"));
+    Assert.That(cue.RevealDestinationFace, Is.True);
+}
+
+[Test]
+public void OpponentMultiDrawUsesBackTokensInSlotOrder()
+{
+    CardSnapshot second = HandCard(null, "new-b", 1, 2);
+    CardSnapshot first = HandCard(null, "new-a", 1, 1);
+    PlayerSnapshot before = DrawSnapshot(4,
+        DrawPlayer(0, 20), DrawPlayer(1, 20));
+    PlayerSnapshot after = DrawSnapshot(5,
+        DrawPlayer(0, 20), DrawPlayer(1, 18, second, first));
+
+    UACombatAnimationCue[] cues = UADrawAnimationPlanner.Build(
+        before, after, new PlayerId(0)).ToArray();
+
+    Assert.That(cues.Select(item => item.DestinationKey),
+        Is.EqualTo(new[] { "back:new-a", "back:new-b" }));
+    Assert.That(cues.All(item => !item.RevealDestinationFace), Is.True);
+}
+
+[Test]
+public void MulliganAndOtherZoneReturnDoNotProduceDrawCues()
+{
+    CardSnapshot returned = HandCard("returned", null, 0, 0);
+    PlayerSnapshot mulliganBefore = DrawSnapshot(1,
+        DrawPlayer(0, 20), DrawPlayer(1, 20),
+        new PendingDecisionSnapshot(DecisionKind.Mulligan, new PlayerId(0)));
+    PlayerSnapshot mulliganAfter = DrawSnapshot(2,
+        DrawPlayer(0, 13, returned), DrawPlayer(1, 20),
+        new PendingDecisionSnapshot(DecisionKind.Mulligan, new PlayerId(1)));
+    Assert.That(UADrawAnimationPlanner.Build(mulliganBefore,
+        mulliganAfter, new PlayerId(0)), Is.Empty);
+
+    PlayerStateSnapshot zoneBefore = DrawPlayer(0, 20,
+        outside: new ZoneSnapshot(1, new[] { returned }));
+    PlayerSnapshot returnBefore = DrawSnapshot(3, zoneBefore,
+        DrawPlayer(1, 20));
+    PlayerSnapshot returnAfter = DrawSnapshot(4,
+        DrawPlayer(0, 19, returned), DrawPlayer(1, 20));
+    Assert.That(UADrawAnimationPlanner.Build(returnBefore,
+        returnAfter, new PlayerId(0)), Is.Empty);
+}
+
+[Test]
+public void FirstRecoveryEquivalentOrInvalidSnapshotProducesNoDrawCue()
+{
+    PlayerSnapshot snapshot = DrawSnapshot(2,
+        DrawPlayer(0, 19, HandCard("drawn", null, 0, 0)),
+        DrawPlayer(1, 20));
+    Assert.That(UADrawAnimationPlanner.Build(null, snapshot,
+        new PlayerId(0)), Is.Empty);
+    Assert.That(UADrawAnimationPlanner.Build(snapshot, snapshot,
+        new PlayerId(0)), Is.Empty);
+    Assert.That(UADrawAnimationPlanner.Build(snapshot,
+        DrawSnapshot(3, DrawPlayer(0, 18), DrawPlayer(1, 20),
+            matchId: "other-match"), new PlayerId(0)), Is.Empty);
+}
+```
+
+- [ ] **Step 2：运行测试并确认 RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 因 `UADrawAnimationPlanner`、`Draw` cue 和新 cue 属性尚不存在而编译失败；失败范围只能来自本任务的新测试。
+
+- [ ] **Step 3：扩展 cue 数据但保持既有调用兼容**
+
+在 `UACombatAnimationController.cs` 中完整替换 enum 和 cue 构造器定义；新增参数放在末尾，既有 Attack/Block/LifeDamage 调用无需修改：
+
+```csharp
+internal enum UACombatAnimationCueType
+{
+    Attack,
+    Block,
+    LifeDamage,
+    Draw
+}
+
+internal sealed class UACombatAnimationCue
+{
+    internal UACombatAnimationCue(
+        UACombatAnimationCueType type,
+        PlayerId attackingPlayer,
+        PlayerId defendingPlayer,
+        IEnumerable<string> sourceKeys,
+        string defeatedKey = null,
+        string destinationKey = null,
+        bool revealDestinationFace = false)
+    {
+        Type = type;
+        AttackingPlayer = attackingPlayer;
+        DefendingPlayer = defendingPlayer;
+        SourceKeys = new ReadOnlyCollection<string>((sourceKeys ??
+            Enumerable.Empty<string>()).Where(key =>
+                !string.IsNullOrWhiteSpace(key)).Distinct(
+                StringComparer.Ordinal).ToArray());
+        DefeatedKey = defeatedKey;
+        DestinationKey = destinationKey;
+        RevealDestinationFace = revealDestinationFace;
+    }
+
+    internal UACombatAnimationCueType Type { get; }
+    internal PlayerId AttackingPlayer { get; }
+    internal PlayerId DefendingPlayer { get; }
+    internal IReadOnlyList<string> SourceKeys { get; }
+    internal string DefeatedKey { get; }
+    internal string DestinationKey { get; }
+    internal bool RevealDestinationFace { get; }
+}
+```
+
+- [ ] **Step 4：实现纯快照 Planner**
+
+创建 `UADrawAnimationPlanner.cs`。实现必须排除前一快照已存在于 Hand、Life、RevealedLife、FrontLine、EnergyLine、Outside 或 Removed 的卡，只让真正从隐藏牌库进入手牌的新增键参与计数：
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FYP.UA.MatchCore;
+
+internal static class UADrawAnimationPlanner
+{
+    internal static IReadOnlyList<UACombatAnimationCue> Build(
+        PlayerSnapshot previous,
+        PlayerSnapshot current,
+        PlayerId viewer)
+    {
+        var cues = new List<UACombatAnimationCue>();
+        if (previous == null || current == null ||
+            !string.Equals(previous.MatchId, current.MatchId,
+                StringComparison.Ordinal) ||
+            current.Revision <= previous.Revision ||
+            IsMulligan(previous) || IsMulligan(current))
+        {
+            return cues;
+        }
+
+        foreach (PlayerStateSnapshot next in current.Players
+                     .OrderBy(player => player.Id.Value))
+        {
+            PlayerStateSnapshot old = previous.Players.FirstOrDefault(
+                player => player.Id.Value == next.Id.Value);
+            if (old == null)
+                continue;
+            int drawCount = old.Deck.Count - next.Deck.Count;
+            if (drawCount <= 0)
+                continue;
+
+            var knownHand = new HashSet<string>(old.Hand.Cards
+                .Select(CardKey).Where(key => key != null),
+                StringComparer.Ordinal);
+            var knownOtherZones = new HashSet<string>(OtherZoneCards(old)
+                .Select(CardKey).Where(key => key != null),
+                StringComparer.Ordinal);
+            CardSnapshot[] drawn = next.Hand.Cards
+                .Where(card => CardKey(card) is string key &&
+                    !knownHand.Contains(key) && !knownOtherZones.Contains(key))
+                .OrderBy(card => card.Slot)
+                .Take(drawCount)
+                .ToArray();
+
+            foreach (CardSnapshot card in drawn)
+            {
+                string destinationKey = CardKey(card);
+                string deckKey = "deck-back:" + next.Id.Value;
+                cues.Add(new UACombatAnimationCue(
+                    UACombatAnimationCueType.Draw,
+                    next.Id,
+                    next.Id,
+                    new[] { deckKey, destinationKey },
+                    destinationKey: destinationKey,
+                    revealDestinationFace: next.Id.Value == viewer.Value));
+            }
+        }
+        return cues;
+    }
+
+    private static bool IsMulligan(PlayerSnapshot snapshot) =>
+        snapshot.PendingDecision?.Kind == DecisionKind.Mulligan;
+
+    private static IEnumerable<CardSnapshot> OtherZoneCards(
+        PlayerStateSnapshot player) =>
+        player.Life.Cards.Concat(player.RevealedLife.Cards)
+            .Concat(player.FrontLine.Cards).Concat(player.EnergyLine.Cards)
+            .Concat(player.Outside.Cards).Concat(player.Removed.Cards);
+
+    private static string CardKey(CardSnapshot card)
+    {
+        if (card == null)
+            return null;
+        if (!string.IsNullOrWhiteSpace(card.InstanceId))
+            return "instance:" + card.InstanceId;
+        return string.IsNullOrWhiteSpace(card.BackToken)
+            ? null
+            : "back:" + card.BackToken;
+    }
+}
+```
+
+- [ ] **Step 5：运行测试并确认 GREEN，随后提交 Task 1**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+git diff --check
+git add -- Assets/Script/Network/Presentation/UADrawAnimationPlanner.cs Assets/Script/Network/Presentation/UADrawAnimationPlanner.cs.meta Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs
+git commit -m "feat: plan authoritative draw animation cues"
+```
+
+Expected: 完整 Networking PlayMode 测试 0 failed；提交不包含测试 XML 或无关文件。
+

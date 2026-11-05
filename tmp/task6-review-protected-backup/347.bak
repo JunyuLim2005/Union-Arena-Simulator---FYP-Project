@@ -1,0 +1,1177 @@
+# Review package: b36a0874..d34c7a22
+
+## Commits
+d34c7a22 fix: handle Unity fake-null audio sources
+4b2d5385 fix: accept safely converged card resolutions
+2538602c docs: define safe resolution convergence
+696f6d05 feat: play authoritative UA battle audio
+
+## Files changed
+ Assets/Resources/UA-Cards/card_identity.py         | 32 ++++++--
+ Assets/Scenes/UA/UA Battle Zone.unity              | 20 +++++
+ .../Editor/Tests/UANetworkSceneBuilderTests.cs     | 46 ++++++++++-
+ Assets/Script/Editor/UANetworkSceneBuilder.cs      | 36 ++++++++
+ .../Presentation/UABattleAudioController.cs        | 12 ++-
+ .../Network/Presentation/UABattlePresenter.cs      | 31 ++++++-
+ Assets/Tests/PlayMode/UABattleAudioTests.cs        |  5 ++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 95 ++++++++++++++++++++++
+ Tests/UAData/test_card_identity.py                 | 89 ++++++++++++++++++++
+ Tests/UAData/test_download_images.py               | 12 ++-
+ ...canonical-card-identity-and-crawl-validation.md | 18 ++++
+ ...al-card-identity-and-crawl-validation-design.md |  2 +
+ 12 files changed, 381 insertions(+), 17 deletions(-)
+
+## Diff
+diff --git a/Assets/Resources/UA-Cards/card_identity.py b/Assets/Resources/UA-Cards/card_identity.py
+index 6da5a3cc..006ce7cf 100644
+--- a/Assets/Resources/UA-Cards/card_identity.py
++++ b/Assets/Resources/UA-Cards/card_identity.py
+@@ -323,28 +323,48 @@ def synchronize_cards(cards, resolutions):
+     validated_resolutions = _validate_resolutions(resolutions)
+     conflicts = find_conflicts(validated_cards)
+     conflict_by_key = {
+         conflict["CanonicalKey"]: conflict
+         for conflict in conflicts
+     }
+     resolution_by_key = {
+         resolution["CanonicalKey"]: resolution
+         for resolution in validated_resolutions
+     }
++    raw_groups = _groups(validated_cards)
+     issues = []
+ 
+     for key in sorted(set(resolution_by_key) - set(conflict_by_key)):
+-        issues.append(_issue(
+-            "Resolution is stale because the raw group no longer has "
+-            "the reviewed conflicts.",
+-            key,
+-        ))
++        resolution = resolution_by_key[key]
++        group = raw_groups.get(key, [])
++        members_match = (
++            [card["CardId"] for card in group] == resolution["Members"]
++        )
++        values_match = members_match and all(
++            _expected_matches(
++                field,
++                resolution["FieldOverrides"].get(
++                    field,
++                    snapshots[resolution["AuthoritativeCardId"]],
++                ),
++                _raw(card, field),
++            )
++            for field, snapshots in resolution["ExpectedConflicts"].items()
++            for card in group
++        )
++        if not values_match:
++            issues.append(_issue(
++                "Resolution is stale because the raw group no longer has "
++                "the reviewed conflicts and did not converge exactly to "
++                "the approved values.",
++                key,
++            ))
+ 
+     for key, conflict in sorted(conflict_by_key.items()):
+         resolution = resolution_by_key.get(key)
+         if resolution is None:
+             issues.append(_issue(
+                 "Conflict has no persistent resolution.",
+                 key,
+                 conflict,
+             ))
+             continue
+@@ -361,21 +381,21 @@ def synchronize_cards(cards, resolutions):
+             issues.append(_issue(
+                 "Resolution does not cover exactly the current conflict fields.",
+                 key,
+                 conflict,
+             ))
+             continue
+ 
+         stale = False
+         group_by_id = {
+             card["CardId"]: card
+-            for card in _groups(validated_cards)[key]
++            for card in raw_groups[key]
+         }
+         for field, snapshots in resolution["ExpectedConflicts"].items():
+             for member, expected in snapshots.items():
+                 if not _expected_matches(
+                     field,
+                     expected,
+                     _raw(group_by_id[member], field),
+                 ):
+                     stale = True
+                     break
+diff --git a/Assets/Scenes/UA/UA Battle Zone.unity b/Assets/Scenes/UA/UA Battle Zone.unity
+index 18b2e8d7..08d79eb8 100644
+--- a/Assets/Scenes/UA/UA Battle Zone.unity	
++++ b/Assets/Scenes/UA/UA Battle Zone.unity	
+@@ -6815,20 +6815,21 @@ GameObject:
+   - component: {fileID: 1195515411}
+   - component: {fileID: 1195515412}
+   - component: {fileID: 1195515413}
+   - component: {fileID: 1195515414}
+   - component: {fileID: 1195515415}
+   - component: {fileID: 1195515416}
+   - component: {fileID: 1195515417}
+   - component: {fileID: 1195515418}
+   - component: {fileID: 1195515419}
+   - component: {fileID: 1195515421}
++  - component: {fileID: 1195515422}
+   m_Layer: 0
+   m_Name: UABattleManager
+   m_TagString: Untagged
+   m_Icon: {fileID: 0}
+   m_NavMeshLayer: 0
+   m_StaticEditorFlags: 0
+   m_IsActive: 1
+ --- !u!114 &1195515409
+ MonoBehaviour:
+   m_ObjectHideFlags: 0
+@@ -7042,20 +7043,39 @@ MonoBehaviour:
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_GameObject: {fileID: 1195515408}
+   m_Enabled: 1
+   m_EditorHideFlags: 0
+   m_Script: {fileID: 11500000, guid: f3e135ef5e03465e8b879a28569ac1a4, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: Assembly-CSharp::UAAuthoritativeSelectionViewAdapter
+   modalUI: {fileID: 376464336}
++--- !u!114 &1195515422
++MonoBehaviour:
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_GameObject: {fileID: 1195515408}
++  m_Enabled: 1
++  m_EditorHideFlags: 0
++  m_Script: {fileID: 11500000, guid: d6548669c6abb3f4283e82888ee39fe5, type: 3}
++  m_Name: 
++  m_EditorClassIdentifier: FYP.UA.Presentation::UABattleAudioController
++  battleMusic: {fileID: 8300000, guid: 0bf84b32e1e76aa459c624701436eb39, type: 3}
++  drawCardSound: {fileID: 8300000, guid: ccccd8d818cbddc438bce53bbb3c7dfb, type: 3}
++  playCardSound: {fileID: 8300000, guid: 9871ab7f0ec55a34d9be4909436998cd, type: 3}
++  bgmVolume: 0.25
++  sfxVolume: 0.8
++  bgmSource: {fileID: 0}
++  sfxSource: {fileID: 0}
+ --- !u!1 &1201438436
+ GameObject:
+   m_ObjectHideFlags: 0
+   m_CorrespondingSourceObject: {fileID: 0}
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   serializedVersion: 6
+   m_Component:
+   - component: {fileID: 1201438437}
+   - component: {fileID: 1201438439}
+diff --git a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+index d4c48aa9..0e8db974 100644
+--- a/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs
+@@ -14,20 +14,50 @@ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine;
+ using UnityEngine.EventSystems;
+ using UnityEngine.SceneManagement;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.EditorTests
+ {
+     public sealed class UANetworkSceneBuilderTests
+     {
++        [Test]
++        public void BattleAudioBuilderRunsTwiceWithoutDuplicates()
++        {
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
++            FYP.UA.Editor.UANetworkSceneBuilder.EnsureBattleAudio();
++            Scene scene = EditorSceneManager.OpenScene(
++                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
++            UABattlePresenter presenter = scene.GetRootGameObjects()
++                .SelectMany(root => root.GetComponentsInChildren<
++                    UABattlePresenter>(true)).Single();
++            UABattleAudioController[] controllers = presenter.GetComponents<
++                UABattleAudioController>();
++            Assert.That(controllers, Has.Length.EqualTo(1));
++
++            var state = new SerializedObject(controllers[0]);
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "battleMusic").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/Battle/Slow Stride Loop.ogg"));
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "drawCardSound").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/SFX/draw.wav"));
++            Assert.That(AssetDatabase.GetAssetPath(state.FindProperty(
++                "playCardSound").objectReferenceValue),
++                Is.EqualTo("Assets/Audio/UA/SFX/playcard.wav"));
++            Assert.That(state.FindProperty("bgmVolume").floatValue,
++                Is.EqualTo(0.25f));
++            Assert.That(state.FindProperty("sfxVolume").floatValue,
++                Is.EqualTo(0.8f));
++        }
++
+         [Test]
+         public void BattleAudioAssetsUseRuntimeAppropriateImportModes()
+         {
+             const string bgmPath =
+                 "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
+             const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
+             const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
+ 
+             Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath), Is.Not.Null);
+             Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath), Is.Not.Null);
+@@ -194,21 +224,21 @@ namespace FYP.UA.EditorTests
+         [Test]
+         public void BattleSceneMatchesLocalMainExceptUiText()
+         {
+             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+             string scenePath = CardContentBuildSceneOrder.BattleScenePath;
+             string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
+             string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
+ 
+             Assert.That(WithoutUiTextOrThemeBackground(workingScene),
+                 Is.EqualTo(WithoutUiTextOrThemeBackground(localMainScene)),
+-                "Battle UI must match the local main ref except m_text/m_Text values.");
++                "Battle UI must match local main except text, theme, and battle audio.");
+         }
+ 
+         [Test]
+         public void BattleSceneHasAccurateEnglishDefaultsWithoutPlaceholders()
+         {
+             Scene scene = EditorSceneManager.OpenScene(
+                 CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
+             string[] copy = scene.GetRootGameObjects().SelectMany(root =>
+                     root.GetComponentsInChildren<TMP_Text>(true))
+                 .Select(text => text.text)
+@@ -427,22 +457,32 @@ namespace FYP.UA.EditorTests
+                 string error = process.StandardError.ReadToEnd();
+                 process.WaitForExit();
+                 Assert.That(process.ExitCode, Is.Zero,
+                     "Unable to read local main Battle Scene: " + error);
+                 return output;
+             }
+         }
+ 
+         private static string WithoutUiTextOrThemeBackground(string yaml)
+         {
+-            string[] lines = yaml.Replace("\r\n", "\n").Replace('\r', '\n')
+-                .Split('\n');
++            yaml = yaml.Replace("\r\n", "\n").Replace('\r', '\n');
++            // Audio wiring is validated separately; it does not alter authored UI.
++            foreach (string block in yaml.Split(new[] { "--- !u!" },
++                         StringSplitOptions.None).Where(block => block.Contains(
++                         "guid: d6548669c6abb3f4283e82888ee39fe5")))
++            {
++                string fileId = block.Split('\n')[0].Split('&')[1];
++                yaml = yaml.Replace("--- !u!" + block, string.Empty)
++                    .Replace("  - component: {fileID: " + fileId + "}\n",
++                        string.Empty);
++            }
++            string[] lines = yaml.Split('\n');
+             var result = new StringBuilder(yaml.Length);
+             int themeBackgroundCount = 0;
+             for (int index = 0; index < lines.Length; index++)
+             {
+                 string line = lines[index];
+                 string trimmed = line.TrimStart();
+                 if (trimmed.StartsWith("inputAdapter:",
+                         StringComparison.Ordinal) &&
+                     IsZonePanelBlock(lines, index))
+                     continue;
+diff --git a/Assets/Script/Editor/UANetworkSceneBuilder.cs b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+index ba687008..972b3d80 100644
+--- a/Assets/Script/Editor/UANetworkSceneBuilder.cs
++++ b/Assets/Script/Editor/UANetworkSceneBuilder.cs
+@@ -20,20 +20,56 @@ namespace FYP.UA.Editor
+             "Assets/TextMesh Pro/Fonts/SimHei.ttf";
+         private const string UiTmpFontPath =
+             "Assets/TextMesh Pro/Fonts/SimHei SDF.asset";
+         private static readonly Color Background = Hex("#090D16");
+         private static readonly Color Panel = Hex("#101827");
+         private static readonly Color Control = Hex("#172033");
+         private static readonly Color Accent = Hex("#C93636");
+         private static readonly Color PrimaryText = Hex("#F8FAFC");
+         private static readonly Color SecondaryText = Hex("#94A3B8");
+ 
++        [MenuItem("FYP/UA/Ensure Battle Audio")]
++        public static void EnsureBattleAudio()
++        {
++            const string bgmPath =
++                "Assets/Audio/UA/Battle/Slow Stride Loop.ogg";
++            const string drawPath = "Assets/Audio/UA/SFX/draw.wav";
++            const string playPath = "Assets/Audio/UA/SFX/playcard.wav";
++            Scene scene = EditorSceneManager.OpenScene(
++                CardContentBuildSceneOrder.BattleScenePath, OpenSceneMode.Single);
++            UABattlePresenter presenter = scene.GetRootGameObjects()
++                .SelectMany(root => root.GetComponentsInChildren<
++                    UABattlePresenter>(true)).Single();
++            UABattleAudioController audio = presenter.GetComponent<
++                UABattleAudioController>() ??
++                presenter.gameObject.AddComponent<UABattleAudioController>();
++            AudioClip music = AssetDatabase.LoadAssetAtPath<AudioClip>(bgmPath);
++            AudioClip draw = AssetDatabase.LoadAssetAtPath<AudioClip>(drawPath);
++            AudioClip play = AssetDatabase.LoadAssetAtPath<AudioClip>(playPath);
++            if (music == null || draw == null || play == null)
++                throw new InvalidOperationException(
++                    "UA battle audio assets are missing from Assets/Audio/UA.");
++
++            var state = new SerializedObject(audio);
++            state.FindProperty("battleMusic").objectReferenceValue = music;
++            state.FindProperty("drawCardSound").objectReferenceValue = draw;
++            state.FindProperty("playCardSound").objectReferenceValue = play;
++            state.FindProperty("bgmVolume").floatValue = 0.25f;
++            state.FindProperty("sfxVolume").floatValue = 0.8f;
++            state.ApplyModifiedPropertiesWithoutUndo();
++            if (!EditorSceneManager.SaveScene(scene,
++                    CardContentBuildSceneOrder.BattleScenePath))
++                throw new InvalidOperationException(
++                    "Failed to save UA battle audio wiring.");
++            AssetDatabase.SaveAssets();
++        }
++
+         [MenuItem("FYP/UA/Build Network Bootstrap Scene")]
+         public static void Build()
+         {
+             Scene scene = EditorSceneManager.NewScene(
+                 NewSceneSetup.EmptyScene, NewSceneMode.Single);
+             Font font = AssetDatabase.LoadAssetAtPath<Font>(UiFontPath);
+             if (font == null)
+                 throw new InvalidOperationException(
+                     "NotoSansJP UI font was not found.");
+             TMP_FontAsset tmpFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+diff --git a/Assets/Script/Network/Presentation/UABattleAudioController.cs b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+index 0a24c7c5..283a5b1a 100644
+--- a/Assets/Script/Network/Presentation/UABattleAudioController.cs
++++ b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+@@ -19,22 +19,24 @@ public sealed class UABattleAudioController : MonoBehaviour
+     private void Awake() => EnsureSources();
+ 
+     private void OnEnable()
+     {
+         EnsureSources();
+         StartBattleMusic();
+     }
+ 
+     private void OnDisable()
+     {
+-        bgmSource?.Stop();
+-        sfxSource?.Stop();
++        if (bgmSource != null)
++            bgmSource.Stop();
++        if (sfxSource != null)
++            sfxSource.Stop();
+     }
+ 
+     internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
+     {
+         battleMusic = music;
+         drawCardSound = draw;
+         playCardSound = play;
+         EnsureSources();
+     }
+ 
+@@ -65,22 +67,24 @@ public sealed class UABattleAudioController : MonoBehaviour
+     }
+ 
+     internal void ResetPresentation()
+     {
+         DrawPlayCount = 0;
+         CardPlayCount = 0;
+     }
+ 
+     private void EnsureSources()
+     {
+-        bgmSource ??= gameObject.AddComponent<AudioSource>();
+-        sfxSource ??= gameObject.AddComponent<AudioSource>();
++        if (bgmSource == null)
++            bgmSource = gameObject.AddComponent<AudioSource>();
++        if (sfxSource == null)
++            sfxSource = gameObject.AddComponent<AudioSource>();
+         bgmSource.playOnAwake = false;
+         bgmSource.loop = true;
+         bgmSource.spatialBlend = 0f;
+         bgmSource.volume = bgmVolume;
+         sfxSource.playOnAwake = false;
+         sfxSource.loop = false;
+         sfxSource.spatialBlend = 0f;
+         sfxSource.volume = sfxVolume;
+     }
+ 
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 84f208ea..4653ffd8 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -78,20 +78,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+         retirementVisualOwners = new();
+     private readonly Dictionary<CanvasGroup, UACombatPreparedSequence>
+         returnToDeckVisualOwners = new();
+     private readonly Dictionary<long, UAReturnToDeckEventBatch>
+         returnToDeckEvents = new();
+     private readonly HashSet<string> desiredVisualKeys = new(StringComparer.Ordinal);
+     private readonly Dictionary<GameObject, RectTransformGeometry>
+         normalRectTransformGeometries = new();
+     private readonly HashSet<GameObject> previewVisuals = new();
+     private readonly List<string> acceptedEventLines = new();
++    private readonly Dictionary<long, int> pendingPlayCardSounds = new();
+     private long snapshotRevision = -1;
+     private long eventRevision = -1;
+     private int eventIndex = -1;
+     private long declaredBlockEventRevision = -1;
+     private long characterPlayedEventRevision = -1;
+     private long raidPerformedEventRevision = -1;
+     private string declaredBlockerInstanceId;
+     private string currentMatchId;
+     private PlayerSnapshot latestAcceptedSnapshot;
+     private bool recoveryInProgress;
+@@ -99,20 +100,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private bool canPassBlock;
+     private Button wiredPassBlockButton;
+     private UAInputCommandAdapter wiredInputAdapter;
+     private UAFieldCardActionMenu fieldActionMenu;
+     private UAYesNoConfirmationDialog blockDecisionDialog;
+     private UAYesNoConfirmationDialog extraDrawDialog;
+     private GameObject mulliganDialog;
+     private Button mulliganRedrawButton;
+     private Button mulliganKeepButton;
+     private UACombatAnimationController combatAnimation;
++    private UABattleAudioController battleAudio;
+     private UACombatPreparedSequence deferredTriggerSequence;
+     private UACombatPreparedSequence deferredDrawSequence;
+     private UACombatPreparedSequence deferredEntrySequence;
+     private UACombatPreparedSequence deferredBlockSequence;
+     private UACombatPreparedSequence deferredRetirementSequence;
+     private UACombatPreparedSequence deferredReturnToDeckSequence;
+     private readonly Dictionary<UACombatPreparedSequence, int> retirementCueProgress = new();
+     private readonly Dictionary<Transform, (GameObject Visual, UACombatPreparedSequence Owner,
+         string Key, PlayerId Player)>
+         retirementCuePreviews = new();
+@@ -125,20 +127,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+ 
+     internal bool AllowsInteraction => isActiveAndEnabled &&
+         !recoveryInProgress && !animationInteractionDeferred;
+ 
+     private void Awake()
+     {
+         combatAnimation = GetComponent<UACombatAnimationController>() ??
+             gameObject.AddComponent<UACombatAnimationController>();
++        battleAudio = GetComponent<UABattleAudioController>() ??
++            gameObject.AddComponent<UABattleAudioController>();
+         ConfigureCombatAnimation();
+         if (definitionArtResolverProvider != null)
+             definitionArtResolver =
+                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+         if (cardDetailPresenterProvider != null)
+             cardDetailPresenter =
+                 cardDetailPresenterProvider as IUACardDetailPresenter;
+         if (localZonePanelProvider != null)
+             localZonePanel =
+                 localZonePanelProvider as IUAAuthoritativeZonePanelView;
+@@ -302,20 +306,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     {
+         ApplySnapshot(snapshot, true);
+     }
+ 
+     private void ApplySnapshot(PlayerSnapshot snapshot, bool recovery)
+     {
+         if (snapshot == null)
+             throw new ArgumentNullException(nameof(snapshot));
+         if (recovery)
+         {
++            pendingPlayCardSounds.Clear();
++            battleAudio?.ResetPresentation();
+             animationInteractionDeferred = false;
+             ClearDeferredReturnToDeck();
+             ClearDeferredRetirement();
+             declaredBlockEventRevision = -1;
+             declaredBlockerInstanceId = null;
+             characterPlayedEventRevision = -1;
+             raidPerformedEventRevision = -1;
+             deferredEntrySequence = null;
+             deferredDrawSequence = null;
+             deferredTriggerSequence = null;
+@@ -536,20 +542,21 @@ public sealed class UABattlePresenter : MonoBehaviour
+             }
+             extraDrawDialog?.Hide();
+         }
+         else
+             UpdateExtraDrawDialog(snapshot);
+         effectSessionPresenter?.ApplySnapshot(
+             deferAnyPanel || !isActiveAndEnabled
+                 ? null : snapshot.PendingEffectSession,
+             new PlayerId(localPlayerSeat), snapshot);
+         latestAcceptedSnapshot = snapshot;
++        PlayPendingCardSounds(snapshot.Revision, recovery);
+         if (recovery)
+         {
+             effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
+             effectSessionPresenter?.ApplyRecoverySnapshot(
+                 isActiveAndEnabled ? snapshot.PendingEffectSession : null,
+                 new PlayerId(localPlayerSeat), snapshot);
+             inputAdapter?.SetInputEnabled(isActiveAndEnabled);
+         }
+         if (deferredReturnToDeckSequence == null)
+             UpdateZonePanels(snapshot);
+@@ -587,21 +594,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+                         () => CancelDeferredReturnToDeck(
+                             preparedReturnToDeck));
+                 if (preparedPresentation != null)
+                 {
+                     combatAnimation.Enqueue(preparedPresentation,
+                         () => CompleteDeferredPresentation(
+                             preparedPresentation, hiddenEntries, hiddenDrawCards),
+                         () => CancelDeferredPresentation(
+                             preparedPresentation, hiddenEntries, hiddenDrawCards),
+                         cue => CompletePresentationCue(preparedPresentation,
+-                            cue, hiddenEntries, hiddenDrawCards));
++                            cue, hiddenEntries, hiddenDrawCards),
++                        onCueStarted: cue => battleAudio?.PlayCue(cue));
+                 }
+             }
+             else
+             {
+                 CancelDeferredDamagePresentation(preparedAnimation,
+                     deferredRevealedLife, deferTriggerPanel);
+                 CancelDeferredRetirement(preparedRetirement);
+                 CancelDeferredReturnToDeck(preparedReturnToDeck);
+                 CancelDeferredPresentation(preparedPresentation,
+                     hiddenEntries, hiddenDrawCards);
+@@ -1185,20 +1193,22 @@ public sealed class UABattlePresenter : MonoBehaviour
+     private void PresentDeferredBlockPanel(UACombatPreparedSequence sequence)
+     {
+         if (deferredBlockSequence != sequence)
+             return;
+         deferredBlockSequence = null;
+         PresentLatestPanelsAfterAnimations();
+     }
+ 
+     private void ResetForNewMatch()
+     {
++        pendingPlayCardSounds.Clear();
++        battleAudio?.ResetPresentation();
+         animationInteractionDeferred = false;
+         ClearDeferredReturnToDeck();
+         ClearDeferredRetirement();
+         declaredBlockEventRevision = -1;
+         declaredBlockerInstanceId = null;
+         characterPlayedEventRevision = -1;
+         raidPerformedEventRevision = -1;
+         restoreAnimationPanelsOnEnable = false;
+         deferredEntrySequence = null;
+         deferredDrawSequence = null;
+@@ -1265,20 +1275,27 @@ public sealed class UABattlePresenter : MonoBehaviour
+         foreach (MatchEvent item in events
+             .Where(item => item != null)
+             .OrderBy(item => item.Revision)
+             .ThenBy(item => item.EventIndex))
+         {
+             if (item.Revision < eventRevision ||
+                 (item.Revision == eventRevision && item.EventIndex <= eventIndex))
+                 continue;
+             eventRevision = item.Revision;
+             eventIndex = item.EventIndex;
++            if (item.EventType == MatchEventType.CardPlayed &&
++                (string.Equals(item.Payload, "field", StringComparison.Ordinal) ||
++                 string.Equals(item.Payload, "event", StringComparison.Ordinal)))
++            {
++                pendingPlayCardSounds.TryGetValue(item.Revision, out int count);
++                pendingPlayCardSounds[item.Revision] = count + 1;
++            }
+             if (item.EventType == MatchEventType.BlockDeclared)
+             {
+                 declaredBlockEventRevision = item.Revision;
+                 declaredBlockerInstanceId = item.Payload;
+             }
+             if (item.EventType == MatchEventType.CardPlayed &&
+                 string.Equals(item.Payload, "character", StringComparison.Ordinal))
+                 characterPlayedEventRevision = item.Revision;
+             else if (item.EventType == MatchEventType.RaidPerformed)
+                 raidPerformedEventRevision = item.Revision;
+@@ -1301,20 +1318,32 @@ public sealed class UABattlePresenter : MonoBehaviour
+                         new UAReturnToDeckEventBatch(item.Revision, merged);
+                 }
+             }
+             acceptedEventLines.Add(
+                 $"{item.Revision}:{item.EventIndex} {item.EventType} " +
+                 item.Payload);
+         }
+         HideEventLog();
+     }
+ 
++    private void PlayPendingCardSounds(long revision, bool recovery)
++    {
++        pendingPlayCardSounds.TryGetValue(revision, out int count);
++        foreach (long old in pendingPlayCardSounds.Keys
++                     .Where(value => value <= revision).ToArray())
++            pendingPlayCardSounds.Remove(old);
++        if (recovery)
++            return;
++        for (int index = 0; index < count; index++)
++            battleAudio?.PlayCard();
++    }
++
+     private void HideEventLog()
+     {
+         SetText(eventLogText, string.Empty);
+         if (eventLogText is Component component)
+             component.gameObject.SetActive(false);
+         else if (eventLogText is GameObject gameObject)
+             gameObject.SetActive(false);
+     }
+ 
+     private void ReconcilePlayer(PlayerStateSnapshot player,
+diff --git a/Assets/Tests/PlayMode/UABattleAudioTests.cs b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+index 5821b70a..36ae102b 100644
+--- a/Assets/Tests/PlayMode/UABattleAudioTests.cs
++++ b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+@@ -15,30 +15,35 @@ namespace FYP.UA.Networking.Tests
+         {
+             var root = new GameObject("battle-audio");
+             root.SetActive(false);
+             AudioClip bgm = AudioClip.Create("bgm", 4410, 1, 44100, false);
+             AudioClip draw = AudioClip.Create("draw", 4410, 1, 44100, false);
+             AudioClip play = AudioClip.Create("play", 4410, 1, 44100, false);
+             try
+             {
+                 var controller = root.AddComponent<UABattleAudioController>();
+                 controller.ConfigureForTests(bgm, draw, play);
++                Object.DestroyImmediate(controller.BgmSource);
++                Object.DestroyImmediate(controller.SfxSource);
+                 root.SetActive(true);
+                 yield return null;
+ 
+                 Assert.That(controller.BgmSource, Is.Not.SameAs(controller.SfxSource));
+                 Assert.That(controller.BgmSource.clip, Is.SameAs(bgm));
+                 Assert.That(controller.BgmSource.loop, Is.True);
+                 Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
+                 Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
+                 Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
+                 Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
++                Object.DestroyImmediate(controller.BgmSource);
++                Object.DestroyImmediate(controller.SfxSource);
++                controller.enabled = false;
+             }
+             finally
+             {
+                 Object.Destroy(root);
+                 Object.Destroy(bgm);
+                 Object.Destroy(draw);
+                 Object.Destroy(play);
+             }
+         }
+ 
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index e6e86a41..12da026a 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -29,20 +29,93 @@ namespace FYP.UA.Networking.Tests
+         private void OnTransformParentChanged()
+         {
+             ChangeCount++;
+         }
+     }
+ 
+     public sealed class UABattlePresenterTests
+     {
+         private readonly List<UnityEngine.Object> cleanup = new();
+ 
++        [UnityTest]
++        public IEnumerator FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field"),
++                new MatchEvent(2, 1, MatchEventType.CardPlayed, "event")
++            });
++            Assert.That(audio.CardPlayCount, Is.Zero);
++
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            yield return null;
++            Assert.That(audio.CardPlayCount, Is.EqualTo(2));
++        }
++
++        [Test]
++        public void CharacterEventDoesNotBypassEntryCueOrDoublePlay()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            fixture.Presenter.ApplyEvents(new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "character")
++            });
++            Assert.That(audio.CardPlayCount, Is.Zero);
++        }
++
++        [Test]
++        public void RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            var events = new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
++            };
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero);
++
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.Zero,
++                "The already accepted revision must not be replayed at revision 3.");
++        }
++
++        [Test]
++        public void DuplicateFieldEventsAndSnapshotsPlayOnce()
++        {
++            PresenterFixture fixture = CreatePresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
++            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
++            var events = new[]
++            {
++                new MatchEvent(2, 0, MatchEventType.CardPlayed, "field")
++            };
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplyEvents(events);
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1)));
++            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1)));
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
++        }
++
+         [TearDown]
+         public void TearDown()
+         {
+             foreach (UnityEngine.Object item in cleanup)
+             {
+                 if (item != null)
+                     UnityEngine.Object.DestroyImmediate(item);
+             }
+             cleanup.Clear();
+         }
+@@ -1991,31 +2064,34 @@ namespace FYP.UA.Networking.Tests
+             Assert.That(Mathf.DeltaAngle(0f, first.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+             Assert.That(Mathf.DeltaAngle(0f, second.localEulerAngles.z),
+                 Is.EqualTo(-90f).Within(0.1f));
+         }
+ 
+         [UnityTest]
+         public IEnumerator DrawAnimationHidesNewLocalCardAndExtraDrawUntilCompletion()
+         {
+             PresenterFixture fixture = CreateDrawPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             UAYesNoConfirmationDialog dialog = UAYesNoConfirmationDialog.Create(
+                 fixture.Presenter.transform, "AP draw confirmation");
+             SetField(fixture.Presenter, "extraDrawDialog", dialog);
+             fixture.Presenter.ApplySnapshot(DrawSnapshot(1, 20, "old"));
+             fixture.Presenter.ApplySnapshot(DrawSnapshot(2, 19, "old", "drawn"));
+             CanvasGroup drawn = FindPresented(fixture.PlayerHand, "drawn")
+                 .GetComponent<CanvasGroup>();
+             UACombatAnimationController controller = fixture.Presenter
+                 .GetComponent<UACombatAnimationController>();
+ 
+             Assert.That(controller.IsPlaying, Is.True);
++            Assert.That(audio.DrawPlayCount, Is.EqualTo(1));
+             Assert.That(drawn.alpha, Is.Zero);
+             Assert.That(drawn.blocksRaycasts, Is.False);
+             Assert.That(drawn.interactable, Is.False);
+             Assert.That(dialog.gameObject.activeSelf, Is.False);
+ 
+             yield return new WaitForSecondsRealtime(1.7f);
+ 
+             Assert.That(controller.IsPlaying, Is.False);
+             Assert.That(drawn.alpha, Is.EqualTo(1f));
+             Assert.That(drawn.blocksRaycasts, Is.True);
+@@ -2508,67 +2584,74 @@ namespace FYP.UA.Networking.Tests
+                 ? GetField<Queue<UACombatPreparedSequence>>(controller, "queue").Single()
+                 : GetField<UACombatPreparedSequence>(controller, "current");
+             return (fixture, view, loader, face, placeholder, loaded,
+                 sequence.Cues.Single().Proxies.Single());
+         }
+ 
+         [UnityTest]
+         public IEnumerator CharacterEntryFinishesBeforeLatestEffectPanel()
+         {
+             PresenterFixture fixture = CreateEntryPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             RecordingEffectCardView view = BindDrawEffectView(fixture);
+             ApplyEntryBefore(fixture);
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(2, 1, MatchEventType.CardPlayed, "character")
+             });
+             fixture.Presenter.ApplySnapshot(EntryAfter(2, "stale"));
+             UACombatAnimationController controller = fixture.Presenter
+                 .GetComponent<UACombatAnimationController>();
+             Image face = EntryFace(fixture);
+             Assert.That(controller.IsPlaying, Is.True);
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+             Assert.That(face.enabled, Is.False);
+             Assert.That(view.IsOpen, Is.False);
+             Assert.That(GetField<long>(fixture.Presenter,
+                 "characterPlayedEventRevision"), Is.EqualTo(-1));
+             fixture.Presenter.ApplySnapshot(EntryAfter(3, "latest"));
+             Assert.That(face.enabled, Is.False);
+             Assert.That(view.IsOpen, Is.False);
+             yield return FinishEntryQueue(controller);
+             Assert.That(face.enabled, Is.True);
+             Assert.That(view.Request.SessionId, Is.EqualTo("latest"));
+             Assert.That(view.OpenCount, Is.EqualTo(1));
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+         }
+ 
+         [UnityTest]
+         public IEnumerator RaidEntryHidesOnlyTopFaceWhileBodyRemainsVisible()
+         {
+             PresenterFixture fixture = CreateEntryPresenterFixture();
++            UABattleAudioController audio = ConfigureAudio(
++                fixture.Presenter.GetComponent<UABattleAudioController>());
+             CardSnapshot body = EntryCard("body", CardZone.FrontLine);
+             fixture.Presenter.ApplySnapshot(Snapshot(1,
+                 Player(0, hand: Zone(EntryCard("entry", CardZone.Hand)),
+                     front: Zone(body)), Player(1)));
+             fixture.Presenter.ApplyEvents(new[]
+             {
+                 new MatchEvent(2, 1, MatchEventType.RaidPerformed, "entry")
+             });
+             fixture.Presenter.ApplySnapshot(Snapshot(2,
+                 Player(0, front: Zone(Card("entry", "DEF/entry", null, 0,
+                     CardZone.FrontLine, 0, raid: new[]
+                     {
+                         Layer("body", "DEF/body", null, 0),
+                         Layer("entry", "DEF/entry", null, 0)
+                     }, printedBP: 4000, currentBP: 4000))), Player(1)));
+             Transform root = FindPresented(fixture.PlayerFront, "entry");
+             Image face = root.Find("Front").GetComponent<Image>();
+             Image bodyFace = root.Find("RaidLayers/body/Front").GetComponent<Image>();
+             Assert.That(face.enabled, Is.False);
++            Assert.That(audio.CardPlayCount, Is.EqualTo(1));
+             Assert.That(root.gameObject.activeInHierarchy, Is.True);
+             Assert.That(root.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+             Assert.That(bodyFace.enabled, Is.True);
+             Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+             Assert.That(GetField<long>(fixture.Presenter,
+                 "raidPerformedEventRevision"), Is.EqualTo(-1));
+             yield return FinishEntryQueue(fixture.Presenter
+                 .GetComponent<UACombatAnimationController>());
+             Assert.That(face.enabled, Is.True);
+             Assert.That(bodyFace.gameObject.activeInHierarchy, Is.True);
+@@ -8856,24 +8939,36 @@ namespace FYP.UA.Networking.Tests
+ 
+             Type binderType = Type.GetType(
+                 "FYP.CardContent.CardArtBinder, FYP.CardContent.Runtime");
+             Assert.That(detail.GetComponent(binderType), Is.Not.Null,
+                 "Hover detail art must be bound asynchronously.");
+             Assert.That(effectText.text,
+                 Is.Not.Empty.And.Not.EqualTo("New Text"));
+             modalType.GetMethod("CloseAuthoritative").Invoke(modal, null);
+         }
+ 
++        private UABattleAudioController ConfigureAudio(UABattleAudioController audio)
++        {
++            AudioClip bgm = Track(AudioClip.Create("bgm", 32, 1, 8000, false));
++            AudioClip draw = Track(AudioClip.Create("draw", 32, 1, 8000, false));
++            AudioClip play = Track(AudioClip.Create("play", 32, 1, 8000, false));
++            audio.ConfigureForTests(bgm, draw, play);
++            audio.ResetPresentation();
++            return audio;
++        }
++
+         private PresenterFixture CreatePresenterFixture()
+         {
+             GameObject root = Track(new GameObject("PresenterFixture"));
++            root.AddComponent<UABattleAudioController>();
+             UABattlePresenter presenter = root.AddComponent<UABattlePresenter>();
++            SetField(presenter, "battleAudio", root.GetComponent<UABattleAudioController>());
+             PresenterFixture fixture = new PresenterFixture
+             {
+                 Presenter = presenter,
+                 PlayerHand = Child(root, "PlayerHand"),
+                 PlayerLife = Child(root, "PlayerLife"),
+                 PlayerRevealed = Child(root, "PlayerRevealed"),
+                 PlayerFront = Child(root, "PlayerFront", 4),
+                 PlayerEnergy = Child(root, "PlayerEnergy", 4),
+                 PlayerDeck = RectChild(root, "PlayerDeck"),
+                 PlayerOutside = RectChild(root, "PlayerOutside"),
+diff --git a/Tests/UAData/test_card_identity.py b/Tests/UAData/test_card_identity.py
+index 6abfa0e5..579c7d10 100644
+--- a/Tests/UAData/test_card_identity.py
++++ b/Tests/UAData/test_card_identity.py
+@@ -358,20 +358,109 @@ class ResolutionApplicationTests(unittest.TestCase):
+             overrides={"GeneratedEnergy": "紫1"},
+         )
+ 
+         synchronized = self.identity.synchronize_cards(cards, [resolution])
+ 
+         self.assertEqual(
+             {card["GeneratedEnergy"] for card in synchronized},
+             {"紫1"},
+         )
+ 
++    def test_reviewed_conflict_may_converge_to_authoritative_value(self):
++        reviewed = [
++            sample_card("UA01BT/TST-1-018C", TriggerEffect="Approved"),
++            sample_card("UAPR/TST-1-018C", TriggerEffect="Old"),
++        ]
++        resolution = resolution_for(
++            reviewed,
++            ["TriggerEffect"],
++            authority=reviewed[0]["CardId"],
++        )
++        converged = copy.deepcopy(reviewed)
++        converged[1]["TriggerEffect"] = "Approved"
++
++        synchronized = self.identity.synchronize_cards(
++            converged,
++            [resolution],
++        )
++
++        self.assertEqual(
++            {card["TriggerEffect"] for card in synchronized},
++            {"Approved"},
++        )
++
++    def test_reviewed_conflict_may_converge_to_override_value(self):
++        reviewed = [
++            sample_card("UA01BT/TST-1-019C", GeneratedEnergy="A"),
++            sample_card("UAPR/TST-1-019C", GeneratedEnergy="B"),
++        ]
++        resolution = resolution_for(
++            reviewed,
++            ["GeneratedEnergy"],
++            overrides={"GeneratedEnergy": "Approved"},
++        )
++        converged = copy.deepcopy(reviewed)
++        for card in converged:
++            card["GeneratedEnergy"] = "Approved"
++
++        synchronized = self.identity.synchronize_cards(
++            converged,
++            [resolution],
++        )
++
++        self.assertEqual(
++            {card["GeneratedEnergy"] for card in synchronized},
++            {"Approved"},
++        )
++
++    def test_reviewed_conflict_cannot_converge_to_unapproved_value(self):
++        reviewed = [
++            sample_card("UA01BT/TST-1-020C", Traits="Approved"),
++            sample_card("UAPR/TST-1-020C", Traits="Old"),
++        ]
++        resolution = resolution_for(reviewed, ["Traits"])
++        converged = copy.deepcopy(reviewed)
++        for card in converged:
++            card["Traits"] = "Old"
++
++        with self.assertRaisesRegex(
++            self.identity.CardIdentityValidationError,
++            "Resolution is stale",
++        ):
++            self.identity.synchronize_cards(converged, [resolution])
++
++    def test_converged_resolution_requires_exact_reviewed_members(self):
++        reviewed = [
++            sample_card("UA01BT/TST-1-021C", Traits="Approved"),
++            sample_card("UAPR/TST-1-021C", Traits="Old"),
++        ]
++        resolution = resolution_for(reviewed, ["Traits"])
++        converged = copy.deepcopy(reviewed)
++        for card in converged:
++            card["Traits"] = "Approved"
++        added = converged + [
++            sample_card("UA01ST/TST-1-021C", Traits="Approved"),
++        ]
++
++        for changed_members in (converged[:1], added):
++            with self.subTest(
++                members=[card["CardId"] for card in changed_members],
++            ):
++                with self.assertRaisesRegex(
++                    self.identity.CardIdentityValidationError,
++                    "Resolution is stale",
++                ):
++                    self.identity.synchronize_cards(
++                        changed_members,
++                        [resolution],
++                    )
++
+     def test_new_member_and_stale_non_text_value_invalidate_resolution(self):
+         cards = [
+             sample_card("UA01BT/TST-1-007C", Traits="A"),
+             sample_card("UAPR/TST-1-007C", Traits="B"),
+         ]
+         resolution = resolution_for(cards, ["Traits"])
+         new_member = sample_card("UA01ST/TST-1-007C", Traits="A")
+         stale_cards = copy.deepcopy(cards)
+         stale_cards[1]["Traits"] = "Changed"
+ 
+diff --git a/Tests/UAData/test_download_images.py b/Tests/UAData/test_download_images.py
+index c8a796de..bffe364a 100644
+--- a/Tests/UAData/test_download_images.py
++++ b/Tests/UAData/test_download_images.py
+@@ -661,35 +661,41 @@ class DownloaderFlowTests(unittest.TestCase):
+         self.assertTrue(all(
+             card["ImageUrl"].startswith("images/")
+             for card in unity
+         ))
+ 
+     def test_catalog_build_failures_preserve_both_target_files(self):
+         unknown_conflict = [
+             sample_card("UA01BT/TST-1-001C", Traits="A"),
+             sample_card("UAPR/TST-1-001C", Traits="B"),
+         ]
+-        stale_cards = [
++        reviewed_cards = [
+             sample_card("UA01BT/TST-1-001C", Traits="A"),
+-            sample_card("UAPR/TST-1-001C", Traits="A"),
++            sample_card("UAPR/TST-1-001C", Traits="B"),
+         ]
++        stale_cards = copy.deepcopy(reviewed_cards)
++        stale_cards[0]["Traits"] = "B"
+         duplicate = [
+             sample_card("UA01BT/TST-1-001C"),
+             sample_card("UA01BT/TST-1-001C"),
+         ]
+         collision = [
+             sample_card("SRC/A_B"),
+             sample_card("SRC_A/B"),
+         ]
+         cases = (
+             ("unknown", unknown_conflict, []),
+-            ("stale", stale_cards, [resolution_for(stale_cards, ["Traits"])]),
++            (
++                "stale",
++                stale_cards,
++                [resolution_for(reviewed_cards, ["Traits"])],
++            ),
+             ("duplicate", duplicate, []),
+             ("collision", collision, []),
+         )
+         for name, cards, resolutions in cases:
+             with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                 root = Path(directory)
+                 resolutions_path = root / "resolutions.json"
+                 resolutions_path.write_text(
+                     json.dumps(resolutions, ensure_ascii=False),
+                     encoding="utf-8",
+diff --git a/docs/superpowers/plans/2026-10-13-canonical-card-identity-and-crawl-validation.md b/docs/superpowers/plans/2026-10-13-canonical-card-identity-and-crawl-validation.md
+index 84346938..ce8131be 100644
+--- a/docs/superpowers/plans/2026-10-13-canonical-card-identity-and-crawl-validation.md
++++ b/docs/superpowers/plans/2026-10-13-canonical-card-identity-and-crawl-validation.md
+@@ -9,20 +9,21 @@
+ **技术栈：** Python 3 标准库、`unittest`、Unity 6.3、C# 9、Newtonsoft.Json（现有 Unity 包）、NUnit EditMode、Unity Test Framework PlayMode、PowerShell。
+ 
+ ## 全局约束
+ 
+ - `/` 前是发行来源；标准卡牌键只取第一个 `/` 后的本体编号，再移除尾部所有 `★` 和“数字之后的尾部英文字母稀有度”。
+ - `UA19BT/HIQ-1-AP01` 必须保持 `HIQ-1-AP01`；没有 `/`、空前缀、空本体、多余 `/` 或仅星号本体均明确失败，不做猜测。
+ - `CardId`、`ImageUrl` 是唯一印刷专属字段；其他当前与未来字段默认参与比较。
+ - 只有 `EffectText*` 和 `TriggerEffect` 使用格式归一化后比较；归一化不得改写显示文本。
+ - 决议根节点使用 JSON 数组。每项必须且只能包含 `CanonicalKey`、`Members`、`AuthoritativeCardId`、`ExpectedConflicts`、`FieldOverrides`、`Reason` 六个字段；缺失的卡牌字段在 `ExpectedConflicts` 中用 JSON `null` 表示。
+ - 决议的成员、字段和值快照必须完全匹配当前冲突；新增印刷版本、新字段或值变化都使旧决议失效。
++- 若原冲突已消失，仅当当前成员与 `Members` 完全相同，且每个 `ExpectedConflicts` 字段的所有成员都等于已批准最终值时接受；最终值取该字段的 `FieldOverrides`，没有 override 时取 `AuthoritativeCardId` 的审核快照。文本字段继续使用格式归一化比较。决议不删除，继续锁定成员与批准值。
+ - BT/EXBT 只是人工选择的候选来源，程序不得自动偏好。初始迁移按已确认规则人工录入：UAPR/DC/ST 与星级复刻通常跟随对应 BT/EXBT 的非星版本；`HTR-1-026` 强制 `CardType = フィールド`；`REZ-1-086` 强制 `GeneratedEnergy = 紫1`，不得复制 BT 的错误值 `0`。
+ - 同步时先复制权威记录的全部非印刷字段，再应用 `FieldOverrides`；每条记录自己的完整 `CardId` 与 `ImageUrl` 不得改变。
+ - 不引入第三方 Python 包、新数据库、自动选择“正确版本”的启发式或运行时网络请求。
+ - 保留所有无关未提交文件，尤其 `.plastic/`、`.superpowers/` 与 `BuildStaging/`；每次只暂存当前任务文件。
+ 
+ ---
+ 
+ ## 文件地图
+ 
+ - 新增 `Tests/UAData/card_identity_vectors.tsv`：Python 与 C# 共用的标准键有效/无效向量。
+@@ -430,10 +431,27 @@ git status --short
+ 逐项确认：没有修改牌组/快照/网络 DTO 的 CardId；没有把 ImageUrl 标准化；没有提交 `Logs/`、`.plastic/`、`.superpowers/` 或 `BuildStaging/`；决议文件是唯一持久化人工结论；BT 没有被程序硬编码为自动权威来源。
+ 
+ - [ ] **步骤 6：记录最终验收证据。** 交付说明必须包含：
+ 
+ ```text
+ UA44BT/EVA-1-070U 与 UAPR/EVA-1-070U 命中相同登场时规则，但保留各自完整 CardId。
+ HTR-1-026 的所有印刷版本输出 CardType=フィールド。
+ REZ-1-086 的所有印刷版本输出 GeneratedEnergy=紫1；BT 的 0 仍在 ExpectedConflicts/Reason 中作为爬取失误证据。
+ 新增印刷版本、字段或值变化会令旧决议过期，并在正式 JSON、Unity 构建及 GitHub Release 前失败。
+ ```
++
++### 任务 8：允许已审核冲突安全收敛
++
++**文件：**
++
++- 修改：`Tests/UAData/test_card_identity.py`
++- 修改：`Assets/Resources/UA-Cards/card_identity.py`
++
++- [ ] **步骤 1：写安全收敛红测试。** 覆盖：权威快照为 A、原始 A/B 后续变为 A/A 时成功；override 为 C、后续变为 C/C 时成功；后续变为 B/B 时失败；成员增加或减少时失败。
++
++- [ ] **步骤 2：运行聚焦红测试。** 确认成功案例因 `Resolution is stale because the raw group no longer has the reviewed conflicts.` 失败，而安全案例仍保持失败。
++
++- [ ] **步骤 3：实现最小判定。** 对没有出现在当前冲突表中的持久化决议，读取当前标准键分组；要求成员完全相同，并逐个 `ExpectedConflicts` 字段验证所有成员都匹配批准最终值。复用 `_expected_matches`，不新增另一套文本比较规则。任何条件不满足时保留明确的 stale-resolution 错误。
++
++- [ ] **步骤 4：运行聚焦测试、全部 UAData 测试和发布脚本测试。** 不执行真实爬取、图片下载、Unity 内容构建或 GitHub Release。
++
++- [ ] **步骤 5：使用 `CardContentPublish/.runs/stein_gate.crawl.json` 只读调用 `build_catalog_pair`。** 确认 11,043 条缓存可经过 AP 去重和持久化决议同步，不修改正式 JSON 与缓存文件。
+diff --git a/docs/superpowers/specs/2026-10-13-canonical-card-identity-and-crawl-validation-design.md b/docs/superpowers/specs/2026-10-13-canonical-card-identity-and-crawl-validation-design.md
+index af635e01..fd8285f6 100644
+--- a/docs/superpowers/specs/2026-10-13-canonical-card-identity-and-crawl-validation-design.md
++++ b/docs/superpowers/specs/2026-10-13-canonical-card-identity-and-crawl-validation-design.md
+@@ -116,20 +116,21 @@ Assets/CardContent/Editor/card-identity-resolutions.json
+ 
+ - `CanonicalKey` 必须唯一并与所有 `Members` 的计算结果一致。
+ - `Members` 必须完整、无重复，并使用 ordinal 排序后的固定顺序保存。
+ - `AuthoritativeCardId` 必须属于 `Members`。
+ - `ExpectedConflicts` 必须逐字段、逐成员保存人工审核时看到的原始值。非文本字段按原始值精确复核；文本字段由校验器重新计算格式归一化值后复核，纯格式变化不会使决议失效。
+ - 默认从权威记录复制玩法资料；`FieldOverrides` 只用于确实不能由单一来源正确表达的字段。
+ - `Reason` 必须为非空审计说明，明确记录爬取错误、官方勘误或人工核对依据。
+ - 未知 JSON 字段、重复键、缺少必填字段或类型错误均使校验失败。
+ - 已决议组出现新的印刷版本时，旧决议立即失效并要求重新确认。
+ - 已决议组出现新的冲突字段，或当前非文本原始值/文本格式归一化值与 `ExpectedConflicts` 所代表的已审核值不同时，旧决议立即失效。
++- 已决议组的原始冲突可以因官方资料更新而消失，但只有在成员集合与 `Members` 完全相同、每个原冲突字段的所有成员都收敛到已批准最终值、且组内不再有其他冲突时才接受。已批准最终值按“`FieldOverrides` 优先，否则取 `AuthoritativeCardId` 在 `ExpectedConflicts` 中的审核快照”计算，并沿用文本字段的格式归一化比较。决议必须继续保留，以锁定成员和批准值；成员变化、收敛到其他值或仍有新冲突都视为过期并阻止发布。
+ 
+ BT 版本可以作为冲突报告中的候选来源，但系统不得自动认定 BT 正确。`REZ-1-086` 是必须长期保留的反例。
+ 
+ ## 爬取与发布数据流
+ 
+ 完整数据流为：
+ 
+ ```text
+ 爬取所有官方卡牌到临时 cloud JSON
+   -> 校验基本 schema、完整 CardId 和图片 URL
+@@ -253,20 +254,21 @@ MatchCore 提供共享的 `UACardIdentity` 纯函数。`EvaRedRuleRegistry` 建
+ ## 测试策略
+ 
+ ### Python 爬虫测试
+ 
+ - BT、ST、DC、EX、UAPR 的标准键一致；
+ - C、U、R、SR、UR、PR、SP、OBC、PcR 等尾部标记被正确移除；
+ - 单星和多星被移除；
+ - `HIQ-1-AP01` 等 AP 编号保持不变；
+ - 缺少 `/`、空 ID 和异常格式明确失败；
+ - 新冲突、过期决议、新成员、缺少字段覆盖均失败；
++- 已审核冲突在相同成员间收敛到批准值时通过并保留决议；收敛到未批准值或成员增减时失败；
+ - 文本纯格式差异允许通过，语义差异失败；
+ - 失败时正式 JSON 字节保持不变。
+ 
+ ### MatchCore EditMode 测试
+ 
+ - 完整 CardId 精确匹配优先；
+ - 相同标准键的复刻、稀有度和异画版本共用规则；
+ - 同一标准键注册不同规则时构造失败；
+ - `UA44BT/EVA-1-070U` 与 `UAPR/EVA-1-070U` 均打开相同登场时效果；
+ - 两个版本均保留自己的完整 CardId；

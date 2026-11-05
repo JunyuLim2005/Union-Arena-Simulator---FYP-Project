@@ -1,0 +1,58 @@
+# 完整格挡动画 Task 1 报告
+
+## 实现内容
+
+- 将格挡演出拆为蓄力 0.7 秒、拦截 0.7 秒、冲击 0.7 秒、结果 0.6 秒、归位 0.3 秒，总计 3.0 秒。
+- 格挡有至少两个视觉代理时依次播放五阶段动作；指定失败卡牌时表现击退、旋转与淡出，没有指定失败卡牌时表现双方回撤。演出结束后清理代理。
+- 任意视觉代理缺失时保留 Block cue，以蓝色冲击、`BLOCK!` 标签和 3.0 秒等待作为可见 fallback；完成回调在演出结束后调用。
+- 新增完整视觉代理路径与缺失视觉代理 fallback 两条 PlayMode 回归测试，检查时长、标签、完成时序和代理清理。
+
+## RED
+
+命令：
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+第一次启动因 Unity Licensing Client 初始化超时而未运行测试；随后以沙箱外入口重跑同一命令并获得有效 RED。RED 结果为 467/469 通过、2 失败：
+
+```text
+FullBlockAnimationLastsAboutThreeSecondsAndDefersCompletion:
+Block resolution must remain deferred during the animation.
+Expected: False
+But was:  True
+
+MissingBlockVisualStillShowsThreeSecondFallback:
+Block cue must survive missing card visuals.
+Expected: not null
+But was: null
+```
+
+第一条因既有格挡演出在 1 秒时已经调用完成回调（旧总时长约 0.71 秒）；第二条因 `Prepare` 丢弃零代理 Block cue。均是目标功能缺失导致的断言失败，不是编译错误。RED 日志：`Logs/UnityTests-PlayMode-20261005T092453869Z.log`。
+
+## GREEN
+
+使用同一 PlayMode 命令验证完整 `FYP.UA.Networking.Tests`：
+
+```text
+Unity PlayMode tests passed: 469
+```
+
+结果：469 通过、0 失败。日志：`Logs/UnityTests-PlayMode-20261005T092830686Z.log`。
+
+## 改动文件
+
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+## 自检
+
+- 只将以上实现与测试文件纳入提交；本报告留在任务工作区，不提交。
+- 目标文件 `git diff --check` 无空白错误；人工检查 diff 确认仅包含格挡行为与对应测试。
+- 完整 PlayMode 套件全部通过。
+
+## 疑虑
+
+- Unity 首次启动遇到 Licensing Client 初始化超时；清理本轮卡住的 batchmode 进程后，按沙箱外入口重跑成功。最终 GREEN 结果完整。
+- 测试脚本会覆盖 `TestResults-PlayMode.xml`；控制端确认该文件此前的改动是基线运行输出，并负责提交前恢复，不纳入本次提交。

@@ -1,0 +1,84 @@
+### Task 8: 全量回归、真实 UGS 与中文验收记录
+
+**Files:**
+- Create: `docs/testing/ua-online-relay-demo-checklist.md`
+- Modify only when verification proves a defect: Tasks 1–7 already listed files
+
+**Interfaces:**
+- Consumes: 自动化、Unity Cloud Project、development environment、两个不同公网的 Windows Build。
+- Produces: 可复现证据；未执行的云端/实机项目不得写成通过。
+
+- [ ] **Step 1: 建立中文验收文件**
+
+```markdown
+# UA Online Relay 验收记录
+
+## 测试环境
+| 项目 | 实际值 |
+|---|---|
+| Git commit | 未执行 |
+| Unity | 6000.3.9f1 |
+| UGS Environment | development |
+| Host 网络 | 未执行 |
+| Client 网络 | 未执行 |
+
+## 自动化证据
+| 命令 | 结果 | 证据 |
+|---|---|---|
+| Networking PlayMode | 未执行 | TestResults-PlayMode.xml |
+| EditMode | 未执行 | TestResults-EditMode.xml |
+| Build Verifier | 未执行 | Logs 对应日志 |
+
+## 双公网验收
+| 场景 | 通过标准 | 结果 |
+|---|---|---|
+| 公开房间 | 显示房名、房主、1/2、状态、区域 | 未执行 |
+| Relay | 不输入 IP、不转发端口即可加入 | 未执行 |
+| 房间流程 | 牌组验证、Ready、进入 Battle Zone | 未执行 |
+| 权威对局 | 完成一局，Client 不产生权威 MatchState | 未执行 |
+| Client 重连 | 30 秒内恢复 Snapshot 与 EffectSession | 未执行 |
+| Host 断线 | 结束并回大厅，无 Host Migration | 未执行 |
+| 隐私 | UI、properties、日志无敏感值 | 未执行 |
+| LAN 回归 | UGS 不可用时完成一局 | 未执行 |
+```
+
+- [ ] **Step 2: 跑完整自动化**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildTwiceAndValidate'
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobbyTwiceAndValidate'
+```
+
+Expected: 四命令 exit 0，XML 无 failed test，builders/verifier 无 exception。把日期、commit、通过数和证据路径写入清单。
+
+- [ ] **Step 3: 配置 development 环境**
+
+连接专用 Unity Cloud Project，启用 Anonymous Authentication、Multiplayer Sessions 与 Relay，并选择 `development`。临时断开 Cloud Project 时 Online 显示中文配置错误，LAN 仍可进入。不得提交 Dashboard key、token 或 authentication cache。
+
+- [ ] **Step 4: 执行双公网实机验收**
+
+Host 建房 → Client 从列表加入 → 双方验证/Ready → 完成一局 → Client 30 秒内断网恢复 → Host 断线 → Client 回大厅 → 关闭 UGS 后完成一局 LAN。记录 build hash、网络类型、实际讯息与结果；没有两个公网环境则维持“未执行”，不能用同机 PlayMode 代替。
+
+- [ ] **Step 5: 扫描敏感资料**
+
+检查 Editor/Player logs 和 Session properties。公开 keys 只允许 `compatibility`、`status`、`region`、`hostName` 与 player `displayName`。发现 IP、Authentication token、Relay allocation/join code、重连 token、完整 cardIds 或隐藏卡身份即失败，修正后重跑全量回归。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'docs/testing/ua-online-relay-demo-checklist.md'
+git commit -m "docs: record online relay verification"
+```
+
+## 完成定义
+
+- 主菜单同时提供 LAN 与 Online，LAN 无需 UGS 即可运行。
+- Online 不输入/显示 IP；列表显示房名、房主、人数、状态与区域。
+- UGS 自动启动 NGO 后只 attach，不二次 start。
+- 建立/加入/离开/失败清理由 `UAOnlineSession` 串行处理，Online 不直接 shutdown NGO。
+- Host 在牌组握手后补发 reconnect grant；Online Client 恢复既有私有 Snapshot/EffectSession。
+- Host 断线结束房间，不发生 Host Migration。
+- 自动化全绿；真实 UGS/双公网只在实际执行后标记通过。
+- UI、公开资料与日志无 IP、Authentication token、Relay 凭据、重连 token、完整牌组或隐藏卡牌。

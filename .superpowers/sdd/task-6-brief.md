@@ -1,139 +1,121 @@
-### Task 6: Resume Individual Bundle Downloads from `.part`
+### Task 6: Spotlight, Coach Card, Hint, Pause, Recovery, and Summary
 
 **Files:**
-- Create: `Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs`
-- Create: `Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs.meta`
-- Modify: `Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs`
-- Create: `Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs`
-- Create: `Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs.meta`
-- Modify: `Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs`
-- Modify: `Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs`
+- Create: `Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs`
+- Create: `Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs`
+- Create: `Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs`
+- Modify: `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- Modify: `Assets/Script/UATutorialBootstrapRuntimeOwner.cs`
+- Create: `Assets/Tests/PlayMode/UATutorialOverlayUITests.cs`
 
 **Interfaces:**
-- Produces: `ResumableBundleDownload.DownloadAsync(CardBundleRecord, string stagingRoot, IProgress<CardDownloadProgress>, CancellationToken) -> Task<string>` returning a validated part path.
-- Consumes: injected `BundleRangeRequest` delegate for deterministic tests; production uses UnityWebRequest.
-- Changes: backend imports the validated part into Unity Cache and deletes it only after cache registration.
+- Produces: `UABattlePresenter.TryGetCardRect(string presentationKey, out RectTransform)`.
+- Produces: `UATutorialTargetResolver.Resolve(UATutorialViewState, UABattlePresenter)`.
+- Produces: `UATutorialOverlayUI.Render(UATutorialViewState, RectTransform target)`.
+- Produces: events `ContinueRequested`, `ResumeRequested`, `RetryRequested`, `RestartRequested`, `ExitRequested`, `PlayAgainRequested`.
 
-- [ ] **Step 1: Write failing pure EditMode resume tests**
+- [ ] **Step 1: Write failing UI behavior tests**
 
-Create a temporary staging directory and a fake `BundleRangeRequest`. Cover:
-
-```text
-no part                 -> offset 0, HTTP 200, validated file
-valid prefix            -> Range offset, HTTP 206, matching Content-Range
-Range request gets 200  -> discard appended full response, retry once at 0
-complete valid part     -> no request
-cancelled valid 206     -> retain bytes received after the original offset
-connection failure      -> retain appended bytes only with valid 206 range
-invalid Content-Range   -> delete contaminated part and fail
-oversized part          -> delete and fail integrity
-wrong final size/hash   -> delete and fail integrity
-progress                -> first report equals existing part length
-```
-
-Use exact expected bytes and SHA-256 rather than mocked hash functions.
-
-- [ ] **Step 2: Run the new fixture and verify RED**
-
-Run the EditMode command.
-
-Expected: `ResumableBundleDownload` and `BundleRangeRequest` do not exist.
-
-- [ ] **Step 3: Implement the resumable state machine**
-
-Create:
+Test exact requirements:
 
 ```csharp
-internal delegate Task<BundleRangeResponse> BundleRangeRequest(
-    string url,
-    string destination,
-    long offset,
-    IProgress<long> progress,
-    CancellationToken cancellationToken);
-
-internal sealed class BundleRangeResponse
+[UnityTest]
+public IEnumerator HintAppearsAfterSixSecondsWithoutValidAction()
 {
-    internal long StatusCode;
-    internal string ContentRange;
-    internal string Error;
-    internal bool Cancelled;
+    overlay.ConfigureClock(() => now);
+    overlay.Render(new UATutorialViewState(
+        lessonNumber: 3,
+        lessonCount: 8,
+        title: "AP and Energy",
+        body: "Play this card to your Energy Line.",
+        hint: "Need a hint? Look for the highlighted card.",
+        targetKind: UATutorialTargetKind.HandCard,
+        targetInstanceId: "p0-c0",
+        inputBlocked: false,
+        showContinue: false,
+        showRecovery: false,
+        showPause: false,
+        showSummary: false), target);
+    now = 5.9f;
+    overlay.Tick();
+    Assert.That(hint.gameObject.activeSelf, Is.False);
+    now = 6.0f;
+    overlay.Tick();
+    Assert.That(hint.text,
+        Is.EqualTo("Need a hint? Look for the highlighted card."));
+    yield return null;
 }
 ```
 
-Create the two Unity metadata files exactly as:
+Also test:
 
-```yaml
-# ResumableBundleDownload.cs.meta
-fileFormatVersion: 2
-guid: 32fae12610f34dd2be6d334216d874bd
+- four blockers surround but do not overlap the target rect;
+- click on any shaded blocker emits `Follow the highlighted step.` and no battle command;
+- `NotifyValidAction` resets the six-second timer;
+- system view blocks all battle input and shows `Opponent is taking a turn…`;
+- Escape opens exactly Resume／Restart／Exit;
+- recovery and fatal system error show the approved buttons;
+- Summary shows `Tutorial Complete`, `Play Again`, `Return to Main Menu`;
+- 1920×1080、1600×900 and 1280×720 keep coach card inside safe bounds.
 
-# ResumableBundleDownloadTests.cs.meta
-fileFormatVersion: 2
-guid: 9a6156be46c54530bbf63e84ef079cd1
-```
+- [ ] **Step 2: Run Networking PlayMode tests and verify RED**
 
-The deterministic part path is:
+Use the Task 4 PlayMode command.
 
-```csharp
-Path.Combine(stagingRoot,
-    record.Name + "." + record.Sha256 + ".part")
-```
+Expected: missing overlay and spotlight types.
 
-Before appending, record the original length. For offset requests, accept only
-`206` with `Content-Range: bytes <offset>-<end>/<SizeBytes>`. A `200` response
-at nonzero offset deletes the contaminated part and retries once at offset zero.
-On cancellation or transport error, retain newly written bytes only when the
-observed `206` range is valid; otherwise truncate to the original length. On a
-successful response, require exact final size and SHA-256. Delete invalid parts
-before returning an integrity exception.
+- [ ] **Step 3: Expose a read-only card Rect lookup**
 
-- [ ] **Step 4: Implement the UnityWebRequest transport**
-
-Use:
+Add to `UABattlePresenter` only:
 
 ```csharp
-var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET);
-if (offset > 0)
-    request.SetRequestHeader("Range", "bytes=" + offset + "-");
-request.downloadHandler = new DownloadHandlerFile(destination, offset > 0)
+public bool TryGetCardRect(string presentationKey, out RectTransform rect)
 {
-    removeFileOnAbort = false
-};
+    rect = null;
+    if (string.IsNullOrWhiteSpace(presentationKey) ||
+        !visuals.TryGetValue(presentationKey, out GameObject visual) ||
+        visual == null)
+        return false;
+    rect = visual.transform as RectTransform;
+    return rect != null;
+}
 ```
 
-Report `offset + request.downloadedBytes`. Capture `responseCode` and
-`Content-Range` before disposal, including cancellation/error paths. Do not add
-HEAD requests or parallel downloading.
+This method must not expose hidden identity or alter visual ownership.
 
-- [ ] **Step 5: Integrate staging and cache import**
+- [ ] **Step 4: Implement the four-panel spotlight**
 
-Replace random `.tmp` creation and `DownloadToFileAsync` with the new downloader.
-Keep the existing manifest metadata validation and `CachedAssetBundle` identity.
-After `ImportIntoCacheAsync`, require `Caching.IsVersionCached`; only then delete
-the part. Preserve old `*.tmp` sweeping but never sweep `*.part`.
+Convert the target world corners into the overlay root's local space. Position Left, Right, Top and Bottom blocker Images around the hole, expand the focus border by 8 px, and clamp the coach card to a 24 px safe margin. When target is null, stretch one blocker over the full screen and hide the border.
 
-If the bundle is already cached, report full progress and leave an unrelated
-stale part untouched; a later maintenance feature may prune it safely.
+- [ ] **Step 5: Implement target resolution without scene searches per frame**
 
-- [ ] **Step 6: Run EditMode and focused PlayMode tests**
+`UATutorialTargetResolver` receives serialized references for Continue, phase bar, Energy Line, Front Line, Next phase, opponent Life and Pass Block. For `HandCard`／`LocalFrontCard`, build `"instance:" + view.TargetInstanceId` and call `presenter.TryGetCardRect`. Return null only for `None` or while a just-rebuilt card visual is unavailable; Host retries rendering on the next accepted Snapshot or frame.
 
-Run:
+- [ ] **Step 6: Implement Overlay state rendering and runtime binding**
 
-```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
+`Render` must set exact English title/body/hint from `UATutorialViewState`, set `Tutorial {LessonNumber} / 8`, show only controls valid for the state, and call `NotifyValidAction` whenever the Director advances. `Tick` uses an injected clock in tests and `Time.unscaledTime` in production. Escape is ignored while fatal/summary is visible; otherwise it toggles Pause.
+
+Extend `UATutorialBootstrapRuntimeOwner.HandleSceneLoaded` to require one Overlay and one Target Resolver, render every Host `ViewChanged`, route Continue／Retry／Restart／Exit／Play Again back to Director or owner, and use `host.Tick(presenter.AllowsInteraction && !overlay.IsBlockingModalVisible)` from `Update`.
+
+The view callback must resolve and render in one place:
+
+```csharp
+host.ViewChanged += view => overlay.Render(
+    view, targetResolver.Resolve(view, presenter));
+host.FeedbackRequested += overlay.ShowFeedback;
 ```
 
-Expected: resume tests pass; existing cache import, cancellation, concurrent
-staging, cleanup, and backend catalog tests have no new failures. Record the two
-known pre-existing `CardDownloadView` scene-transition assertion failures
-separately if they remain unchanged.
+- [ ] **Step 7: Run UI tests and verify GREEN**
 
-- [ ] **Step 7: Commit runtime resume support**
+Use the Task 4 PlayMode command.
+
+Expected: all new UI tests and existing presenter tests pass.
+
+- [ ] **Step 8: Commit Task 6**
 
 ```powershell
-git add -- 'Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs' 'Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs.meta' 'Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs' 'Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs' 'Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs.meta' 'Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs' 'Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs'
-git commit -m "feat: resume interrupted card bundle downloads"
+git add -- 'Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs' 'Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs' 'Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs' 'Assets/Script/Network/Presentation/UABattlePresenter.cs' 'Assets/Script/UATutorialBootstrapRuntimeOwner.cs' 'Assets/Tests/PlayMode/UATutorialOverlayUITests.cs'
+git commit -m "feat: add tutorial spotlight and coach overlay"
 ```
 
 ---

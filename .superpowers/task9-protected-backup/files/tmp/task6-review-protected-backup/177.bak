@@ -1,0 +1,187 @@
+### Task 2: Scene Builder、Verifier 与唯一共享 Overlay 接线
+
+**Files:**
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify by Builder: `Assets/Scenes/UA/UA Online Lobby.unity`
+
+**Interfaces:**
+- Consumes: Task 1 的 `creatingRoomTitleText` 与 `creatingRoomMessageText` 精确字段名。
+- Produces: 唯一 `Creating room overlay/Modal/{Progress,Title,Message}` hierarchy；Title／Message／Progress 均属于该 Overlay，初始 inactive，运行时可在 Creating／Joining 间切换。
+
+- [ ] **Step 1: 先记录 Online Lobby Scene 的既有差异，防止覆盖用户修改**
+
+Run：
+
+```powershell
+git status --short -- 'Assets/Scenes/UA/UA Online Lobby.unity'
+git diff -- 'Assets/Scenes/UA/UA Online Lobby.unity'
+Get-FileHash -Algorithm SHA256 -LiteralPath 'Assets/Scenes/UA/UA Online Lobby.unity'
+```
+
+Expected：保存输出作为 Builder 前证据。实施者必须确认现有差异来自当前 `UANetworkSceneBuilder` 可重建内容；若 diff 含 Builder 不负责的手工对象或字段，停止 Task 2 并向用户报告具体对象名，不得运行 Builder 覆盖它们。
+
+- [ ] **Step 2: 扩展 Builder 测试，锁定共享引用与默认文案**
+
+在 `OnlineLobbyContainsNoIpOrPortControls` 取得 `progress` 的位置加入：
+
+```csharp
+TMP_Text title = (TMP_Text)ui.FindProperty(
+    "creatingRoomTitleText")?.objectReferenceValue;
+TMP_Text message = (TMP_Text)ui.FindProperty(
+    "creatingRoomMessageText")?.objectReferenceValue;
+```
+
+以以下断言取代该测试目前只通过 hierarchy 查找 Title／Message 的断言：
+
+```csharp
+Assert.That(roots.SelectMany(root =>
+    root.GetComponentsInChildren<Transform>(true)).Count(item =>
+        item.name == "Creating room overlay"), Is.EqualTo(1));
+Assert.That(roots.SelectMany(root =>
+    root.GetComponentsInChildren<Transform>(true)).Count(item =>
+        item.name == "Joining room overlay"), Is.Zero);
+Assert.That(title, Is.Not.Null);
+Assert.That(message, Is.Not.Null);
+Assert.That(title.transform, Is.EqualTo(overlay.transform.Find("Modal/Title")));
+Assert.That(message.transform, Is.EqualTo(overlay.transform.Find("Modal/Message")));
+Assert.That(title.text, Is.EqualTo("Creating room"));
+Assert.That(message.text,
+    Is.EqualTo("Setting up the online session and Relay connection.\n" +
+        "Please wait. Do not close the game."));
+```
+
+保留现有对 inactive、全屏 anchor／offset、topmost、raycast blocker、无 Button、Progress 子节点与全部 `[SerializeField]` 非空的断言。
+
+- [ ] **Step 3: 扩展 Verifier fail-closed 测试**
+
+在 `InvalidOnlineLobbyWiringFailsClosed` 的 TestCase 列表加入：
+
+```csharp
+[TestCase("missing overlay title", "creatingRoomTitleText")]
+[TestCase("wrong overlay copy", "default English copy")]
+[TestCase("duplicate joining overlay", "one shared room-entry overlay")]
+```
+
+在该测试的 `switch (fault)` 加入：
+
+```csharp
+case "missing overlay title":
+    SetReference(ui, "creatingRoomTitleText", null);
+    break;
+case "wrong overlay copy":
+    ((TMP_Text)state.FindProperty("creatingRoomMessageText")
+        .objectReferenceValue).text = "Connecting";
+    break;
+case "duplicate joining overlay":
+    new GameObject("Joining room overlay", typeof(RectTransform))
+        .transform.SetParent(ui.transform, false);
+    break;
+```
+
+- [ ] **Step 4: 运行 EditMode 并确认 RED**
+
+Run：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected：命令非零退出；Builder 测试因 Scene 尚未接入 `creatingRoomTitleText`／`creatingRoomMessageText` 而失败，Verifier 新增的错误默认文案与第二个 Joining Overlay case 尚未被拒绝。不得以修改测试期望绕过 RED。
+
+- [ ] **Step 5: 让 Builder 接线现有 Title 与 Message**
+
+在 `UANetworkSceneBuilder.BuildOnlineLobby()` 创建 `creatingTitle`／`creatingMessage` 后、关闭 Overlay 前，把现有 reference block 改为：
+
+```csharp
+references["creatingRoomOverlay"] = creatingOverlay.gameObject;
+references["creatingRoomTitleText"] = creatingTitle;
+references["creatingRoomMessageText"] = creatingMessage;
+references["creatingProgressText"] = progress;
+creatingOverlay.gameObject.SetActive(false);
+creatingOverlay.transform.SetAsLastSibling();
+```
+
+不创建新对象：沿用现有 `Creating room overlay/Modal/Title`、`Message` 与 `Progress`。
+
+- [ ] **Step 6: 让 Build Verifier 验证引用、唯一性与精确默认文案**
+
+把 `ValidateOnlineLobbyRoots` 的 `uiFields` 尾部改为：
+
+```csharp
+"regionText", "playerNamesText", "readyStatusText",
+"creatingRoomOverlay", "creatingRoomTitleText",
+"creatingRoomMessageText", "creatingProgressText"
+```
+
+在取得 `creatingOverlay` 后、现有 inactive／topmost 检查前加入：
+
+```csharp
+Transform[] transforms = roots.SelectMany(root =>
+    root.GetComponentsInChildren<Transform>(true)).ToArray();
+if (transforms.Count(item => item.name == "Creating room overlay") != 1 ||
+    transforms.Any(item => item.name == "Joining room overlay"))
+    throw new InvalidOperationException(
+        "Online lobby requires one shared room-entry overlay and no Joining room overlay.");
+TMP_Text creatingTitle =
+    (TMP_Text)ReadObjectReference(ui, "creatingRoomTitleText");
+TMP_Text creatingMessage =
+    (TMP_Text)ReadObjectReference(ui, "creatingRoomMessageText");
+if (creatingTitle.transform != creatingOverlay.transform.Find("Modal/Title") ||
+    creatingMessage.transform != creatingOverlay.transform.Find("Modal/Message"))
+    throw new InvalidOperationException(
+        "Room-entry overlay title and message references must target the shared overlay.");
+if (creatingTitle.text != "Creating room" ||
+    creatingMessage.text !=
+        "Setting up the online session and Relay connection.\n" +
+        "Please wait. Do not close the game.")
+    throw new InvalidOperationException(
+        "Room-entry overlay requires the exact default English copy.");
+```
+
+保留现有 scene ownership、inactive、topmost、raycast blocker、non-cancelable、全屏 anchor／offset 检查。
+
+- [ ] **Step 7: 用 Builder 生成 Scene，并证明两次构建 byte-identical**
+
+Run：
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobbyTwiceAndValidate'
+Get-FileHash -Algorithm SHA256 -LiteralPath 'Assets/Scenes/UA/UA Online Lobby.unity'
+git diff -- 'Assets/Scenes/UA/UA Online Lobby.unity'
+```
+
+Expected：Editor exit code `0`，日志包含 `UA Online Lobby repeated build and validation passed.`；Builder 内建的前后 byte 比较通过。Scene diff 只新增 `creatingRoomTitleText`／`creatingRoomMessageText` 的序列化引用及 Builder 已定义的共享 Overlay 数据，不出现第二个 Overlay。
+
+- [ ] **Step 8: 运行完整 EditMode 与 Networking PlayMode 回归**
+
+Run：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected：两条命令 exit code `0`；EditMode `1087/1087`、Networking PlayMode `956/956` 通过。既有 `UAEnglishUiAuditTests.OnlineLobbyUsesRequiredEnglishCopy`、Create Room Overlay、房间列表与 Online Session 测试不得新增失败。
+
+- [ ] **Step 9: 审查最小 diff 并仅提交 Task 2 文件**
+
+```powershell
+git diff --check -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Scenes/UA/UA Online Lobby.unity'
+git add -- 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Scenes/UA/UA Online Lobby.unity'
+git diff --cached --stat
+git diff --cached -- 'Assets/Scenes/UA/UA Online Lobby.unity'
+git commit -m "build: wire shared room entry overlay"
+```
+
+Expected：commit 仅包含五个列出的 Task 2 文件；Scene 中只有一个 `Creating room overlay`，没有 `Joining room overlay`；所有预先存在的无关 dirty 文件保持 unstaged。
+
+## Final Acceptance Evidence
+
+- [ ] `git status --short` 证明受保护 dirty 文件仍未被提交，两个功能 commit 之外没有意外文件。
+- [ ] `TestResults-PlayMode.xml` 显示 `FYP.UA.Networking.Tests` 零失败，Join 成功／失败与 Create 回归均通过。
+- [ ] `TestResults-EditMode.xml` 显示零失败，Builder、Verifier 与英文 UI audit 均通过。
+- [ ] Builder 日志证明连续两次 Online Lobby 构建 byte-identical；记录最终 Scene SHA-256。
+- [ ] 人工启动 Windows Player：点击 `Eva Lounge` 的 Join 后，同一 Overlay 显示 `Joining room` 与 `Connecting to “Eva Lounge”…`；连接期间按钮不可用；成功进入等待房，失败则回到可操作列表并显示既有英文错误。

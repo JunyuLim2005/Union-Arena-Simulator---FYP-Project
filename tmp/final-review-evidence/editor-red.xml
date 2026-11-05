@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Failed(Child)" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.9267241">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1161" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.926724" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1222" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="193" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.906727" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32448" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1223" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="193" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.903821" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1224" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="193" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.901376" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1227" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="190" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:37Z" duration="22.898928" total="16" passed="8" failed="8" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1035" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="113" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:28Z" duration="14.064090" total="10" passed="4" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1061" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:24Z" duration="9.956358" total="7" passed="4" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1054" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1863786358" result="Passed" start-time="2026-11-04 07:34:14Z" end-time="2026-11-04 07:34:16Z" duration="2.012065" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1055" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;localLife&quot;,&quot;playerLife&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;localLife&quot;,&quot;playerLife&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="215278580" result="Failed" start-time="2026-11-04 07:34:16Z" end-time="2026-11-04 07:34:18Z" duration="1.375531" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  localLife
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x0004b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:115
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1056" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;handArea&quot;,&quot;playerHand&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;handArea&quot;,&quot;playerHand&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="748444669" result="Failed" start-time="2026-11-04 07:34:18Z" end-time="2026-11-04 07:34:19Z" duration="1.333261" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  handArea
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x0004b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:115
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1057" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;actionPoints&quot;,&quot;localActionPointsText&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;actionPoints&quot;,&quot;localActionPointsText&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2009262104" result="Failed" start-time="2026-11-04 07:34:19Z" end-time="2026-11-04 07:34:20Z" duration="1.244469" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  actionPoints
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames (System.String field, System.String name, System.Boolean replaceReference) [0x0004b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:115
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1058" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,True)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1720034272" result="Passed" start-time="2026-11-04 07:34:20Z" end-time="2026-11-04 07:34:22Z" duration="1.302817" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1059" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;phaseBar&quot;,&quot;Phase Section&quot;,False)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1496797494" result="Passed" start-time="2026-11-04 07:34:22Z" end-time="2026-11-04 07:34:23Z" duration="1.287641" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1060" name="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames(&quot;nextPhaseButton&quot;,&quot;Switch Phase Button&quot;,False)" methodname="TutorialTargetsRejectSameCanvasImpostorsAndDuplicateNames" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="78816977" result="Passed" start-time="2026-11-04 07:34:23Z" end-time="2026-11-04 07:34:24Z" duration="1.388997" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1065" name="TutorialVerifierRejectsMissingBoardTourTarget" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-04 07:34:24Z" end-time="2026-11-04 07:34:28Z" duration="4.099708" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1062" name="TutorialVerifierRejectsMissingBoardTourTarget(&quot;localLife&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget(&quot;localLife&quot;)" methodname="TutorialVerifierRejectsMissingBoardTourTarget" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1443162004" result="Failed" start-time="2026-11-04 07:34:25Z" end-time="2026-11-04 07:34:26Z" duration="1.295549" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  localLife
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget (System.String field) [0x00049] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:133
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1063" name="TutorialVerifierRejectsMissingBoardTourTarget(&quot;handArea&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget(&quot;handArea&quot;)" methodname="TutorialVerifierRejectsMissingBoardTourTarget" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="77721114" result="Failed" start-time="2026-11-04 07:34:26Z" end-time="2026-11-04 07:34:27Z" duration="1.318105" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  handArea
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget (System.String field) [0x00049] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:133
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1064" name="TutorialVerifierRejectsMissingBoardTourTarget(&quot;actionPoints&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget(&quot;actionPoints&quot;)" methodname="TutorialVerifierRejectsMissingBoardTourTarget" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="123582754" result="Failed" start-time="2026-11-04 07:34:27Z" end-time="2026-11-04 07:34:28Z" duration="1.318759" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  actionPoints
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.TutorialVerifierRejectsMissingBoardTourTarget (System.String field) [0x00049] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:133
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+            </test-suite>
+            <test-suite type="TestFixture" id="1215" name="UATutorialSceneBuilderTests" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-04 07:34:28Z" end-time="2026-11-04 07:34:37Z" duration="8.831315" total="6" passed="4" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1217" name="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBattleHasOneInactiveCompleteTutorialOverlay" methodname="AuthoredBattleHasOneInactiveCompleteTutorialOverlay" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1859486878" result="Passed" start-time="2026-11-04 07:34:28Z" end-time="2026-11-04 07:34:30Z" duration="1.377547" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1219" name="AuthoredBoardTourTargetsBindToLocalBattleAreas" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBoardTourTargetsBindToLocalBattleAreas" methodname="AuthoredBoardTourTargetsBindToLocalBattleAreas" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1615099332" result="Failed" start-time="2026-11-04 07:34:30Z" end-time="2026-11-04 07:34:31Z" duration="1.321130" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  localLife
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBoardTourTargetsBindToLocalBattleAreas () [0x000d8] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UATutorialSceneBuilderTests.cs:78
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1216" name="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredBootstrapHasPreparingCopyAndCompleteReferences" methodname="AuthoredBootstrapHasPreparingCopyAndCompleteReferences" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="32377415" result="Passed" start-time="2026-11-04 07:34:31Z" end-time="2026-11-04 07:34:32Z" duration="1.225103" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1220" name="AuthoredCoachHasReadableSpaceForEightSummaryItems" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachHasReadableSpaceForEightSummaryItems" methodname="AuthoredCoachHasReadableSpaceForEightSummaryItems" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="464818302" result="Failed" start-time="2026-11-04 07:34:32Z" end-time="2026-11-04 07:34:34Z" duration="1.344138" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: greater than or equal to 300
+  But was:  110.0f
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UATutorialSceneBuilderTests.AuthoredCoachHasReadableSpaceForEightSummaryItems () [0x00052] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UATutorialSceneBuilderTests.cs:93
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1218" name="BuildSettingsPersistRealSceneGuids" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.BuildSettingsPersistRealSceneGuids" methodname="BuildSettingsPersistRealSceneGuids" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="1255787003" result="Passed" start-time="2026-11-04 07:34:34Z" end-time="2026-11-04 07:34:35Z" duration="1.053459" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1221" name="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" fullname="FYP.UA.EditorTests.UATutorialSceneBuilderTests.RepeatedBuildPreservesExactYamlAndEightEnabledScenes" methodname="RepeatedBuildPreservesExactYamlAndEightEnabledScenes" classname="FYP.UA.EditorTests.UATutorialSceneBuilderTests" runstate="Runnable" seed="968041319" result="Passed" start-time="2026-11-04 07:34:35Z" end-time="2026-11-04 07:34:37Z" duration="2.501073" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

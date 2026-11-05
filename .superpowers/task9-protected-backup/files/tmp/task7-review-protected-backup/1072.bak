@@ -1,0 +1,39 @@
+### Task 1: Bright-blue playable hand outline
+
+**Files:**
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs:509-555`
+- Modify: `Assets/Script/Network/Presentation/UAActionableCardOutline.cs:13-16`
+
+**Interfaces:**
+- Consumes: `UAActionableCardOutline.SetState(ActionableOutlineState state)` and `PlayerSnapshot.PlayableHandInstanceIds`.
+- Produces: unchanged API; `ActionableOutlineState.Playable` renders as `Color32(0, 200, 255, 255)`.
+
+- [ ] **Step 1: Change the existing regression expectation first**
+
+In `MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally`, expect the playable hand outline to equal `new Color32(0, 200, 255, 255)`. Retain the assertions that the reconciled card has exactly one `Outline`, main-action cards are gold, and the opponent card has no enabled outline. Add a non-playable local hand card and assert that it has no enabled outline.
+
+- [ ] **Step 2: Run the PlayMode assembly and verify RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: the focused outline assertion fails because the production color is still `Color32(40, 150, 255, 255)`. If Unity fails before discovery because `LicenseClient` is unavailable, record that infrastructure block; do not claim RED or GREEN.
+
+- [ ] **Step 3: Apply the minimal production change**
+
+Change only `UAActionableCardOutline.PlayableBlue` to `new Color32(0, 200, 255, 255)`. Do not change effect distance, gold, selection outlines, or presenter logic.
+
+- [ ] **Step 4: Run the PlayMode assembly and verify GREEN**
+
+Run the same command. Expected: exit `0` with the outline test and full Networking PlayMode assembly passing; otherwise report the licensing limitation exactly.
+
+- [ ] **Step 5: Commit Task 1**
+
+```powershell
+git add -- 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m "fix: brighten playable hand outlines"
+```
+

@@ -1,0 +1,1410 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+Built from '6000.3/staging' branch; Version is '6000.3.9f1 (7a9955a4f2fa) revision 8034645'; Using compiler version '194234433'; Build Type 'Release'
+[Licensing::IpcConnector] Channel LicenseClient-Inori doesn't exist
+OS: 'Windows 11  (10.0.26300) Core' Language: 'zh' Physical Memory: 32595 MB
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
+System  architecture: x64
+Process architecture: x64
+Date: 2026-10-27T01:51:07Z
+[Licensing::Module] Successfully launched the LicensingClient (PId: 28552)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Inori" at "2026-10-27T01:51:08.0133385Z"
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.17.4+4293ba1
+  Session Id:              7428c459ec2b438897dacc47c956532c
+  Correlation Id:          a419a7d2487fcf898fa899428c7d6a72
+  External correlation Id: 1717155071648880487
+  Machine Id:              Yt7AQYca1nJVsQamd8sOBDkQsX8=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Inori" (connect: 0.57s, validation: 0.06s, handshake: 2.23s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Inori-notifications" at "2026-10-27T01:51:10.3055391Z"
+[Licensing::Module] Connected to LicensingClient (PId: 28552, launch time: 0.01, total connection time: 2.86s)
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-03T02:44:25Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.01
+[Licensing::Module] Licensing Background thread has ended after 2.91s
+
+COMMAND LINE ARGUMENTS:
+D:\Unity\6000.3.9f1\Editor\Unity.exe
+-batchmode
+-nographics
+-projectPath
+C:\Users\Inori\Unity\FYP
+-runTests
+-testPlatform
+EditMode
+-testFilter
+FYP.UA.EditorTests.UASettingsSceneBuilderTests
+-testResults
+C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\ordering-fix-red.xml
+-logFile
+C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\ordering-fix-red.log
+Successfully changed project path to: C:\Users\Inori\Unity\FYP
+C:/Users/Inori/Unity/FYP
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+Player connection [18400]  Target information:
+
+Player connection [18400]  * "[IP] 26.210.234.13 [Port] 55504 [Flags] 2 [Guid] 3277243392 [EditorId] 3277243392 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [18400]  * "[IP] 25.35.47.92 [Port] 55504 [Flags] 2 [Guid] 3277243392 [EditorId] 3277243392 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [18400]  * "[IP] 192.168.0.11 [Port] 55504 [Flags] 2 [Guid] 3277243392 [EditorId] 3277243392 [Version] 1048832 [Id] WindowsEditor(7,Yuu) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [18400] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [18400] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+[Package Manager] Connected to IPC stream "Upm-29208" after 0.6 seconds.
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-03T02:51:13Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Library Redirect Path: Library/
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Active build profile path: `Assets/Settings/Build Profiles/Windows.asset`
+Got setting from build profile YAML, name `m_BuildTarget`, value `19`
+Got setting from build profile YAML, name `m_Subtarget`, value `2`
+Refreshing native plugins compatible for Editor in 1.87 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 6000.3.9f1 (7a9955a4f2fa)
+[Subsystems] Discovering subsystems at path D:/Unity/6000.3.9f1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Inori/Unity/FYP/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Initialize mono
+Mono path[0] = 'D:/Unity/6000.3.9f1/Editor/Data/Managed'
+Mono path[1] = 'D:/Unity/6000.3.9f1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/Unity/6000.3.9f1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56208
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-03T02:51:13Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/MetroSupport/UnityEditor.UWP.Extensions.dll
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-03T02:51:13Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Register platform support module: D:/Unity/6000.3.9f1/Editor/Data/PlaybackEngines/AndroidPlayer/UnityEditor.Android.Extensions.dll
+Registered in 0.008517 seconds.
+- Loaded All Assemblies, in  0.599 seconds
+Native extension for Android target not found
+Android Extension - Scanning For ADB Devices 2268 ms
+Native extension for UWP target not found
+Native extension for WindowsStandalone target not found
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  2.829 seconds
+Domain Reload Profiling: 3428ms
+	BeginReloadAssembly (256ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (8ms)
+	RebuildCommonClasses (48ms)
+	RebuildNativeTypeToScriptingClass (14ms)
+	initialDomainReloadingComplete (60ms)
+	LoadAllAssembliesAndSetupDomain (221ms)
+		LoadAssemblies (248ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (216ms)
+			TypeCache.Refresh (213ms)
+				TypeCache.ScanAssembly (197ms)
+			BuildScriptInfoCaches (0ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (2830ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (2780ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (2436ms)
+			SetLoadedEditorAssemblies (4ms)
+			BeforeProcessingInitializeOnLoad (85ms)
+			ProcessInitializeOnLoadAttributes (186ms)
+			ProcessInitializeOnLoadMethodAttributes (69ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-KFMA-K8SA-4BM7-7B57-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2026-12-03T02:51:13Z
+[Licensing::Module] License group:
+  Id: 18968348866545-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Application.AssetDatabase Initial Refresh Start
+Package Manager log level set to [2]
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 72 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.ai.navigation@2.0.10 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ai.navigation@c33a115e9883)
+    com.unity.addressables@2.7.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.addressables@45e9abf44299)
+    com.unity.collab-proxy@2.11.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.collab-proxy@e566cd3e7623)
+    com.unity.ide.rider@3.0.39 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ide.rider@4504839d03f7)
+    com.unity.ide.visualstudio@2.0.26 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ide.visualstudio@a99d56dec63f)
+    com.unity.inputsystem@1.18.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.inputsystem@57d0e36f6123)
+    com.unity.multiplayer.playmode@1.6.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.playmode@d6d235962e24)
+    com.unity.multiplayer.tools@2.2.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.tools@8395f16a9a9a)
+    com.unity.netcode.gameobjects@2.7.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.netcode.gameobjects@bd2a018756ed)
+    com.unity.services.multiplayer@2.4.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.multiplayer@cf2613f41536)
+    com.unity.nuget.newtonsoft-json@3.2.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.nuget.newtonsoft-json@4dfd81071c64)
+    com.unity.timeline@1.8.10 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.timeline@7f8b2fb101b6)
+    com.unity.transport@2.7.4 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.transport@98ef8bfec34d)
+    com.unity.visualscripting@1.9.9 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.visualscripting@191c0d7e3b69)
+    com.unity.mathematics@1.3.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.mathematics@19a9377c4ffa)
+    com.unity.collections@2.6.8 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.collections@84e8eb3fc12e)
+    com.unity.services.qos@1.5.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.qos@49c69eeeb35e)
+    com.unity.services.core@1.18.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.core@3464cb68d709)
+    com.unity.services.wire@1.5.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.wire@af86088a4eac)
+    com.unity.services.deployment@1.7.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.deployment@c07c64f9804b)
+    com.unity.services.authentication@3.8.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.authentication@6613d5ec6ae8)
+    com.unity.nuget.mono-cecil@1.11.6 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.nuget.mono-cecil@ecb9724e46ff)
+    com.unity.profiling.core@1.0.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.profiling.core@8a49f7027d06)
+    com.unity.scriptablebuildpipeline@2.5.2 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.scriptablebuildpipeline@418957ab75a6)
+    com.unity.test-framework.performance@3.2.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.test-framework.performance@0840f58e4562)
+    com.unity.searcher@4.9.4 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.searcher@d45a78918735)
+    com.unity.services.deployment.api@1.1.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.services.deployment.api@9becf6da0f1a)
+    com.unity.burst@1.8.29 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.burst@6bb9aca3ef38)
+  Built-in packages:
+    com.unity.multiplayer.center@1.0.1 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.multiplayer.center@f01f4ba8d00a)
+    com.unity.render-pipelines.universal@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.universal@7327e77c1cc2)
+    com.unity.test-framework@1.6.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d)
+    com.unity.ugui@2.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ugui@bb329a87fcdc)
+    com.unity.modules.accessibility@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.accessibility)
+    com.unity.modules.adaptiveperformance@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.adaptiveperformance)
+    com.unity.modules.ai@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.ai)
+    com.unity.modules.androidjni@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.androidjni)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.animation)
+    com.unity.modules.assetbundle@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.assetbundle)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.audio)
+    com.unity.modules.cloth@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.cloth)
+    com.unity.modules.director@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.director)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.imageconversion)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.imgui)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.jsonserialize)
+    com.unity.modules.particlesystem@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.particlesystem)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.physics)
+    com.unity.modules.physics2d@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.physics2d)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.screencapture)
+    com.unity.modules.terrain@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.terrain)
+    com.unity.modules.terrainphysics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.terrainphysics)
+    com.unity.modules.tilemap@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.tilemap)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.ui)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.uielements)
+    com.unity.modules.umbra@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.umbra)
+    com.unity.modules.unityanalytics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unityanalytics)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequest)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestaudio)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequesttexture)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.unitywebrequestwww)
+    com.unity.modules.vectorgraphics@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vectorgraphics)
+    com.unity.modules.vehicles@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vehicles)
+    com.unity.modules.video@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.video)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.vr)
+    com.unity.modules.wind@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.wind)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.xr)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.subsystems)
+    com.unity.modules.hierarchycore@1.0.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.modules.hierarchycore)
+    com.unity.ext.nunit@2.0.5 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.ext.nunit@d8c07649098d)
+    com.unity.render-pipelines.core@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.core@04ab0eefa0c3)
+    com.unity.shadergraph@17.3.0 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.shadergraph@f80b792d4861)
+    com.unity.render-pipelines.universal-config@17.0.3 (location: C:\Users\Inori\Unity\FYP\Library\PackageCache\com.unity.render-pipelines.universal-config@8dc1aab4af1d)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.07 seconds
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+Starting: D:\Unity\6000.3.9f1\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: C:/Users/Inori/Unity/FYP
+DisplayProgressbar: Compiling Scripts
+ExitCode: 0 Duration: 4s315ms
+[1427/1891  0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[1887/1891  1s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+[1888/1891  2s] ILPostProcess Library/Bee/artifacts/1900b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll, with 137 defines and 395 references
+
+processors: Unity.Jobs.CodeGen.JobsILPostProcessor, Unity.Multiplayer.Tools.NetStats.CodeGen.AssemblyProcessorMain, Unity.Netcode.Editor.CodeGen.INetworkMessageILPP, Unity.Netcode.Editor.CodeGen.INetworkSerializableILPP, Unity.Netcode.Editor.CodeGen.NetworkBehaviourILPP, Unity.Netcode.Editor.CodeGen.RuntimeAccessModifiersILPP, zzzUnity.Burst.CodeGen.BurstILPostProcessor
+
+running Unity.Jobs.CodeGen.JobsILPostProcessor
+
+running Unity.Multiplayer.Tools.NetStats.CodeGen.AssemblyProcessorMain
+
+running Unity.Netcode.Editor.CodeGen.INetworkMessageILPP
+
+running Unity.Netcode.Editor.CodeGen.INetworkSerializableILPP
+
+running Unity.Netcode.Editor.CodeGen.NetworkBehaviourILPP
+
+running Unity.Netcode.Editor.CodeGen.RuntimeAccessModifiersILPP
+
+running zzzUnity.Burst.CodeGen.BurstILPostProcessor
+[1889/1891  0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[1890/1891  0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (4.28 seconds), 5 items updated, 1891 evaluated
+AssetDatabase: script compilation time: 5.408691s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  1.716 seconds
+Refreshing native plugins compatible for Editor in 4.24 ms, found 3 plugins.
+Native extension for Android target not found
+Native extension for UWP target not found
+Native extension for WindowsStandalone target not found
+Refreshing native plugins compatible for Editor in 4.81 ms, found 3 plugins.
+ScheduleIndexationOnStartup MainProcess:True IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  5.876 seconds
+Domain Reload Profiling: 7582ms
+	BeginReloadAssembly (428ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (30ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (175ms)
+	RebuildCommonClasses (42ms)
+	RebuildNativeTypeToScriptingClass (12ms)
+	initialDomainReloadingComplete (70ms)
+	LoadAllAssembliesAndSetupDomain (1153ms)
+		LoadAssemblies (624ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (714ms)
+			TypeCache.Refresh (449ms)
+				TypeCache.ScanAssembly (411ms)
+			BuildScriptInfoCaches (243ms)
+			ResolveRequiredComponents (16ms)
+	FinalizeReload (5877ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (5579ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (45ms)
+			SetLoadedEditorAssemblies (6ms)
+			BeforeProcessingInitializeOnLoad (214ms)
+			ProcessInitializeOnLoadAttributes (4263ms)
+			ProcessInitializeOnLoadMethodAttributes (1048ms)
+			AfterProcessingInitializeOnLoad (3ms)
+			EditorAssembliesLoaded (1ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (32ms)
+Start importing Assets/Scenes/UA/UA Battle Zone.unity using Guid(40dca1ec9b8d124479ba583c50c2ddc4) (DefaultImporter) -> (artifact id: '4dd2f57cafcf899f53958a3b70134591') in 0.0079929 seconds
+Start importing Assets/Scenes/UA/UA Network Bootstrap.unity using Guid(31f39c21312bde74caca859915fc3778) (DefaultImporter) -> (artifact id: 'f6e210d6113829747e175dfbcaeb6759') in 0.0015412 seconds
+Start importing Assets/Scenes/UA/UA Online Lobby.unity using Guid(26a19c2fe1d933b469c930c0443f8294) (DefaultImporter) -> (artifact id: '5201cf565dc9178a27c3d04c5f24da9d') in 0.0011548 seconds
+Start importing Assets/Scenes/UA/UA Main Menu.unity using Guid(d7c7fa95d881c8f45bee8165b28f7196) (DefaultImporter) -> (artifact id: '6de7554ef6013cfc2bd26542b45f9a5f') in 0.0007963 seconds
+Start importing Assets/AddressableAssetsData/AddressableAssetSettings.asset using Guid(97bb565fd51eaa2478936958eb4c6ad5) (NativeFormatImporter) -> (artifact id: 'a36a431498170c5646bb7f7cc5a7550a') in 0.0027618 seconds
+Refreshing native plugins compatible for Editor in 7.06 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=c7d57cf13df1676469adcdda91647fd5): Total: 14.952 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=5 (actual=5, local cache=0, cache server=0)
+		Asset DB Process Time: managed=2 ms, native=7075 ms
+		Asset DB Callback time: managed=547 ms, native=89 ms
+		Scripting: domain reloads=1, domain reload time=1716 ms, compile time=5410 ms, other=109 ms
+		Project Asset Count: scripts=2203, non-scripts=14021
+		Asset File Changes: new=0, changed=6, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeCustomDependenciesCallbacks: 0.002ms
+	InvokePackagesCallback: 75.655ms
+	ApplyChangesToAssetFolders: 1.042ms
+	Scan: 436.890ms
+	OnSourceAssetsModified: 1.086ms
+	CategorizeAssetsWithTransientArtifact: 102.737ms
+	ProcessAssetsWithTransientArtifactChanges: 147.652ms
+	CategorizeAssets: 195.753ms
+	ImportOutOfDateAssets: 5923.944ms (486.363ms without children)
+		ImportManagerImport: 19.239ms (2.255ms without children)
+			ImportInProcess: 16.899ms
+			UpdateCategorizedAssets: 0.085ms
+		CompileScripts: 5410.288ms
+		ReloadNativeAssets: 0.458ms
+		UnloadImportedAssets: 3.376ms
+		ReloadImportedAssets: 0.001ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 2.651ms
+		InitializingProgressBar: 0.019ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.002ms
+		OnDemandSchedulerStart: 1.548ms
+	PostProcessAllAssets: 550.342ms
+	Hotreload: 13.241ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.004ms
+	UnloadStreamsBegin: 4.951ms
+	PersistCurrentRevisions: 0.731ms
+	UnloadStreamsEnd: 0.002ms
+	GenerateScriptTypeHashes: 19.443ms
+	Untracked: 7497.473ms
+
+Application.AssetDatabase Initial Refresh End
+Scanning for USB devices : 8.252ms
+Initializing Unity extensions:
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-FYP
+Unloading 21 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 9903 unused Assets / (5.2 MB). Loaded Objects now: 11049.
+Memory consumption went from 264.7 MB to 259.6 MB.
+Total: 18.931400 ms (FindLiveObjects: 0.899600 ms CreateObjectMapping: 0.949800 ms MarkObjects: 11.328800 ms  DeleteObjects: 5.751500 ms)
+
+Microsoft Media Foundation video decoding to texture disabled: graphics device is Null, only Direct3D 11 and Direct3D 12 (only on desktop) are supported for hardware-accelerated video decoding.
+[Project] Loading completed in 49.457 seconds
+	Project init time: 				48.835 seconds
+		Template init time: 		0.000 seconds
+		Package Manager init time: 		0.555 seconds
+		Asset Database init time: 		0.661 seconds
+		Global illumination init time: 	0.004 seconds
+		Assemblies load time: 			3.450 seconds
+		Unity extensions init time: 	0.027 seconds
+		Asset Database refresh time: 	14.952 seconds
+	Scene opening time: 			0.252 seconds
+##utp:{"type":"ProjectInfo","version":2,"phase":"Immediate","time":1793065916790,"processId":29208,"projectLoad":49.4566264,"projectInit":48.8349296,"templateInit":0.0,"packageManagerInit":0.5548903,"assetDatabaseInit":0.6614656,"globalIlluminationInit":0.0041493,"assembliesLoad":3.4500758,"unityExtensionsInit":0.0268538,"assetDatabaseRefresh":14.9517382,"sceneOpening":0.252012}
+##utp:{"type":"EditorInfo","version":2,"phase":"Immediate","time":1793065916790,"processId":29208,"editorVersion":"6000.3.9f1 (7a9955a4f2fa)","branch":"6000.3/staging","buildType":"Release","platform":"Windows"}
+Running tests for ExecutionSettings with details:
+targetPlatform = 
+playerHeartbeatTimeout = 600
+filters[0] = 
+   Filter with settings:
+   testMode = EditMode
+   targetPlatform = 
+   testNames = null
+   groupNames = FYP.UA.EditorTests.UASettingsSceneBuilderTests
+   categoryNames = null
+   assemblyNames = null
+ignoreTests = {}
+featureFlags = null
+
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.CommandLineTest.Executer:InitializeAndExecuteRun (string[]) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/Executer.cs:53)
+UnityEditor.TestTools.TestRunner.CommandLineTest.TestStarter:InitializeAndExecuteRun () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/TestStarter.cs:64)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/Executer.cs Line: 53)
+
+Start Indexing on Editor startup
+[Indexing] Starting Initial Indexing for Assets
+[UnityConnectServicesConfig] config is NOT valid, switching to default
+Created GICache directory at C:/Users/Inori/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.034s, timestamps: [49.461 - 49.495]
+Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (46.0 KB). Loaded Objects now: 11072.
+Memory consumption went from 257.7 MB to 257.7 MB.
+Total: 18.708500 ms (FindLiveObjects: 0.504100 ms CreateObjectMapping: 0.438600 ms MarkObjects: 17.575200 ms  DeleteObjects: 0.186900 ms)
+
+Executing IPrebuildSetup for: Unity.PerformanceTesting.Editor.TestRunBuilder.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.BuildActionTaskBase`1/<ExecuteMethods>d__8<UnityEngine.TestTools.IPrebuildSetup>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs:48)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.BuildActionTaskBase`1/<Execute>d__7<UnityEngine.TestTools.IPrebuildSetup>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs:34)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteStep () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:173)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteCallback () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:108)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs Line: 48)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 8 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            18.276 ms
+	Integration:            359.573 ms
+	Integration of assets:  0.007 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   377.875 ms
+Unloading 2 unused Assets / (Unknown). Loaded Objects now: 11356.
+Memory consumption went from 274.2 MB to 274.2 MB.
+Total: 24.091000 ms (FindLiveObjects: 0.736400 ms CreateObjectMapping: 0.536400 ms MarkObjects: 22.728000 ms  DeleteObjects: 0.088100 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.001057 seconds
+Refreshing native plugins compatible for Editor in 3.41 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=d747a345c81931243b4272c46214aca8): Total: 0.174 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=f880fc5228d270741af70d6dde4978e1): Total: 0.013 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.721 ms
+	Integration:            279.560 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.111 ms
+	Total Operation Time:   284.397 ms
+Unloading 164 unused Assets / (9.1 MB). Loaded Objects now: 11366.
+Memory consumption went from 289.9 MB to 280.9 MB.
+Total: 18.737000 ms (FindLiveObjects: 1.312900 ms CreateObjectMapping: 0.874200 ms MarkObjects: 16.078900 ms  DeleteObjects: 0.469400 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.629 ms
+	Integration:            280.259 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   284.908 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11369.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 19.900000 ms (FindLiveObjects: 1.147100 ms CreateObjectMapping: 0.701600 ms MarkObjects: 18.002800 ms  DeleteObjects: 0.046800 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0016145 seconds
+Refreshing native plugins compatible for Editor in 5.24 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=01a5c752e13d9004eb3344e2316c5cd5): Total: 0.063 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=c23834a1f825be44db4bf04f7ca4ef55): Total: 0.015 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.124 ms
+	Integration:            312.587 ms
+	Integration of assets:  0.003 ms
+	Thread Wait Time:       0.020 ms
+	Total Operation Time:   317.735 ms
+Unloading 164 unused Assets / (45.1 KB). Loaded Objects now: 11369.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 17.705200 ms (FindLiveObjects: 0.708200 ms CreateObjectMapping: 1.579000 ms MarkObjects: 15.106800 ms  DeleteObjects: 0.309900 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 5 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 19.954400 ms (FindLiveObjects: 0.482800 ms CreateObjectMapping: 0.319900 ms MarkObjects: 17.958500 ms  DeleteObjects: 1.189900 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.107 ms
+	Integration:            301.214 ms
+	Integration of assets:  0.008 ms
+	Thread Wait Time:       0.027 ms
+	Total Operation Time:   307.356 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.4 MB to 275.4 MB.
+Total: 20.762600 ms (FindLiveObjects: 0.742200 ms CreateObjectMapping: 0.923000 ms MarkObjects: 18.769800 ms  DeleteObjects: 0.325600 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0031068 seconds
+Refreshing native plugins compatible for Editor in 6.17 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=a55f339b7c52c4741a48bde2118a86a6): Total: 0.092 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=365cb1fe7397da24d9878d87f7e71879): Total: 0.025 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            7.017 ms
+	Integration:            301.255 ms
+	Integration of assets:  0.006 ms
+	Thread Wait Time:       0.036 ms
+	Total Operation Time:   308.315 ms
+Unloading 164 unused Assets / (35.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 20.514100 ms (FindLiveObjects: 1.759000 ms CreateObjectMapping: 1.096900 ms MarkObjects: 17.353800 ms  DeleteObjects: 0.301500 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 19.389800 ms (FindLiveObjects: 0.707700 ms CreateObjectMapping: 0.500700 ms MarkObjects: 17.284700 ms  DeleteObjects: 0.894800 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.133 ms
+	Integration:            256.375 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.023 ms
+	Total Operation Time:   261.536 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.4 MB.
+Total: 17.011100 ms (FindLiveObjects: 0.654800 ms CreateObjectMapping: 0.456800 ms MarkObjects: 15.856700 ms  DeleteObjects: 0.041300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0014451 seconds
+Refreshing native plugins compatible for Editor in 3.58 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=baf8d193a556d6d47854faf0990fc131): Total: 0.045 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=6069ab1368dad594bb5a0bee33e53a9f): Total: 0.017 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.920 ms
+	Integration:            296.454 ms
+	Integration of assets:  0.006 ms
+	Thread Wait Time:       0.023 ms
+	Total Operation Time:   301.403 ms
+Unloading 164 unused Assets / (37.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 20.287700 ms (FindLiveObjects: 1.183900 ms CreateObjectMapping: 0.936000 ms MarkObjects: 17.643600 ms  DeleteObjects: 0.521900 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 18.500700 ms (FindLiveObjects: 0.962200 ms CreateObjectMapping: 0.459900 ms MarkObjects: 16.041100 ms  DeleteObjects: 1.035300 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.997 ms
+	Integration:            255.103 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   262.121 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 14.026000 ms (FindLiveObjects: 0.776300 ms CreateObjectMapping: 0.443900 ms MarkObjects: 12.761800 ms  DeleteObjects: 0.042300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.001208 seconds
+Refreshing native plugins compatible for Editor in 2.96 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=8a8b4569e577a144ba3c5fd7b60c961f): Total: 0.052 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=0f43547a97be4434b8472ec0674d0688): Total: 0.017 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.671 ms
+	Integration:            311.282 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.020 ms
+	Total Operation Time:   316.977 ms
+Unloading 164 unused Assets / (36.0 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 18.227800 ms (FindLiveObjects: 1.052200 ms CreateObjectMapping: 0.842400 ms MarkObjects: 15.897100 ms  DeleteObjects: 0.433100 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 15.417900 ms (FindLiveObjects: 0.464600 ms CreateObjectMapping: 0.326400 ms MarkObjects: 13.849200 ms  DeleteObjects: 0.776000 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.847 ms
+	Integration:            320.504 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.028 ms
+	Total Operation Time:   326.383 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 18.537800 ms (FindLiveObjects: 0.896100 ms CreateObjectMapping: 1.930000 ms MarkObjects: 15.626600 ms  DeleteObjects: 0.082900 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0016839 seconds
+Refreshing native plugins compatible for Editor in 2.96 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=5792ce6b4aa415747a120fcbe910f422): Total: 0.053 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=556595c265cb2474c8be51b1878b93b3): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.265 ms
+	Integration:            268.037 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   273.325 ms
+Unloading 164 unused Assets / (37.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 18.076400 ms (FindLiveObjects: 0.655500 ms CreateObjectMapping: 0.459600 ms MarkObjects: 16.720500 ms  DeleteObjects: 0.239400 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 21.498200 ms (FindLiveObjects: 0.514300 ms CreateObjectMapping: 0.374900 ms MarkObjects: 19.609100 ms  DeleteObjects: 0.998500 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.049 ms
+	Integration:            280.398 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.026 ms
+	Total Operation Time:   285.476 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 18.834200 ms (FindLiveObjects: 0.965400 ms CreateObjectMapping: 1.302300 ms MarkObjects: 16.435500 ms  DeleteObjects: 0.128200 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0017079 seconds
+Refreshing native plugins compatible for Editor in 3.34 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0de6e0c91a088e544b8760c17db0c853): Total: 0.051 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=a7864897b22ed314ea9478fa8014470e): Total: 0.015 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.123 ms
+	Integration:            274.165 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.026 ms
+	Total Operation Time:   279.319 ms
+Unloading 164 unused Assets / (35.9 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 20.797000 ms (FindLiveObjects: 1.021900 ms CreateObjectMapping: 2.271600 ms MarkObjects: 17.256300 ms  DeleteObjects: 0.245700 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 19.664600 ms (FindLiveObjects: 1.143900 ms CreateObjectMapping: 0.674900 ms MarkObjects: 16.866600 ms  DeleteObjects: 0.975700 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.460 ms
+	Integration:            258.170 ms
+	Integration of assets:  0.003 ms
+	Thread Wait Time:       0.029 ms
+	Total Operation Time:   263.663 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 22.083100 ms (FindLiveObjects: 0.667400 ms CreateObjectMapping: 0.445000 ms MarkObjects: 20.893800 ms  DeleteObjects: 0.075000 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0018559 seconds
+Refreshing native plugins compatible for Editor in 3.27 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=695a93bcfe240a54ba465a32fea6e11e): Total: 0.054 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=285581825dfe96c46bb1af317f4d93ac): Total: 0.015 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.569 ms
+	Integration:            273.036 ms
+	Integration of assets:  0.006 ms
+	Thread Wait Time:       0.022 ms
+	Total Operation Time:   277.634 ms
+Unloading 164 unused Assets / (37.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 16.347700 ms (FindLiveObjects: 0.766500 ms CreateObjectMapping: 0.453300 ms MarkObjects: 14.614700 ms  DeleteObjects: 0.510800 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 19.686200 ms (FindLiveObjects: 0.923300 ms CreateObjectMapping: 1.049700 ms MarkObjects: 16.152700 ms  DeleteObjects: 1.558100 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.565 ms
+	Integration:            366.383 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.021 ms
+	Total Operation Time:   371.973 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 23.806100 ms (FindLiveObjects: 1.178500 ms CreateObjectMapping: 1.389800 ms MarkObjects: 21.181900 ms  DeleteObjects: 0.053500 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012172 seconds
+Refreshing native plugins compatible for Editor in 4.66 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0618630f52e79ea4485b94d09b734f90): Total: 0.063 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=2444cd7954431aa44b77c04d6c8055d8): Total: 0.023 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.988 ms
+	Integration:            274.264 ms
+	Integration of assets:  0.009 ms
+	Thread Wait Time:       0.011 ms
+	Total Operation Time:   280.271 ms
+Unloading 164 unused Assets / (36.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 19.061300 ms (FindLiveObjects: 1.384200 ms CreateObjectMapping: 1.463400 ms MarkObjects: 15.942700 ms  DeleteObjects: 0.269300 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.6 MB to 266.0 MB.
+Total: 16.106000 ms (FindLiveObjects: 0.795100 ms CreateObjectMapping: 0.559500 ms MarkObjects: 13.808000 ms  DeleteObjects: 0.941900 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.373 ms
+	Integration:            258.764 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   264.160 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 14.063100 ms (FindLiveObjects: 0.682000 ms CreateObjectMapping: 0.427000 ms MarkObjects: 12.907200 ms  DeleteObjects: 0.045700 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012926 seconds
+Refreshing native plugins compatible for Editor in 2.81 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=7011e8c675180de4e99cb37ed98bdf06): Total: 0.046 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=035c64cd73e8d634c911f0070eaddaeb): Total: 0.014 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.043 ms
+	Integration:            252.706 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.010 ms
+	Total Operation Time:   258.764 ms
+Unloading 164 unused Assets / (37.2 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 17.975500 ms (FindLiveObjects: 0.888900 ms CreateObjectMapping: 0.944600 ms MarkObjects: 15.827000 ms  DeleteObjects: 0.313300 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 280.9 MB to 266.4 MB.
+Total: 19.316000 ms (FindLiveObjects: 0.703900 ms CreateObjectMapping: 0.608600 ms MarkObjects: 17.187100 ms  DeleteObjects: 0.814400 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.921 ms
+	Integration:            284.339 ms
+	Integration of assets:  0.003 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   290.281 ms
+Unloading 11 unused Assets / (1.5 KB). Loaded Objects now: 11359.
+Memory consumption went from 275.5 MB to 275.5 MB.
+Total: 17.381000 ms (FindLiveObjects: 1.012600 ms CreateObjectMapping: 0.954700 ms MarkObjects: 14.638600 ms  DeleteObjects: 0.773000 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0015407 seconds
+Refreshing native plugins compatible for Editor in 3.98 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=e79f5e96ebce34e4a89e277353df3cd8): Total: 0.050 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=487ed215cc960944d906213ea45fbe35): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.981 ms
+	Integration:            313.098 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.022 ms
+	Total Operation Time:   318.106 ms
+Unloading 164 unused Assets / (37.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 20.912100 ms (FindLiveObjects: 0.888000 ms CreateObjectMapping: 1.936200 ms MarkObjects: 17.841800 ms  DeleteObjects: 0.244300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '4dbf86fb71f5618e7a232256c60d64b1') in 0.0012046 seconds
+Refreshing native plugins compatible for Editor in 4.83 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=d44d9d6e4c6803c4c91950552e173f3c): Total: 0.073 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 23 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.647 ms
+	Integration:            273.827 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.012 ms
+	Total Operation Time:   278.490 ms
+Unloading 165 unused Assets / (31.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 17.192600 ms (FindLiveObjects: 0.709500 ms CreateObjectMapping: 0.671600 ms MarkObjects: 15.211000 ms  DeleteObjects: 0.598300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: 'b1b9c16ed6bce9e30272731acb7e770b') in 0.0011206 seconds
+Refreshing native plugins compatible for Editor in 3.76 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=6588696767793c5438af87a13d65d7e2): Total: 0.070 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=c7f3f98e7d64d674fbd81e406ca242db): Total: 0.015 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.626 ms
+	Integration:            246.164 ms
+	Integration of assets:  0.003 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   250.813 ms
+Unloading 164 unused Assets / (31.4 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 15.785400 ms (FindLiveObjects: 0.646600 ms CreateObjectMapping: 0.401300 ms MarkObjects: 14.528700 ms  DeleteObjects: 0.207200 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.820 ms
+	Integration:            249.642 ms
+	Integration of assets:  0.006 ms
+	Thread Wait Time:       0.008 ms
+	Total Operation Time:   254.476 ms
+Unloading 2 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 280.7 MB to 280.7 MB.
+Total: 17.401800 ms (FindLiveObjects: 0.689100 ms CreateObjectMapping: 0.370900 ms MarkObjects: 16.290000 ms  DeleteObjects: 0.050200 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: 'b1b9c16ed6bce9e30272731acb7e770b') in 0.0011141 seconds
+Refreshing native plugins compatible for Editor in 2.68 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0c4096c6b511029459890115bfc89871): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=6ad97800060ed8d4284d4849f4da6122): Total: 0.014 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.983 ms
+	Integration:            292.751 ms
+	Integration of assets:  0.007 ms
+	Thread Wait Time:       0.012 ms
+	Total Operation Time:   297.753 ms
+Unloading 164 unused Assets / (36.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 29.665300 ms (FindLiveObjects: 1.338100 ms CreateObjectMapping: 1.303000 ms MarkObjects: 26.314900 ms  DeleteObjects: 0.705400 ms)
+
+UA Settings repeat-build validation passed.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+FYP.UA.Editor.UASettingsSceneBuilder:BuildTwiceAndValidate () (at Assets/Script/Editor/UASettingsSceneBuilder.cs:146)
+FYP.UA.EditorTests.UASettingsSceneBuilderTests:RebuildReconcilesSavedOwnedHierarchy (string) (at Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs:82)
+System.Reflection.RuntimeMethodInfo:Invoke (object,System.Reflection.BindingFlags,System.Reflection.Binder,object[],System.Globalization.CultureInfo)
+System.Reflection.MethodBase:Invoke (object,object[])
+NUnit.Framework.Internal.Reflect:InvokeMethod (System.Reflection.MethodInfo,object,object[])
+NUnit.Framework.Internal.MethodWrapper:Invoke (object,object[])
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunNonAsyncTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext)
+UnityEngine.TestTools.UnityTestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/UnityTestMethodCommand.cs:19)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<>c__DisplayClass2_0:<Execute>b__0 () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:CaptureException (NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:72)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:ExecuteAndCheckLog (UnityEngine.TestTools.Logging.LogScope,NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:83)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:35)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<NUnit.Framework.ITestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.ImmediateEnumerableCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/ImmediateEnumerableCommand.cs:18)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:219)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.RetryCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RetryCommand.cs:37)
+UnityEngine.TestTools.RepeatCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RepeatCommand.cs:36)
+UnityEngine.TestTools.IgnoreTestCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/IgnoreTestCommand.cs:42)
+UnityEngine.TestTools.StrictCheckCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/StrictCheckCommand.cs:29)
+UnityEngine.TestRunner.NUnitExtensions.Runner.DefaultTestWorkItem/<PerformWork>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/DefaultTestWorkItem.cs:50)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEditor.TestTools.TestRunner.EditModeRunner:MoveNextAndUpdateYieldObject () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:167)
+UnityEditor.TestTools.TestRunner.EditModeRunner:TestConsumer (UnityEditor.TestTools.TestRunner.TestRunnerStateSerializer) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:200)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.EditModeRunTask/<Execute>d__1:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/EditModeRunTask.cs:48)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteStep () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:173)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteCallback () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:108)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Script/Editor/UASettingsSceneBuilder.cs Line: 146)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 281.0 MB to 266.4 MB.
+Total: 30.943700 ms (FindLiveObjects: 1.638700 ms CreateObjectMapping: 1.650800 ms MarkObjects: 26.055000 ms  DeleteObjects: 1.596500 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012782 seconds
+Refreshing native plugins compatible for Editor in 6.91 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=953e3235235dac049b5479d959bb6746): Total: 0.128 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            7.399 ms
+	Integration:            300.542 ms
+	Integration of assets:  0.006 ms
+	Thread Wait Time:       0.028 ms
+	Total Operation Time:   307.976 ms
+Unloading 19 unused Assets / (0.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 274.6 MB to 274.6 MB.
+Total: 25.529800 ms (FindLiveObjects: 1.269500 ms CreateObjectMapping: 0.747400 ms MarkObjects: 23.437700 ms  DeleteObjects: 0.073600 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.001803 seconds
+Refreshing native plugins compatible for Editor in 4.37 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0022c867e666e204a80fd259098d99e2): Total: 0.072 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=845e7d102e7a41943b1e31e2e35108ac): Total: 0.019 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.773 ms
+	Integration:            291.628 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.030 ms
+	Total Operation Time:   297.436 ms
+Unloading 164 unused Assets / (33.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.2 MB to 281.2 MB.
+Total: 17.694100 ms (FindLiveObjects: 1.003000 ms CreateObjectMapping: 0.887900 ms MarkObjects: 15.497700 ms  DeleteObjects: 0.303400 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '8c7046727ecf76101c9d410ef40da07f') in 0.0011639 seconds
+Refreshing native plugins compatible for Editor in 4.74 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=d8765d40f054d414bb821877b4553660): Total: 0.070 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 23 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            8.703 ms
+	Integration:            269.936 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.025 ms
+	Total Operation Time:   278.668 ms
+Unloading 165 unused Assets / (36.9 KB). Loaded Objects now: 11654.
+Memory consumption went from 281.5 MB to 281.5 MB.
+Total: 15.692100 ms (FindLiveObjects: 0.987200 ms CreateObjectMapping: 0.696800 ms MarkObjects: 13.790400 ms  DeleteObjects: 0.216400 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0017316 seconds
+Refreshing native plugins compatible for Editor in 3.35 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=f8f1f1efbf35f1a4a96855547cad9484): Total: 0.063 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=29246510a8b5130489eb85c2f2b97cc7): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.961 ms
+	Integration:            249.129 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.023 ms
+	Total Operation Time:   254.117 ms
+Unloading 164 unused Assets / (33.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.4 MB to 281.4 MB.
+Total: 15.373000 ms (FindLiveObjects: 1.048300 ms CreateObjectMapping: 0.488500 ms MarkObjects: 13.616000 ms  DeleteObjects: 0.218200 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.839 ms
+	Integration:            257.183 ms
+	Integration of assets:  0.003 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   262.043 ms
+Unloading 2 unused Assets / (464 B). Loaded Objects now: 11368.
+Memory consumption went from 280.9 MB to 280.9 MB.
+Total: 16.605300 ms (FindLiveObjects: 0.819800 ms CreateObjectMapping: 0.419900 ms MarkObjects: 15.316400 ms  DeleteObjects: 0.047300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012881 seconds
+Refreshing native plugins compatible for Editor in 3.68 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=a1a32cca2d87eb34ca7ed81f4bf20115): Total: 0.052 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=ca95d9a75875fe0468a667dd844ab881): Total: 0.018 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.101 ms
+	Integration:            351.668 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.008 ms
+	Total Operation Time:   357.782 ms
+Unloading 164 unused Assets / (34.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.4 MB to 281.4 MB.
+Total: 24.427900 ms (FindLiveObjects: 1.146000 ms CreateObjectMapping: 1.108700 ms MarkObjects: 21.692000 ms  DeleteObjects: 0.478600 ms)
+
+UA Settings repeat-build validation passed.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+FYP.UA.Editor.UASettingsSceneBuilder:BuildTwiceAndValidate () (at Assets/Script/Editor/UASettingsSceneBuilder.cs:146)
+FYP.UA.EditorTests.UASettingsSceneBuilderTests:RebuildReconcilesSavedOwnedHierarchy (string) (at Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs:82)
+System.Reflection.RuntimeMethodInfo:Invoke (object,System.Reflection.BindingFlags,System.Reflection.Binder,object[],System.Globalization.CultureInfo)
+System.Reflection.MethodBase:Invoke (object,object[])
+NUnit.Framework.Internal.Reflect:InvokeMethod (System.Reflection.MethodInfo,object,object[])
+NUnit.Framework.Internal.MethodWrapper:Invoke (object,object[])
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunNonAsyncTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext)
+UnityEngine.TestTools.UnityTestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/UnityTestMethodCommand.cs:19)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<>c__DisplayClass2_0:<Execute>b__0 () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:CaptureException (NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:72)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:ExecuteAndCheckLog (UnityEngine.TestTools.Logging.LogScope,NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:83)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:35)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<NUnit.Framework.ITestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.ImmediateEnumerableCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/ImmediateEnumerableCommand.cs:18)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:219)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.RetryCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RetryCommand.cs:37)
+UnityEngine.TestTools.RepeatCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RepeatCommand.cs:36)
+UnityEngine.TestTools.IgnoreTestCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/IgnoreTestCommand.cs:42)
+UnityEngine.TestTools.StrictCheckCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/StrictCheckCommand.cs:29)
+UnityEngine.TestRunner.NUnitExtensions.Runner.DefaultTestWorkItem/<PerformWork>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/DefaultTestWorkItem.cs:50)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEditor.TestTools.TestRunner.EditModeRunner:MoveNextAndUpdateYieldObject () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:167)
+UnityEditor.TestTools.TestRunner.EditModeRunner:TestConsumer (UnityEditor.TestTools.TestRunner.TestRunnerStateSerializer) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:200)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.EditModeRunTask/<Execute>d__1:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/EditModeRunTask.cs:48)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteStep () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:173)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteCallback () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:108)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Script/Editor/UASettingsSceneBuilder.cs Line: 146)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 281.1 MB to 266.6 MB.
+Total: 23.188000 ms (FindLiveObjects: 0.771100 ms CreateObjectMapping: 1.066400 ms MarkObjects: 19.877000 ms  DeleteObjects: 1.470500 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012 seconds
+Refreshing native plugins compatible for Editor in 2.92 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=315a719d5c0625547a841d980ed2916f): Total: 0.081 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.029 ms
+	Integration:            302.532 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.028 ms
+	Total Operation Time:   307.592 ms
+Unloading 19 unused Assets / (3.2 KB). Loaded Objects now: 11368.
+Memory consumption went from 275.8 MB to 275.8 MB.
+Total: 18.420200 ms (FindLiveObjects: 1.401900 ms CreateObjectMapping: 1.134800 ms MarkObjects: 15.759900 ms  DeleteObjects: 0.120800 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0016353 seconds
+Refreshing native plugins compatible for Editor in 3.82 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=7294116295d2cad4ba109588ebb61ade): Total: 0.051 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=c389d15b2bb0d464293cf24f76ddba95): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.058 ms
+	Integration:            283.663 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.019 ms
+	Total Operation Time:   289.743 ms
+Unloading 164 unused Assets / (45.5 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.4 MB to 281.4 MB.
+Total: 18.178700 ms (FindLiveObjects: 1.234700 ms CreateObjectMapping: 0.920500 ms MarkObjects: 15.744500 ms  DeleteObjects: 0.276500 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '5bdfe21b8cbfcecc30d8ac872e8c65f9') in 0.0014271 seconds
+Refreshing native plugins compatible for Editor in 3.28 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=24c2212f8b445af40aac65524afb3b03): Total: 0.066 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 23 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.120 ms
+	Integration:            276.033 ms
+	Integration of assets:  0.007 ms
+	Thread Wait Time:       0.016 ms
+	Total Operation Time:   282.175 ms
+Unloading 165 unused Assets / (36.1 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.4 MB to 281.4 MB.
+Total: 16.067400 ms (FindLiveObjects: 0.760600 ms CreateObjectMapping: 0.714900 ms MarkObjects: 14.329900 ms  DeleteObjects: 0.260400 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: 'ddbcd41e31272cbf2e8f5b9a46b519c4') in 0.0012671 seconds
+Refreshing native plugins compatible for Editor in 3.16 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=35e7fce3c35896745ba434d7f9de97c1): Total: 0.064 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=3596f55f74910f043b4bfb77727520a5): Total: 0.018 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.944 ms
+	Integration:            270.992 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.023 ms
+	Total Operation Time:   275.964 ms
+Unloading 164 unused Assets / (33.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 281.4 MB to 281.4 MB.
+Total: 17.821400 ms (FindLiveObjects: 0.730600 ms CreateObjectMapping: 0.422100 ms MarkObjects: 16.377900 ms  DeleteObjects: 0.288300 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.141 ms
+	Integration:            347.032 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.030 ms
+	Total Operation Time:   353.207 ms
+Unloading 2 unused Assets / (3.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 280.9 MB to 280.9 MB.
+Total: 23.927200 ms (FindLiveObjects: 1.040700 ms CreateObjectMapping: 2.387000 ms MarkObjects: 20.408000 ms  DeleteObjects: 0.088100 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0011722 seconds
+Refreshing native plugins compatible for Editor in 3.87 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4450f7ccc79e0c841b1efbfefccf04c4): Total: 0.082 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=a13722c8ae184f5498ae18fdc4a15fe3): Total: 0.017 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            6.147 ms
+	Integration:            276.017 ms
+	Integration of assets:  0.008 ms
+	Thread Wait Time:       0.022 ms
+	Total Operation Time:   282.194 ms
+Unloading 164 unused Assets / (34.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 283.3 MB to 283.3 MB.
+Total: 19.585700 ms (FindLiveObjects: 0.909800 ms CreateObjectMapping: 0.588800 ms MarkObjects: 17.668200 ms  DeleteObjects: 0.415400 ms)
+
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 4 unused Assets / (14.5 MB). Loaded Objects now: 11098.
+Memory consumption went from 283.1 MB to 268.5 MB.
+Total: 20.251800 ms (FindLiveObjects: 0.869000 ms CreateObjectMapping: 0.925700 ms MarkObjects: 17.327200 ms  DeleteObjects: 1.128300 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0012542 seconds
+Refreshing native plugins compatible for Editor in 4.18 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=0a84b1016416867439ea4ce22fcc4e68): Total: 0.077 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.527 ms
+	Integration:            273.650 ms
+	Integration of assets:  0.002 ms
+	Thread Wait Time:       0.018 ms
+	Total Operation Time:   279.197 ms
+Unloading 19 unused Assets / (Unknown). Loaded Objects now: 11368.
+Memory consumption went from 277.7 MB to 277.7 MB.
+Total: 14.213200 ms (FindLiveObjects: 0.743100 ms CreateObjectMapping: 0.620700 ms MarkObjects: 12.797200 ms  DeleteObjects: 0.050200 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.0011419 seconds
+Refreshing native plugins compatible for Editor in 3.49 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=e3a0efe5dc75ce348a6c75a7edadb2a8): Total: 0.047 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=f22d7bd7f8110c641bf590c4be5a8928): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.998 ms
+	Integration:            309.099 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.021 ms
+	Total Operation Time:   315.123 ms
+Unloading 164 unused Assets / (29.2 KB). Loaded Objects now: 11368.
+Memory consumption went from 283.3 MB to 283.3 MB.
+Total: 19.247000 ms (FindLiveObjects: 1.243600 ms CreateObjectMapping: 1.131900 ms MarkObjects: 16.652000 ms  DeleteObjects: 0.217900 ms)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.517 ms
+	Integration:            268.593 ms
+	Integration of assets:  0.007 ms
+	Thread Wait Time:       0.016 ms
+	Total Operation Time:   274.133 ms
+Unloading 2 unused Assets / (Unknown). Loaded Objects now: 11368.
+Memory consumption went from 282.8 MB to 282.8 MB.
+Total: 14.258200 ms (FindLiveObjects: 0.758700 ms CreateObjectMapping: 0.476100 ms MarkObjects: 12.974600 ms  DeleteObjects: 0.047200 ms)
+
+Start importing Assets/Scenes/UA/UA Settings.unity using Guid(1a8221944a1040749bb3b31f6fda971c) (DefaultImporter) -> (artifact id: '3fd309302e5ba04d1129f9f4ee7eebcd') in 0.001095 seconds
+Refreshing native plugins compatible for Editor in 3.58 ms, found 3 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=42cf5b007cced314bbfcb2675e1a5c9e): Total: 0.046 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=59f05414c3668cb41ae0c2c9cd2696c5): Total: 0.016 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            5.896 ms
+	Integration:            316.140 ms
+	Integration of assets:  0.005 ms
+	Thread Wait Time:       0.025 ms
+	Total Operation Time:   322.066 ms
+Unloading 164 unused Assets / (34.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 283.4 MB to 283.3 MB.
+Total: 18.295200 ms (FindLiveObjects: 1.158800 ms CreateObjectMapping: 0.944300 ms MarkObjects: 15.951400 ms  DeleteObjects: 0.239000 ms)
+
+UA Settings repeat-build validation passed.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+FYP.UA.Editor.UASettingsSceneBuilder:BuildTwiceAndValidate () (at Assets/Script/Editor/UASettingsSceneBuilder.cs:146)
+FYP.UA.EditorTests.UASettingsSceneBuilderTests:RepeatedBuildProducesCompleteSettingsScene () (at Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs:119)
+System.Reflection.RuntimeMethodInfo:Invoke (object,System.Reflection.BindingFlags,System.Reflection.Binder,object[],System.Globalization.CultureInfo)
+System.Reflection.MethodBase:Invoke (object,object[])
+NUnit.Framework.Internal.Reflect:InvokeMethod (System.Reflection.MethodInfo,object,object[])
+NUnit.Framework.Internal.MethodWrapper:Invoke (object,object[])
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunNonAsyncTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:RunTestMethod (NUnit.Framework.Internal.ITestExecutionContext)
+NUnit.Framework.Internal.Commands.TestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext)
+UnityEngine.TestTools.UnityTestMethodCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/UnityTestMethodCommand.cs:19)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<>c__DisplayClass2_0:<Execute>b__0 () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:CaptureException (NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:72)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:ExecuteAndCheckLog (UnityEngine.TestTools.Logging.LogScope,NUnit.Framework.Internal.TestResult,System.Action) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:83)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:24)
+UnityEngine.TestRunner.NUnitExtensions.Runner.UnityLogCheckDelegatingCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/UnityLogCheckDelegatingCommand.cs:35)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<NUnit.Framework.ITestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.ImmediateEnumerableCommand:Execute (NUnit.Framework.Internal.ITestExecutionContext) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/ImmediateEnumerableCommand.cs:18)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:219)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<System.Reflection.MethodInfo>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.BeforeAfterTestCommandBase`1/<ExecuteEnumerable>d__16<UnityEngine.TestTools.IOuterUnityTestAction>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/BeforeAfterTestCommandBase.cs:212)
+UnityEngine.TestTools.RetryCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RetryCommand.cs:37)
+UnityEngine.TestTools.RepeatCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/RepeatCommand.cs:36)
+UnityEngine.TestTools.IgnoreTestCommand/<ExecuteEnumerable>d__3:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/IgnoreTestCommand.cs:42)
+UnityEngine.TestTools.StrictCheckCommand/<ExecuteEnumerable>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Commands/StrictCheckCommand.cs:29)
+UnityEngine.TestRunner.NUnitExtensions.Runner.DefaultTestWorkItem/<PerformWork>d__2:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/DefaultTestWorkItem.cs:50)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<RunChildren>d__17:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:207)
+UnityEngine.TestRunner.NUnitExtensions.Runner.CompositeWorkItem/<PerformWork>d__13:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEngine.TestRunner/NUnitExtensions/Runner/CompositeWorkItem.cs:82)
+UnityEditor.TestTools.TestRunner.EditModeRunner:MoveNextAndUpdateYieldObject () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:167)
+UnityEditor.TestTools.TestRunner.EditModeRunner:TestConsumer (UnityEditor.TestTools.TestRunner.TestRunnerStateSerializer) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRunner/EditModeRunner.cs:200)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.EditModeRunTask/<Execute>d__1:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/EditModeRunTask.cs:48)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteStep () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:173)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteCallback () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:108)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: Assets/Script/Editor/UASettingsSceneBuilder.cs Line: 146)
+
+Opening scene 'Assets/Scenes/UA/UA Settings.unity'
+Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
+Loaded scene 'Assets/Scenes/UA/UA Settings.unity'
+	Deserialize:            4.960 ms
+	Integration:            287.917 ms
+	Integration of assets:  0.004 ms
+	Thread Wait Time:       0.028 ms
+	Total Operation Time:   292.908 ms
+Unloading 1 unused Assets / (3.3 KB). Loaded Objects now: 11368.
+Memory consumption went from 282.8 MB to 282.8 MB.
+Total: 19.639700 ms (FindLiveObjects: 1.133200 ms CreateObjectMapping: 0.946500 ms MarkObjects: 17.491300 ms  DeleteObjects: 0.066200 ms)
+
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+Saving results to: C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-3\ordering-fix-red.xml
+Executing IPostBuildCleanup for: Unity.PerformanceTesting.Editor.TestRunBuilder.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.BuildActionTaskBase`1/<ExecuteMethods>d__8<UnityEngine.TestTools.IPostBuildCleanup>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs:48)
+UnityEditor.TestTools.TestRunner.TestRun.Tasks.BuildActionTaskBase`1/<Execute>d__7<UnityEngine.TestTools.IPostBuildCleanup>:MoveNext () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs:34)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteStep () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:173)
+UnityEditor.TestTools.TestRunner.TestRun.TestJobRunner:ExecuteCallback () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/TestJobRunner.cs:108)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/TestRun/Tasks/BuildActionTaskBase.cs Line: 48)
+
+Asset Pipeline Refresh (id=f9eca7aaf7d70a144bab8411943f8588): Total: 0.006 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 14 unused Assets / (9.3 MB). Loaded Objects now: 11095.
+Memory consumption went from 277.6 MB to 268.2 MB.
+Total: 17.199800 ms (FindLiveObjects: 0.597900 ms CreateObjectMapping: 0.473900 ms MarkObjects: 15.065300 ms  DeleteObjects: 1.061300 ms)
+
+DisplayProgressbar: Undo
+Test run completed. Exiting with code 2 (Failed). One or more tests failed.
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+UnityEditor.TestTools.TestRunner.CommandLineTest.Executer:ExitApplication (UnityEditor.TestTools.TestRunner.CommandLineTest.Executer/ReturnCodes,string) (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/Executer.cs:81)
+UnityEditor.TestTools.TestRunner.CommandLineTest.Executer:ExitIfRunIsCompleted () (at ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/Executer.cs:74)
+UnityEditor.EditorApplication:Internal_CallUpdateFunctions ()
+
+(Filename: ./Library/PackageCache/com.unity.test-framework@0b7a23ab2e1d/UnityEditor.TestRunner/CommandLineTest/Executer.cs Line: 81)
+
+Killing ADB server in 162.5508024 seconds.
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Inori-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Inori channel disconnected successfully.
+AcceleratorClientConnectionCallback - disconnected - :0
+Cleanup mono
+Checking for leaked weakptr:
+  Found no leaked weakptrs.
+[Package Manager] Server process was shutdown
+##utp:{"type":"MemoryLeaks","version":2,"phase":"Immediate","time":1793066101551,"processId":29208,"allocatedMemory":32249114,"memoryLabels":[{"Default":14409},{"Permanent":15236},{"NewDelete":68427},{"Thread":4230344},{"Manager":34621},{"VertexData":8},{"Geometry":816},{"Texture":296},{"Shader":79329},{"Material":24},{"GfxDevice":55257},{"Animation":392},{"Audio":2664},{"FreeType":8},{"FontEngine":736},{"Physics":2090},{"Physics2D":16},{"Serialization":400},{"Input":14984},{"JobScheduler":33024},{"TextLib":216},{"Mono":32},{"MonoCode":64},{"ScriptingNativeRuntime":155060},{"BaseObject":1620464},{"Resource":1336},{"Renderer":3000},{"Transform":4685},{"File":12704},{"WebCam":616},{"Culling":32},{"Terrain":11394},{"Wind":24},{"STL":40},{"String":13856},{"DynamicArray":116994},{"HashMap":3879603},{"Utility":2660822},{"Curl":2579},{"PoolAlloc":2200},{"AI":80},{"TypeTree":18253},{"ScriptManager":512},{"RuntimeInitializeOnLoadManager":64},{"SpriteAtlas":112},{"GI":7792},{"Director":8240},{"CloudService":288},{"WebRequest":808},{"VR":47994},{"SceneManager":504},{"Video":64},{"LazyScriptCache":32},{"Camera":17},{"Secure":2465},{"SerializationCache":1576},{"APIUpdating":10320},{"Subsystems":336},{"VirtualTexturing":57888},{"StaticSafetyDebugInfo":278528},{"Analytics":256},{"Hierarchy":608},{"CoreStats":13032},{"Identifiers":12960},{"Gui":96},{"EditorUtility":123175},{"VersionControl":4},{"Undo":947},{"AssetDatabase":18564287},{"EditorGi":328},{"UnityConnect":29232},{"Upm":1896},{"AssetCompliance":64},{"DrivenProperties":72},{"ChannelService":384},{"LocalIPC":260},{"ProfilerEditor":9746},{"CoreBusinessMetrics":2640},{"TLS":13828},{"Licensing":664},{"AssetReference":32},{"IPCStream":32}]}

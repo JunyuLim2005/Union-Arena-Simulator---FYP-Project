@@ -1,0 +1,87 @@
+# Raid top-card animation Task 1 report
+
+Status: DONE
+
+Branch: animation-branch
+Starting HEAD: b1cdbacb10837fbfd4ead243ab7c2f387c1c698d
+Commit: db8a6d0c8f5b74f77a7bfbae473e11b664d7ebe4
+Commit message: fix: animate raid attacks with top card
+
+## Root cause and scope
+
+Prepare routes each resolved source visual through CreateProxy. The old GetComponentsInChildren<Graphic>(true) selection filtered active graphics, then preferred Images with a Sprite. RaidLayers/body appears before the root's Front in hierarchy traversal; both have Sprites, so the stable ordering selected Body. The proxy copied that Body Sprite.
+
+Added ResolveSourceGraphic(GameObject visual), choosing the active direct child Front, Image, Back, or CardBack in that order. If none is available, it runs the exact previous descendant selection. CreateProxy delegates only its source-graphic selection to this helper. No cue, Raid snapshot, Attack/Block coroutine, duration, damage, Trigger, network, or domain logic changed.
+
+## Strict TDD and RED evidence
+
+Production remained unchanged while the parameterized RaidCombatProxyUsesTopCardFace test was added and brought to an assertion-based RED. Both cases create RaidLayers/body before Front, assign distinct Sprites, and inspect the prepared instance:raid proxy for Attack and Block.
+
+The sample public method taking UACombatAnimationCueType could not compile because the enum is internal (CS0051). An internal method compiled but NUnit rejected it with Method is not public. Neither result was counted as RED. The final public test accepts object cueTypeValue and locally casts it to the enum; the TestCase attributes remain Attack and Block. Sprite names were added only to make the mismatch explicit in test output.
+
+Initial sandbox Unity invocation stalled during licensing initialization; it produced no valid test result. The sandbox also denied reading the licensing log. The task's authorized escalation was used for subsequent Unity invocations, with Windows PowerShell and Start-Process -WindowStyle Hidden -Wait. No production edits occurred before valid RED.
+
+Executed focused RED command (Windows PowerShell, no profile):
+
+```powershell
+$taskProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList '-batchmode -nographics -projectPath C:\Users\Inori\Unity\FYP -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testFilter FYP.UA.Networking.Tests.UACombatAnimationTests.RaidCombatProxyUsesTopCardFace -testResults Logs\RaidTopCard-Red.xml -logFile Logs\RaidTopCard-Red.log' -WindowStyle Hidden -Wait -PassThru
+exit $taskProcess.ExitCode
+```
+
+Valid RED output: Unity exit 2; total 2, passed 0, failed 2. Both Attack and Block failed at the Raid Sprite identity assertion:
+
+```text
+Expected: same as <Raid Sprite (UnityEngine.Sprite)>
+But was:  <Body Sprite (UnityEngine.Sprite)>
+```
+
+Evidence: ignored Logs/RaidTopCard-Red.xml and Logs/RaidTopCard-Red.log.
+
+## GREEN and full regression
+
+After implementing the helper, a Unity batchmode invocation with the same assembly and semicolon-separated testFilter ran these methods:
+
+- RaidCombatProxyUsesTopCardFace (Attack and Block)
+- PreparedAttackCreatesThenRemovesVisualProxy
+- MissingAttackVisualStillShowsFallbackAnimation
+- LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds
+- OpponentDrawKeepsDeckBackThroughoutFlight
+- TwoDrawsNotifyEachDestinationInOrder
+- MissingDeckDrawShowsTimedFallback
+- MissingDestinationDrawShowsTimedFallback
+- MissingBothDrawVisualsShowsTimedFallback
+
+GREEN result: 10 total, 10 passed, 0 failed. Evidence: ignored Logs/RaidTopCard-Green.xml and Logs/RaidTopCard-Green.log.
+
+Full suite command:
+
+```powershell
+& 'C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: exit 0; Unity PlayMode tests passed: 507. XML: total 507, passed 507, failed 0, result Passed.
+
+Full-suite XML copied to ignored Logs/RaidTopCard-Full.xml before root TestResults-PlayMode.xml was restored from HEAD. Full log: Logs/UnityTests-PlayMode-20261006T053211761Z.log. Unity removed its temporary test-scene files upon completion. No Addressable link.xml/meta changes remained or needed cleanup.
+
+## MatchCore and diff verification
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+git diff --check -- Assets/Script/Network/Presentation/UACombatAnimationController.cs Assets/Tests/PlayMode/UACombatAnimationTests.cs
+```
+
+Initial sandbox restore encountered MSB4184 because access to AppData/Local/Microsoft SDKs was denied. Retried outside sandbox with authorized escalation: restore exit 0; build exit 0, 0 warnings, 0 errors. Two-file diff check exit 0; only Git's LF-to-CRLF working-copy notice appeared.
+
+## Modified files and self-review
+
+Committed exactly these files (git diff --cached --name-only before commit and git show --stat after commit verified the scope):
+
+- Assets/Script/Network/Presentation/UACombatAnimationController.cs (17 added, 4 removed)
+- Assets/Tests/PlayMode/UACombatAnimationTests.cs (63 added)
+
+Self-review: helper is private/static and used only by CreateProxy; direct-child Find uses exact face names, activeInHierarchy matches the specified behavior, null visual remains guarded in CreateProxy, and the old fallback query is unchanged. Regression uses real prepared proxies, distinct Sprite identity, deliberate Body-before-Front ordering, both cue types, and finally cleanup. Root-image fallback and all six Draw cases passed. Ponytail kept the change to this shared source-selection seam without new abstractions.
+
+The commit excludes all .superpowers/sdd files, generated XML, and Addressable artifacts. Existing dirty .superpowers/sdd files were preserved. Final git status contains only the pre-existing dirty report/brief/progress files, with no source/test/result dirty entries.
+
+Concerns: none outstanding. Test method signature adaptation is required by the existing internal enum and public NUnit discovery requirements; no production visibility change was made. No manual rendered Unity gameplay validation was performed beyond PlayMode test coverage.

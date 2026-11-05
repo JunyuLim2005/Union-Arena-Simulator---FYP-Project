@@ -1,89 +1,89 @@
-### Task 7: Document and Verify the Complete Migration Path
+### Task 7: Tutorial Scene Builder and Build Verifier
 
 **Files:**
-- Modify: `docs/card-content-publishing.md`
-- Modify: `docs/card-content-verification.md`
-- Modify: `Build.md`
-- Verify only: all files changed in Tasks 1-6
+- Create: `Assets/Script/Editor/UATutorialSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Create: `Assets/Script/Editor/Tests/UATutorialSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- Generate: `Assets/Scenes/UA/UA Tutorial Bootstrap.unity`
+- Regenerate: `Assets/Scenes/UA/UA Main Menu.unity`
+- Regenerate: `Assets/Scenes/UA/UA Battle Zone.unity`
+- Modify: `ProjectSettings/EditorBuildSettings.asset`
 
 **Interfaces:**
-- Consumes: option 4/5 orchestration, manifest v2, incremental build, reduced publisher, and runtime resume behavior.
-- Produces: operator instructions and reproducible automated evidence; no real release.
+- Produces: menu command `FYP/UA/Build Tutorial Scene`.
+- Produces: `BuildTwiceAndValidate()` with byte-identical second build.
+- Produces: verifier methods for Tutorial Bootstrap and Battle overlay.
 
-- [ ] **Step 1: Update operator documentation**
+- [ ] **Step 1: Record existing dirty scene diffs before generation**
 
-Document these exact facts:
-
-```text
-STEIN_GATE is schema-v1 lineage root.
-The first schema-v2 release is a full local migration build but uploads only
-new/changed identities; existing players download about 192 MB for split UAPR.
-Later releases use BuildContentUpdate.
-Old releases must never be deleted.
-UAPR groups are cards-uapr-<work>.
-.part files survive interruption and resume with HTTP Range.
-Options 4 and 5 automatically acquire and receipt the latest baseline.
-```
-
-Include diagnosis commands for listing `.part` files and reading manifest
-bundle owner tags. Do not instruct operators to clear `D:\FYP\Cards`.
-
-- [ ] **Step 2: Run all Python and publisher tests**
+Run:
 
 ```powershell
-python -m unittest discover -s Tests/UAData -p 'test_*.py' -v
-& '.\Tools\tests\publish-card-content.tests.ps1'
+git status --short
+git diff -- 'Assets/Scenes/UA/UA Main Menu.unity' 'Assets/Scenes/UA/UA Battle Zone.unity' 'ProjectSettings/EditorBuildSettings.asset'
 ```
 
-Expected: all tests pass with fake external commands only.
+Save the output in the task notes. Do not discard any existing user change; if generated output overlaps a manual change, stop and reconcile it explicitly.
 
-- [ ] **Step 3: Run complete Card Content Unity suites**
+- [ ] **Step 2: Write failing builder/verifier tests**
+
+Tests must require:
+
+- exactly one `UATutorialBootstrapRuntimeOwner`, `UATutorialBootstrapUI`, `UACardDatabase`, Canvas and EventSystem in Bootstrap;
+- exactly one Tutorial overlay, four blocker Images, one coach card, one Pause modal and one Summary modal in Battle;
+- all serialized references non-null;
+- exact English default strings;
+- Bootstrap overlay initially preparing; Battle Tutorial overlay initially inactive;
+- complete exact build order with Tutorial scene;
+- two builds produce byte-identical YAML.
+
+- [ ] **Step 3: Run Editor tests and verify RED**
+
+Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.CardContent.EditModeTests'
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.CardContent.PlayModeTests'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform EditMode
 ```
 
-Expected: EditMode passes. PlayMode has no new failure; compare any existing two
-scene-transition failures with the recorded baseline instead of modifying
-unrelated scene behavior.
+Expected: builder/verifier tests fail because the Tutorial scene and hierarchy do not exist.
 
-- [ ] **Step 4: Run a fake option-4 migration and option-4 update**
+- [ ] **Step 4: Implement idempotent Bootstrap scene generation**
 
-Use the Python test harness with temporary source files, a v1 fake predecessor,
-then a v2 fake predecessor. Assert:
+Create a new empty scene, Bootstrap-style dark background and centered panel, exact strings from Task 5, Back button, database object and owner. Bind `Eva Red.json`, restriction snapshot and database using `SerializedObject`. Save to `CardContentBuildSceneOrder.TutorialBootstrapScenePath`.
 
-```text
-v1 -> full-build command -> reduced v2 payload -> validation
-v2 -> content-update command -> inherited URLs -> reduced payload -> validation
-cancel at confirmation -> no release mutation and resumable receipt retained
-exact PUBLISH -> one publish call and receipt/baseline cleanup
+- [ ] **Step 5: Implement idempotent Battle overlay wiring**
+
+Open the existing Battle scene; find its single Canvas and presenter. Find-or-create one `Tutorial Overlay` root, four blockers, focus border, coach card, progress/title/body/hint, Continue, Pause, Recovery and Summary controls. Attach exactly one `UATutorialSpotlight` and `UATutorialOverlayUI`, bind all references, put the root last, and leave it inactive.
+
+- [ ] **Step 6: Extend verifier and generate scenes twice**
+
+Run the builder through Unity:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityEditor.ps1 -ExecuteMethod FYP.UA.Editor.UATutorialSceneBuilder.BuildTwiceAndValidate
 ```
 
-Expected: no official-site request, Unity process, or real GitHub operation.
+Expected: exit 0 and log contains `UA Tutorial repeated build and validation passed.`
 
-- [ ] **Step 5: Audit the final worktree and commit documentation**
+- [ ] **Step 7: Run Editor tests and inspect generated diffs**
+
+Run the Task 7 EditMode command, then:
 
 ```powershell
 git diff --check
-git status --short
-git diff --name-only 31e0bdce..HEAD
-git add -- 'docs/card-content-publishing.md' 'docs/card-content-verification.md' 'Build.md'
-git commit -m "docs: explain incremental card content releases"
+git diff --stat
+git diff -- 'Assets/Scenes/UA/UA Tutorial Bootstrap.unity' 'Assets/Scenes/UA/UA Main Menu.unity' 'Assets/Scenes/UA/UA Battle Zone.unity' 'ProjectSettings/EditorBuildSettings.asset'
 ```
 
-Expected: only task-owned files are committed; all pre-existing Addressables,
-scene, JSON, image, cache, and test-result changes remain preserved and
-unstaged unless a task explicitly owns them.
+Expected: tests pass; no duplicate hierarchy, missing reference, Chinese player text or unrelated scene drift.
 
-- [ ] **Step 6: Stop before real publication**
-
-Report test totals, unchanged known failures, commits, and the exact next manual
-command:
+- [ ] **Step 8: Commit Task 7**
 
 ```powershell
-python Assets/Resources/UA-Cards/download_images.py
+git add -- 'Assets/Script/Editor/UATutorialSceneBuilder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UATutorialSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Scenes/UA/UA Tutorial Bootstrap.unity' 'Assets/Scenes/UA/UA Tutorial Bootstrap.unity.meta' 'Assets/Scenes/UA/UA Main Menu.unity' 'Assets/Scenes/UA/UA Battle Zone.unity' 'ProjectSettings/EditorBuildSettings.asset'
+git commit -m "feat: build and verify tutorial scenes"
 ```
 
-Do not select option 4/5, run a live crawl, build real release payloads, or
-publish a GitHub Release without a new explicit user request and tag.
+---
+

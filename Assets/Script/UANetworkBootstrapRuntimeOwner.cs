@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FYP.UA.Network.Adapters;
 using FYP.UA.MatchCore;
 using FYP.UA.Networking;
@@ -23,6 +24,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
     private UANetworkRoomSession roomSession;
     private UANetworkBattleBinding battleBinding;
     private CardUsageRestrictionPolicy restrictions;
+    private bool returningToMenu;
     private Action<string> loadScene = sceneName => SceneManager.LoadScene(
         sceneName);
 
@@ -113,19 +115,42 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
         return "Deck invalid — check the deck rules";
     }
 
-    private void ReturnToMainMenu()
+    private void ReturnToMainMenu() => ReturnToScene("UA Main Menu");
+
+    private Task ReturnToNetworkLobbyAsync()
     {
-        SceneManager.sceneLoaded -= HandleSceneLoaded;
-        battleBinding?.Dispose();
-        battleBinding = null;
-        roomSession?.Dispose();
-        roomSession = null;
-        if (networkManager != null && networkManager.IsListening)
-            networkManager.Shutdown();
-        if (instance == this)
-            instance = null;
-        Destroy(gameObject);
-        loadScene("UA Main Menu");
+        ReturnToScene("UA Network Bootstrap");
+        return Task.CompletedTask;
+    }
+
+    private void ReturnToScene(string sceneName)
+    {
+        if (returningToMenu)
+            return;
+        returningToMenu = true;
+        try
+        {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            battleBinding?.Dispose();
+            battleBinding = null;
+            roomSession?.Dispose();
+            roomSession = null;
+            if (networkManager != null && networkManager.IsListening)
+                networkManager.Shutdown();
+            if (instance == this)
+                instance = null;
+            Action<string> transition = loadScene;
+            Destroy(gameObject);
+            transition(sceneName);
+        }
+        catch (Exception error)
+        {
+            returningToMenu = false;
+            Debug.LogWarning(
+                "[UANetworkBootstrapRuntimeOwner] Leave failed: " +
+                error.GetType().Name);
+            throw;
+        }
     }
 
     private void Update()
@@ -156,7 +181,7 @@ public sealed class UANetworkBootstrapRuntimeOwner : MonoBehaviour
         }
         battleBinding = new UANetworkBattleBinding(roomSession.Coordinator,
             roomSession.LocalPlayer.Value, presenter, adapter, effect,
-            inMemory, bootstrapUI.ShowStatus);
+            inMemory, bootstrapUI.ShowStatus, ReturnToNetworkLobbyAsync);
         roomSession.Coordinator.PublishCurrentSnapshots();
     }
 

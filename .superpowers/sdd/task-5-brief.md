@@ -1,77 +1,91 @@
-### Task 5: Add deck selection to the Network lobby
+### Task 5: Main Menu Entry and Tutorial Bootstrap Runtime
 
 **Files:**
-- Modify: `Assets/Script/UANetworkBootstrapRuntimeOwner.cs`
-- Modify: `Assets/Script/Network/Presentation/UANetworkBootstrapUI.cs`
-- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
-- Modify: `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
-- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/CardContent/Editor/CardContentBuildSceneOrder.cs`
+- Modify: `Assets/Script/UI/UAMainMenuUI.cs`
+- Modify: `Assets/Script/Editor/UAMainMenuSceneBuilder.cs`
+- Create: `Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs`
+- Create: `Assets/Script/UATutorialBootstrapRuntimeOwner.cs`
+- Modify: `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- Create: `Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs`
 
 **Interfaces:**
-- Produces UI method: `ConfigureDecks(IReadOnlyList<string> deckNames, Func<string, DeckSelectionResult> selectDeck)`.
-- Produces value: `DeckSelectionResult` with `IsValid`, `DisplayStatus`, and an opaque selected index/name; do not expose filesystem paths to Presentation.
-- Consumes Tasks 2–4 loaders, policy, and session factory.
+- Produces: `UAMainMenuUI.TutorialSceneName == "UA Tutorial Bootstrap"`.
+- Produces: runtime owner that validates resources, creates ordered MatchState, loads `UA Battle Zone`, binds Task 4 Host, restarts, and exits.
 
-- [ ] **Step 1: Write failing lobby UI tests**
+- [ ] **Step 1: Add failing menu and bootstrap tests**
+
+Extend menu navigation test:
 
 ```csharp
-[UnityTest]
-public IEnumerator EmptyDeckListDisablesConnectionControls()
-{
-    ui.ConfigureDecks(Array.Empty<string>(), _ =>
-        DeckSelectionResult.Invalid("No saved decks found"));
-
-    Assert.That(deckDropdown.interactable, Is.False);
-    Assert.That(hostButton.interactable, Is.False);
-    Assert.That(joinButton.interactable, Is.False);
-    Assert.That(status.text, Is.EqualTo("No saved decks found"));
-    yield break;
-}
-
-[UnityTest]
-public IEnumerator StartingConnectionLocksDeckAndAddressInputs()
-{
-    ui.ConfigureDecks(new[] { "Eva Red", "Second legal deck" },
-        _ => DeckSelectionResult.Valid("Deck valid — 50 cards"));
-    hostButton.onClick.Invoke();
-
-    Assert.That(deckDropdown.interactable, Is.False);
-    Assert.That(addressInput.interactable, Is.False);
-    Assert.That(portInput.interactable, Is.False);
-    yield break;
-}
+tutorialButton.onClick.Invoke();
+Assert.That(loaded, Is.EqualTo("UA Tutorial Bootstrap"));
 ```
 
-- [ ] **Step 2: Run networking PlayMode tests and confirm RED**
+Add bootstrap tests with injected delegates to verify:
 
-Run the Task 3 PlayMode command.
+- valid production-like deck calls `MatchSetupEngine.CreateOrdered` and loads `UA Battle Zone`;
+- invalid or missing resources show `Tutorial could not be prepared.` and do not load Battle;
+- `RestartTutorial()` rebuilds a fresh revision-zero setup and reloads Battle;
+- `ExitToMainMenu()` disposes Host/owner and loads `UA Main Menu`.
 
-Expected: compilation failure for deck-selection bindings.
+Because the owner belongs to predefined `Assembly-CSharp` while PlayMode tests use an asmdef, locate it with `Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true)` and invoke its internal test configuration through reflection, following the existing `UANetworkBootstrapTests` owner-test pattern. Do not add an assembly reference cycle.
 
-- [ ] **Step 3: Implement selection before session creation**
-
-The Runtime Owner loads the restriction snapshot, lists decks, and asks `UADeckFileStore` plus `EvaRedDeckLoader.TryLoad` to validate the selected file. It creates/replaces `UANetworkRoomSession` only while disconnected. The selected validated deck is immutable after Host/Join. `Back` disposes the room, clears the singleton, and loads `UA Main Menu`.
-
-- [ ] **Step 4: Rebuild the Network lobby in B style**
-
-Update the scene builder to create `Network lobby`, `Choose deck · Connect · Ready`, `Deck`, `IP address`, `Port`, `Host`, `Join`, `Room status`, `Ready`, and `Back`. Use the approved colors `#090D16`, `#101827`, `#172033`, `#C93636`, `#F8FAFC`, and `#94A3B8`; retain Canvas Scaler 1920 × 1080 and bind the TMP dropdown and buttons through serialized fields.
-
-- [ ] **Step 5: Run PlayMode and Editor tests and confirm GREEN**
+- [ ] **Step 2: Run Editor and PlayMode tests and verify RED**
 
 Run:
 
 ```powershell
-& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
-& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform EditMode
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\RunUnityTests.ps1 -Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests
 ```
 
-Expected: zero failed tests; scene contains one dropdown, one Back, one runtime owner, one NetworkManager, one Transport, and one EventSystem.
+Expected: missing Tutorial scene constant, button field and bootstrap runtime types.
 
-- [ ] **Step 6: Commit Network lobby UI**
+- [ ] **Step 3: Add the sixth Main Menu action**
+
+In `UAMainMenuUI`, add:
+
+```csharp
+public const string TutorialSceneName = "UA Tutorial Bootstrap";
+[SerializeField] private Button tutorialButton;
+```
+
+Require it in `WireControls` and bind `tutorialButton.onClick` to `loadScene(TutorialSceneName)`. In the builder use the existing Bootstrap-like button style and positions `230, 150, 70, -10, -90, -170` for Play, Tutorial, Online battle, Deck builder, Settings, Exit. Update exact button count from 5 to 6.
+
+- [ ] **Step 4: Add Tutorial scene path to build order**
+
+Add:
+
+```csharp
+public const string TutorialBootstrapScenePath =
+    "Assets/Scenes/UA/UA Tutorial Bootstrap.unity";
+```
+
+Place it after `SettingsScenePath` and before network scenes in `Paths`.
+
+- [ ] **Step 5: Implement Bootstrap UI and owner**
+
+`UATutorialBootstrapUI` exposes `ShowPreparing()`, `ShowFailure(string)`, and `BindBack(Action)`. Exact default strings:
+
+- title: `Preparing Tutorial`
+- preparing: `Loading the fixed EVA lesson…`
+- failure: `Tutorial could not be prepared.`
+- button: `Back`
+
+`UATutorialBootstrapRuntimeOwner.Start` must load restrictions, load the deck, call `DeckValidator.Validate`, arrange both player decks, create the ordered MatchState, submit both Keep commands and player 0 `DecideExtraDraw(false)`, subscribe to `SceneManager.sceneLoaded`, call `DontDestroyOnLoad`, then load `UA Battle Zone`. On Battle load, find the three existing battle presentation components, disable `UAInMemoryMatchHost`, create Task 4 Host, and bind restart/exit delegates.
+
+- [ ] **Step 6: Run focused tests and verify GREEN**
+
+Run both Task 5 commands.
+
+Expected: menu and bootstrap tests pass; existing build order tests are updated to include the Tutorial scene.
+
+- [ ] **Step 7: Commit Task 5**
 
 ```powershell
-git add -- 'Assets/Script/UANetworkBootstrapRuntimeOwner.cs' 'Assets/Script/Network/Presentation/UANetworkBootstrapUI.cs' 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Tests/PlayMode/UANetworkBootstrapTests.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Scenes/UA/UA Network Bootstrap.unity'
-git commit -m "feat: add validated deck selection to LAN lobby"
+git add -- 'Assets/CardContent/Editor/CardContentBuildSceneOrder.cs' 'Assets/Script/UI/UAMainMenuUI.cs' 'Assets/Script/Editor/UAMainMenuSceneBuilder.cs' 'Assets/Script/Network/Presentation/Tutorial/UATutorialBootstrapUI.cs' 'Assets/Script/UATutorialBootstrapRuntimeOwner.cs' 'Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs' 'Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs'
+git commit -m "feat: add tutorial menu and bootstrap flow"
 ```
 
 ---

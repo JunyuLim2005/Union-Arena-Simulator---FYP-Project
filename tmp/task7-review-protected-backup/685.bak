@@ -1,0 +1,23 @@
+# Collapsible panels Task 2 report
+
+## Result
+
+Added the read-only card inspector contract and a component that wraps a dedicated `UACardSelectionModalUI`. It forwards definition and under-card viewing to the modal's existing viewer methods, delegates detail display to `IUACardDetailPresenter`, and closes idempotently. It has no `UAInputCommandAdapter` field or call and exposes no selection, confirmation, or activation method. The Inspector does not use `UACollapsiblePanel`.
+
+## Files
+
+- `Assets/Script/Network/Presentation/UABattleUiContracts.cs`: `IUAReadOnlyCardInspector` contract.
+- `Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs` and `.meta`: read-only wrapper component.
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`: four real-modal PlayMode tests and a recording interface implementation for future consumers.
+
+## TDD and verification
+
+- Tests were written before production code. RED command: `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'`. This did **not** yield a test RED: the script stalled while finding Unity, and a direct Unity invocation stalled at LicenseClient IPC initialization before compilation. A direct `dotnet build 'FYP.UA.Networking.Tests.csproj' --no-restore -v:q` also stopped before compilation because sandboxed registry access to `GetPlatformSDKLocation(Windows, 7.0)` was denied. The missing-type RED could not be observed in that environment.
+- The first executable complete run used Unity 6000.3.9f1 with `-batchmode -nographics -projectPath <project> -runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests`; result: **703/706 passed, 3 failed**. Two new tests failed in TearDown with `MissingReferenceException`: `?.` called a destroyed Unity modal. This was a genuine test-observed lifecycle failure. The third failure was the pre-existing `FailedPublicArtLoadFallsBackToSleeveWithoutFallback` missing an expected asynchronous warning.
+- After replacing modal calls with explicit Unity null checks, the four Inspector cases passed **4/4** using the same Unity command plus `-testFilter` with their four full names (`TestResults-PlayMode-task2-focused.xml`).
+- Final complete Networking PlayMode run: **706/706 passed, 0 failed**, Unity exit 0 (`TestResults-PlayMode-task2-final.xml`; log `Logs/UnityTests-PlayMode-task2-final.log`). The unrelated PublicArt warning failure did not recur.
+- `git diff --check -- 'Assets/Script/Network/Presentation/UABattleUiContracts.cs' 'Assets/Script/Battle/UA/UAReadOnlyCardInspector.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'`: exit 0.
+
+## Self-review
+
+The wrapper only references its injected viewer modal and optional detail presenter. Opening the dedicated viewer does not touch the pending authoritative modal; a test checks its active request, selected count, viewer key, and active state. Viewer options are disabled and the only active interactive button is Cancel. An unknown under-card definition with `ShowCardBack` displays the sleeve. Detail requests ignore blank IDs. `Close` is idempotent and handles Unity's destroyed-object semantics during teardown. No Builder or scene wiring is included in this task's permitted file scope; the dedicated instance must be wired without an authoritative selection adapter in the later assembly step.

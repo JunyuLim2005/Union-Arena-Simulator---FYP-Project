@@ -1,0 +1,2029 @@
+# Review package: ca3ee6fb..7bf213c1
+
+## Commits
+7bf213c1 fix: validate selected phase command coverage
+a45a93af feat: choose battle phase from popup menu
+165fbd4a feat: transport selected match phase
+15330506 feat: select a later match phase
+
+## Files changed
+ Assets/Script/Battle/UA/UAPhaseSectionUI.cs        | 344 +++++++++++---
+ Assets/Script/Battle/UA/UARuleManager.cs           |   3 +
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    |  16 +-
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     |  10 +-
+ .../Script/Network/Domain/Commands/MatchCommand.cs |  14 +-
+ .../Network/Domain/Engine/MatchCommandProcessor.cs |   9 +-
+ .../Script/Network/Domain/Engine/UAPhaseEngine.cs  | 116 ++++-
+ .../Network/Presentation/UAInputCommandAdapter.cs  |   5 +
+ .../Script/Network/Transport/NetworkDtoMapper.cs   |  10 +
+ Assets/Script/Network/Transport/NetworkDtos.cs     |   7 +-
+ .../Tests/EditMode/MatchCommandProcessorTests.cs   |  19 +
+ Assets/Tests/EditMode/PhaseProgressionTests.cs     | 108 +++++
+ Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs  |  44 ++
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 509 +++++++++++----------
+ 14 files changed, 885 insertions(+), 329 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Battle/UA/UAPhaseSectionUI.cs b/Assets/Script/Battle/UA/UAPhaseSectionUI.cs
+index 0156c0f6..b3ab9b77 100644
+--- a/Assets/Script/Battle/UA/UAPhaseSectionUI.cs
++++ b/Assets/Script/Battle/UA/UAPhaseSectionUI.cs
+@@ -1,122 +1,354 @@
+-
++using System;
++using System.Collections.Generic;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.UI;
++using MatchPhase = FYP.UA.MatchCore.UAPhase;
++using MatchOutcome = FYP.UA.MatchCore.MatchOutcome;
++using PlayerSnapshot = FYP.UA.MatchCore.PlayerSnapshot;
+ 
+ public class UAPhaseSectionUI : MonoBehaviour
+ {
+     [SerializeField] private TMP_Text phaseText;
+     [SerializeField] private Button nextPhaseButton;
+     private UAYesNoConfirmationDialog phaseConfirmationDialog;
++    private static readonly MatchPhase[] DisplayPhases =
++    {
++        MatchPhase.Draw, MatchPhase.Move, MatchPhase.Main,
++        MatchPhase.Attack, MatchPhase.End
++    };
++    private readonly Dictionary<MatchPhase, Button> phaseButtons = new();
++    private readonly Dictionary<MatchPhase, Color> phaseButtonColors = new();
++    private GameObject phaseMenu;
++    private MatchPhase? pendingTarget;
++    private string pendingOperationId;
+ 
+     private void Start()
+     {
+         if (nextPhaseButton != null)
+         {
+-            nextPhaseButton.onClick.AddListener(OnNextPhaseClicked);
++            TMP_Text label = nextPhaseButton.GetComponentInChildren<TMP_Text>(true);
++            if (label != null)
++                label.text = "Select Phase";
++            nextPhaseButton.onClick.RemoveListener(TogglePhaseMenu);
++            nextPhaseButton.onClick.AddListener(TogglePhaseMenu);
+         }
+-
+         if (UARuleManager.Instance != null)
+         {
++            UARuleManager.Instance.OnPhaseChanged -= Refresh;
+             UARuleManager.Instance.OnPhaseChanged += Refresh;
+             Refresh(UARuleManager.Instance.CurrentPhase);
+         }
+     }
+ 
+-    private void OnDestroy()
++    private void CreatePhaseMenu()
+     {
+-        if (UARuleManager.Instance != null)
++        if (phaseMenu != null || nextPhaseButton == null)
++            return;
++        Canvas canvas = GetComponentInParent<Canvas>() ?? FindFirstObjectByType<Canvas>();
++        Transform host = canvas != null ? canvas.transform : transform;
++        phaseMenu = new GameObject("Phase Selection Menu",
++            typeof(RectTransform), typeof(HorizontalLayoutGroup));
++        RectTransform menuRect = (RectTransform)phaseMenu.transform;
++        menuRect.SetParent(host, false);
++        var layout = phaseMenu.GetComponent<HorizontalLayoutGroup>();
++        layout.spacing = 4f;
++        layout.childControlWidth = false;
++        layout.childControlHeight = false;
++        layout.childForceExpandWidth = false;
++        layout.childForceExpandHeight = false;
++        RectTransform source = (RectTransform)nextPhaseButton.transform;
++        Vector2 buttonSize = Vector2.Scale(source.rect.size, new Vector2(
++            source.lossyScale.x / host.lossyScale.x,
++            source.lossyScale.y / host.lossyScale.y));
++        menuRect.sizeDelta = new Vector2(buttonSize.x * DisplayPhases.Length +
++            layout.spacing * (DisplayPhases.Length - 1), buttonSize.y);
++        foreach (MatchPhase phase in DisplayPhases)
+         {
+-            UARuleManager.Instance.OnPhaseChanged -= Refresh;
++            Button button = Instantiate(nextPhaseButton, menuRect);
++            button.name = DisplayName(phase) + " Phase Button";
++            RectTransform buttonRect = (RectTransform)button.transform;
++            buttonRect.localScale = Vector3.one;
++            buttonRect.anchorMin = buttonRect.anchorMax = new Vector2(0f, 1f);
++            buttonRect.sizeDelta = buttonSize;
++            button.onClick = new Button.ButtonClickedEvent();
++            MatchPhase captured = phase;
++            button.onClick.AddListener(() => SelectPhase(captured));
++            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
++            if (label != null)
++                label.text = DisplayName(phase);
++            phaseButtons.Add(phase, button);
++            phaseButtonColors.Add(phase, button.image != null ? button.image.color : Color.white);
+         }
++        phaseMenu.SetActive(false);
++    }
+ 
+-        if (nextPhaseButton != null)
++    private static string DisplayName(MatchPhase phase) => phase switch
++    {
++        MatchPhase.Attack => "BATTLE",
++        _ => phase.ToString().ToUpperInvariant()
++    };
++
++    private void TogglePhaseMenu()
++    {
++        if (!isActiveAndEnabled)
++            return;
++        CreatePhaseMenu();
++        if (phaseMenu == null)
++            return;
++        if (phaseMenu.activeSelf)
+         {
+-            nextPhaseButton.onClick.RemoveListener(OnNextPhaseClicked);
++            HidePhaseMenu();
++            return;
+         }
++        RefreshMenu();
++        RectTransform source = (RectTransform)nextPhaseButton.transform;
++        RectTransform menu = (RectTransform)phaseMenu.transform;
++        menu.pivot = new Vector2(1f, 0.5f);
++        menu.position = source.TransformPoint(new Vector3(
++            source.rect.xMin - 8f, source.rect.center.y, 0f));
++        phaseMenu.SetActive(true);
++        phaseMenu.transform.SetAsLastSibling();
++    }
+ 
+-        DestroyPhaseConfirmationDialog();
++    private void RefreshMenu()
++    {
++        UABattleManager manager = FindFirstObjectByType<UABattleManager>();
++        MatchPhase? current = manager != null && manager.IsAuthoritativePresentation
++            ? manager.InputCommandAdapter.CurrentSnapshot?.Phase
++            : UARuleManager.Instance == null ? null
++                : ToMatchPhase(UARuleManager.Instance.CurrentPhase);
++        foreach (KeyValuePair<MatchPhase, Button> item in phaseButtons)
++        {
++            item.Value.interactable = CanSelect(item.Key);
++            if (item.Value.image != null)
++                item.Value.image.color = current == item.Key
++                    ? new Color(0.1f, 0.75f, 1f, 1f) : phaseButtonColors[item.Key];
++        }
+     }
+ 
+-    private void OnDisable()
++    private bool CanSelect(MatchPhase target)
+     {
+-        if (phaseConfirmationDialog != null)
+-            phaseConfirmationDialog.CollapsiblePanel?.ResetForLifecycle();
+-        phaseConfirmationDialog?.Hide();
++        UABattleManager manager = FindFirstObjectByType<UABattleManager>();
++        if (manager != null && manager.IsAuthoritativePresentation)
++        {
++            UAInputCommandAdapter adapter = manager.InputCommandAdapter;
++            PlayerSnapshot snapshot = adapter.CurrentSnapshot;
++            return adapter.InputEnabled && snapshot != null &&
++                snapshot.Outcome == MatchOutcome.InProgress &&
++                snapshot.ActivePlayer == adapter.LocalPlayer &&
++                snapshot.PendingDecision == null &&
++                snapshot.PendingEffectSession == null &&
++                snapshot.PendingAttackEnd == null &&
++                (snapshot.PendingAttack == null ||
++                 snapshot.AttackStep == FYP.UA.MatchCore.AttackStep.AttackEnd) &&
++                ForwardOrder(snapshot.Phase) >= 0 &&
++                ForwardOrder(target) > ForwardOrder(snapshot.Phase);
++        }
++        UARuleManager rules = UARuleManager.Instance;
++        return rules != null && rules.CanSelectPhase(ToLegacyPhase(target));
+     }
+ 
+-    private void DestroyPhaseConfirmationDialog()
++    private static int ForwardOrder(MatchPhase phase) => phase switch
+     {
+-        if (phaseConfirmationDialog == null)
++        MatchPhase.Move => 0,
++        MatchPhase.Main => 1,
++        MatchPhase.Attack => 2,
++        MatchPhase.End => 3,
++        _ => -1
++    };
++
++    private static global::UAPhase ToLegacyPhase(MatchPhase phase) => phase switch
++    {
++        MatchPhase.Draw => global::UAPhase.Draw,
++        MatchPhase.Move => global::UAPhase.Move,
++        MatchPhase.Main => global::UAPhase.Main,
++        MatchPhase.Attack => global::UAPhase.Battle,
++        MatchPhase.End => global::UAPhase.End,
++        _ => throw new ArgumentOutOfRangeException(nameof(phase))
++    };
++
++    private static MatchPhase ToMatchPhase(global::UAPhase phase) => phase switch
++    {
++        global::UAPhase.Draw => MatchPhase.Draw,
++        global::UAPhase.Move => MatchPhase.Move,
++        global::UAPhase.Main => MatchPhase.Main,
++        global::UAPhase.Battle => MatchPhase.Attack,
++        global::UAPhase.End => MatchPhase.End,
++        _ => throw new ArgumentOutOfRangeException(nameof(phase))
++    };
++
++    private void SelectPhase(MatchPhase target)
++    {
++        if (!isActiveAndEnabled || phaseMenu == null || !phaseMenu.activeSelf ||
++            !CanSelect(target))
+             return;
++        HidePhaseMenu();
++        if (target == MatchPhase.End)
++        {
++            pendingTarget = target;
++            ShowEndConfirmation();
++            return;
++        }
++        SubmitPhase(target);
++    }
+ 
+-        phaseConfirmationDialog.Hide();
+-        GameObject ownedDialog = phaseConfirmationDialog.gameObject;
+-        phaseConfirmationDialog = null;
+-        if (Application.isPlaying)
+-            Destroy(ownedDialog);
++    private void SubmitPhase(MatchPhase target)
++    {
++        UABattleManager manager = FindFirstObjectByType<UABattleManager>();
++        if (manager != null && manager.IsAuthoritativePresentation)
++            manager.InputCommandAdapter.RequestSelectPhase(target);
+         else
+-            DestroyImmediate(ownedDialog);
++            SelectLocalPhase(ToLegacyPhase(target), manager);
+     }
+ 
+-    private void OnNextPhaseClicked()
++    private static void SelectLocalPhase(global::UAPhase target, UABattleManager manager)
+     {
+-        if (!isActiveAndEnabled)
++        UARuleManager rules = UARuleManager.Instance;
++        if (rules == null || !rules.CanSelectPhase(target))
+             return;
++        do
++        {
++            rules.NextPhase();
++            if (rules.CurrentPhase == global::UAPhase.End)
++                manager?.RefreshAllFieldCardsAtEndPhase();
++            if (rules.CurrentPhase == global::UAPhase.Draw)
++                manager?.DrawSingleCard();
++        }
++        while (rules.CurrentPhase != target);
++        if (target == global::UAPhase.End)
++        {
++            rules.NextPhase();
++            manager?.DrawSingleCard();
++        }
++    }
+ 
++    private string EndOperationId()
++    {
++        UABattleManager manager = FindFirstObjectByType<UABattleManager>();
++        UAInputCommandAdapter adapter = manager != null && manager.IsAuthoritativePresentation
++            ? manager.InputCommandAdapter : null;
++        PlayerSnapshot snapshot = adapter?.CurrentSnapshot;
++        return snapshot == null ? $"phase:local:{UARuleManager.Instance?.CurrentPhase}:End"
++            : $"phase:{snapshot.MatchId}:{snapshot.Revision}:{adapter.LocalPlayer.Value}:End";
++    }
++
++    private void ShowEndConfirmation()
++    {
+         if (phaseConfirmationDialog == null)
+         {
+-            Canvas canvas = GetComponentInParent<Canvas>() ??
+-                FindFirstObjectByType<Canvas>();
++            Canvas canvas = GetComponentInParent<Canvas>() ?? FindFirstObjectByType<Canvas>();
+             Transform host = canvas != null ? canvas.transform : transform;
+             phaseConfirmationDialog = UAYesNoConfirmationDialog.Create(
+                 host, "Phase advance confirmation");
+         }
++        pendingOperationId = EndOperationId();
++        phaseConfirmationDialog.Show(pendingOperationId,
++            "Phase confirmation", "End the current turn?", "Yes", "No",
++            EndConfirmed, ClearPendingTarget);
++    }
+ 
+-        UABattleManager battleManager = FindFirstObjectByType<UABattleManager>();
+-        string operationId = battleManager != null &&
+-            battleManager.IsAuthoritativePresentation
+-            ? $"phase:{battleManager.InputCommandAdapter.LocalPlayer.Value}:{phaseText?.text}"
+-            : $"phase:local:{UARuleManager.Instance?.CurrentPhase}";
+-        phaseConfirmationDialog.Show(operationId,
+-            "Phase confirmation", "Proceed to the next phase?", "Yes", "No",
+-            AdvanceConfirmed, null);
++    private void EndConfirmed()
++    {
++        MatchPhase? target = pendingTarget;
++        bool sameOperation = pendingOperationId == EndOperationId();
++        ClearPendingTarget();
++        if (target.HasValue && sameOperation && isActiveAndEnabled && CanSelect(target.Value))
++            SubmitPhase(target.Value);
++    }
++
++    private void ClearPendingTarget()
++    {
++        pendingTarget = null;
++        pendingOperationId = null;
+     }
+ 
+-    private void AdvanceConfirmed()
++    private void HidePhaseMenu()
+     {
+-        UABattleManager battleManager =
+-            FindFirstObjectByType<UABattleManager>();
+-        if (battleManager != null &&
+-            battleManager.IsAuthoritativePresentation)
++        if (phaseMenu != null)
++            phaseMenu.SetActive(false);
++    }
++
++    private void Update()
++    {
++        if (pendingTarget.HasValue && pendingOperationId != EndOperationId())
+         {
+-            battleManager.InputCommandAdapter.RequestAdvancePhase();
+-            return;
++            ClearPendingTarget();
++            phaseConfirmationDialog?.Hide();
+         }
+-
+-        if (UARuleManager.Instance == null)
++        if (phaseMenu == null || !phaseMenu.activeSelf)
+             return;
+-
+-        UARuleManager.Instance.NextPhase();
+-        if (battleManager == null)
++        RefreshMenu();
++        if (!Input.GetMouseButtonDown(0))
+             return;
+-        if (UARuleManager.Instance.CurrentPhase == UAPhase.Draw)
+-            battleManager.DrawSingleCard();
+-        if (UARuleManager.Instance.CurrentPhase == UAPhase.End)
+-            battleManager.RefreshAllFieldCardsAtEndPhase();
++        Canvas canvas = phaseMenu.GetComponentInParent<Canvas>();
++        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
++            ? canvas.worldCamera : null;
++        if (!RectTransformUtility.RectangleContainsScreenPoint(
++                (RectTransform)phaseMenu.transform, Input.mousePosition, camera) &&
++            !RectTransformUtility.RectangleContainsScreenPoint(
++                (RectTransform)nextPhaseButton.transform, Input.mousePosition, camera))
++            HidePhaseMenu();
+     }
+ 
+-    private void Refresh(UAPhase phase)
++    private void OnDisable()
++    {
++        HidePhaseMenu();
++        ClearPendingTarget();
++        if (phaseConfirmationDialog != null)
++            phaseConfirmationDialog.CollapsiblePanel?.ResetForLifecycle();
++        phaseConfirmationDialog?.Hide();
++    }
++
++    private void OnDestroy()
+     {
+-        UABattleManager battleManager =
+-            FindFirstObjectByType<UABattleManager>();
+-        if (battleManager != null &&
+-            battleManager.IsAuthoritativePresentation)
++        if (UARuleManager.Instance != null)
++            UARuleManager.Instance.OnPhaseChanged -= Refresh;
++        if (nextPhaseButton != null)
++            nextPhaseButton.onClick.RemoveListener(TogglePhaseMenu);
++        DestroyPhaseMenu();
++        DestroyPhaseConfirmationDialog();
++    }
++
++    private void DestroyPhaseMenu()
++    {
++        if (phaseMenu == null)
+             return;
++        HidePhaseMenu();
++        foreach (Button button in phaseButtons.Values)
++            if (button != null)
++                button.onClick.RemoveAllListeners();
++        GameObject ownedMenu = phaseMenu;
++        phaseMenu = null;
++        phaseButtons.Clear();
++        phaseButtonColors.Clear();
++        if (Application.isPlaying)
++            Destroy(ownedMenu);
++        else
++            DestroyImmediate(ownedMenu);
++    }
+ 
+-        if (phaseText == null || UARuleManager.Instance == null)
++    private void DestroyPhaseConfirmationDialog()
++    {
++        if (phaseConfirmationDialog == null)
+             return;
++        phaseConfirmationDialog.Hide();
++        GameObject ownedDialog = phaseConfirmationDialog.gameObject;
++        phaseConfirmationDialog = null;
++        if (Application.isPlaying)
++            Destroy(ownedDialog);
++        else
++            DestroyImmediate(ownedDialog);
++    }
+ 
+-        phaseText.text = UARuleManager.Instance.GetPhaseDisplayText();
++    private void Refresh(UAPhase phase)
++    {
++        if (phaseMenu != null && phaseMenu.activeSelf)
++            RefreshMenu();
++        UABattleManager manager = FindFirstObjectByType<UABattleManager>();
++        if (manager != null && manager.IsAuthoritativePresentation)
++            return;
++        if (phaseText != null && UARuleManager.Instance != null)
++            phaseText.text = UARuleManager.Instance.GetPhaseDisplayText();
+     }
+ }
+diff --git a/Assets/Script/Battle/UA/UARuleManager.cs b/Assets/Script/Battle/UA/UARuleManager.cs
+index 143bebf1..b85b240b 100644
+--- a/Assets/Script/Battle/UA/UARuleManager.cs
++++ b/Assets/Script/Battle/UA/UARuleManager.cs
+@@ -241,20 +241,23 @@ public class UARuleManager : MonoBehaviour
+     public bool IsMovePhase()
+     {
+         return currentPhase == UAPhase.Move;
+     }
+ 
+     public bool CanManualMoveFieldCard()
+     {
+         return currentPhase == UAPhase.Move;
+     }
+ 
++    public bool CanSelectPhase(UAPhase target) =>
++        target > currentPhase && target <= UAPhase.End;
++
+     public void NextPhase()
+     {
+         currentPhase = currentPhase switch
+         {
+             UAPhase.Draw => UAPhase.Move,
+             UAPhase.Move => UAPhase.Main,
+             UAPhase.Main => UAPhase.Battle,
+             UAPhase.Battle => UAPhase.End,
+             UAPhase.End => UAPhase.Draw,
+             _ => UAPhase.Draw
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index 41035fa2..6f8ec971 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -495,28 +495,30 @@ namespace FYP.UA.EditorTests
+             AssertFailure("ValidateReconnectPersistence",
+                 new object[] { typeof(ForbiddenPersistedReconnectToken) },
+                 "reconnectToken");
+             AssertPass("ValidateReconnectPersistence",
+                 new object[] { typeof(SafeReconnectPersistence) });
+         }
+ 
+         [Test]
+         public void MissingCommandOrDiscriminatorFailsClosed()
+         {
+-            string[] commands = Enumerable.Range(1, 22)
++            string[] commands = Enumerable.Range(1, 23)
+                 .Select(index => "Command" + index).ToArray();
+-            string[] missing = commands.Take(21).ToArray();
++            string[] missing = commands.Take(22).ToArray();
+ 
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { commands, missing }, "Command22");
++                new object[] { commands, missing }, "Command23");
+             AssertFailure("ValidateCommandCoverage",
+-                new object[] { missing, commands }, "Command22");
++                new object[] { missing, commands }, "Command23");
++            AssertFailure("ValidateCommandCoverage",
++                new object[] { missing, missing }, "23 entries");
+             AssertPass("ValidateCommandCoverage",
+                 new object[] { commands, commands });
+         }
+ 
+         [Test]
+         public void WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed()
+         {
+             string[] requiredTests =
+             {
+                 "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+@@ -604,23 +606,25 @@ namespace FYP.UA.EditorTests
+                 FYP.UA.MatchCore.CardSnapshot)));
+         }
+ 
+         [Test]
+         public void ExecutedCommandRoundTripCorpusCoversEveryConcreteCommand()
+         {
+             MethodInfo method = VerifierMethod(
+                 "ValidateExecutedCommandRoundTripEvidence");
+ 
+             AssertFailure("ValidateExecutedCommandRoundTripEvidence",
+-                new object[] { 22, 21, 21 }, "executed");
++                new object[] { 23, 22, 22 }, "executed");
++            AssertFailure("ValidateExecutedCommandRoundTripEvidence",
++                new object[] { 22, 22, 22 }, "23 concrete commands");
+             Assert.DoesNotThrow(() => method.Invoke(null,
+-                new object[] { 22, 22, 22 }));
++                new object[] { 23, 23, 23 }));
+         }
+ 
+         [Test]
+         public void BattleSceneVerifierAcceptsAuthoredPositionsWithoutRelativeLayout()
+         {
+             Assert.DoesNotThrow(() =>
+                 VerifierMethod("ValidateBattleScene").Invoke(null, null));
+         }
+ 
+         [TestCase("missing panel", "collapsible")]
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index 4215e10d..3a5528e2 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -369,26 +369,26 @@ namespace FYP.UA.Editor
+         internal static void ValidateCommandCoverage(
+             IEnumerable<string> commandTypes,
+             IEnumerable<string> discriminators)
+         {
+             string[] commands = NormalizeNames(commandTypes);
+             string[] wire = NormalizeNames(discriminators);
+             string[] missingDiscriminators = commands.Except(wire,
+                 StringComparer.Ordinal).ToArray();
+             string[] missingCommands = wire.Except(commands,
+                 StringComparer.Ordinal).ToArray();
+-            if (commands.Length != 22 || wire.Length != 22 ||
++            if (commands.Length != 23 || wire.Length != 23 ||
+                 missingDiscriminators.Length != 0 ||
+                 missingCommands.Length != 0)
+                 throw new InvalidOperationException(
+                     "MatchCommand/DTO discriminator coverage must be exact " +
+-                    "and contain 22 entries. Missing discriminator: " +
++                    "and contain 23 entries. Missing discriminator: " +
+                     string.Join(", ", missingDiscriminators) +
+                     "; missing command: " +
+                     string.Join(", ", missingCommands) + ".");
+         }
+ 
+         internal static void ValidateProtocolContract(int roomVersion,
+             int reconnectVersion, int maximumPayloadBytes,
+             IEnumerable<string> discoveredTestNames)
+         {
+             if (roomVersion != 1)
+@@ -434,24 +434,24 @@ namespace FYP.UA.Editor
+                         StringComparison.Ordinal) ||
+                         type == typeof(PlayerSnapshotEvent) ||
+                         type == typeof(MatchEvent)))
+                 .Distinct().ToArray();
+         }
+ 
+         internal static void ValidateExecutedCommandRoundTripEvidence(
+             int concreteCommandCount, int discoveredCases,
+             int executedPassedCases)
+         {
+-            if (concreteCommandCount != 22 || discoveredCases != 22 ||
+-                executedPassedCases != 22)
++            if (concreteCommandCount != 23 || discoveredCases != 23 ||
++                executedPassedCases != 23)
+                 throw new InvalidOperationException(
+-                    "Every one of the 22 concrete commands must have an " +
++                    "Every one of the 23 concrete commands must have an " +
+                     "executed, passed full-field mapper round-trip case.");
+         }
+ 
+         private static void ValidateProjectPackages(string projectRoot)
+         {
+             JObject manifest = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "manifest.json")));
+             JObject packageLock = JObject.Parse(File.ReadAllText(Path.Combine(
+                 projectRoot, "Packages", "packages-lock.json")));
+             ValidatePackageVersions(
+diff --git a/Assets/Script/Network/Domain/Commands/MatchCommand.cs b/Assets/Script/Network/Domain/Commands/MatchCommand.cs
+index 76c53cff..c846b0fc 100644
+--- a/Assets/Script/Network/Domain/Commands/MatchCommand.cs
++++ b/Assets/Script/Network/Domain/Commands/MatchCommand.cs
+@@ -21,21 +21,22 @@ namespace FYP.UA.MatchCore
+         PassBlock,
+         SelectLifeCards,
+         OrderLifeTriggers,
+         ResolveTriggerTarget,
+         ResolveRaidTrigger,
+         ActivateMain,
+         ChooseOption,
+         ChooseCards,
+         OrderCards,
+         CancelOptionalChoice,
+-        BeginBlockSelection
++        BeginBlockSelection,
++        SelectPhase
+     }
+ 
+     public abstract class MatchCommand
+     {
+         protected MatchCommand(MatchCommandType commandType)
+         {
+             CommandType = commandType;
+         }
+ 
+         public MatchCommandType CommandType { get; }
+@@ -46,20 +47,31 @@ namespace FYP.UA.MatchCore
+     }
+ 
+     public sealed class AdvancePhaseCommand : MatchCommand
+     {
+         public AdvancePhaseCommand()
+             : base(MatchCommandType.AdvancePhase)
+         {
+         }
+     }
+ 
++    public sealed class SelectPhaseCommand : MatchCommand
++    {
++        public SelectPhaseCommand(UAPhase targetPhase)
++            : base(MatchCommandType.SelectPhase)
++        {
++            TargetPhase = targetPhase;
++        }
++
++        public UAPhase TargetPhase { get; }
++    }
++
+     public sealed class DecideMulliganCommand : MatchCommand
+     {
+         public DecideMulliganCommand(bool redraw)
+             : base(MatchCommandType.DecideMulligan)
+         {
+             Redraw = redraw;
+         }
+ 
+         public bool Redraw { get; }
+ 
+diff --git a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+index 7728194a..20e541d3 100644
+--- a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
++++ b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+@@ -184,20 +184,27 @@ namespace FYP.UA.MatchCore
+             MatchCommand command)
+         {
+             if (command is AdvancePhaseCommand)
+             {
+                 PhaseAdvanceResult result = UAPhaseEngine.Advance(
+                     state,
+                     actor);
+                 return DispatchResult.From(result.Accepted, result.Reason);
+             }
+ 
++            if (command is SelectPhaseCommand selectPhase)
++            {
++                PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                    state, actor, selectPhase.TargetPhase);
++                return DispatchResult.From(result.Accepted, result.Reason);
++            }
++
+             if (command is DecideMulliganCommand mulligan)
+             {
+                 SetupResult result = MatchSetupEngine.DecideMulligan(
+                     state,
+                     actor,
+                     mulligan.Redraw);
+                 return DispatchResult.From(result.Accepted, result.Reason);
+             }
+ 
+             if (command is DecideExtraDrawCommand extraDraw)
+@@ -508,21 +515,21 @@ namespace FYP.UA.MatchCore
+                 new MatchEvent(
+                     after.Revision,
+                     0,
+                     MatchEventType.CommandApplied,
+                     command.CommandType.ToString())
+             };
+ 
+             MatchEventType eventType = MatchEventType.CommandApplied;
+             string payload = string.Empty;
+             bool hasSpecificEvent = true;
+-            if (command is AdvancePhaseCommand)
++            if (command is AdvancePhaseCommand || command is SelectPhaseCommand)
+             {
+                 eventType = MatchEventType.PhaseAdvanced;
+                 payload = $"{before.Phase}>{after.Phase}";
+             }
+             else if (command is DecideMulliganCommand mulligan)
+             {
+                 eventType = MatchEventType.MulliganDecided;
+                 payload = mulligan.Redraw ? "redraw=1" : "redraw=0";
+             }
+             else if (command is DecideExtraDrawCommand extraDraw)
+diff --git a/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs b/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
+index bd714e7e..0b4af904 100644
+--- a/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
+@@ -46,45 +46,24 @@ namespace FYP.UA.MatchCore
+ 
+         public static PhaseAdvanceResult Advance(
+             MatchState state,
+             PlayerId actor)
+         {
+             if (state == null)
+             {
+                 throw new ArgumentNullException(nameof(state));
+             }
+ 
+-            if (actor != state.ActivePlayer)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+-            }
+-
+-            if (state.Outcome != MatchOutcome.InProgress)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
+-            }
+-
+-            if (state.PendingDecision != null)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
+-            }
+-
+-            if (state.PendingEffectSession != null)
+-            {
+-                return PhaseAdvanceResult.Reject(
+-                    RejectReason.PendingEffectSession);
+-            }
+-
+-            if (state.PendingAttackEndQueue != null)
++            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
++            if (rejection != null)
+             {
+-                return PhaseAdvanceResult.Reject(
+-                    RejectReason.PendingDecision);
++                return rejection;
+             }
+ 
+             switch (state.Phase)
+             {
+                 case UAPhase.Start:
+                 case UAPhase.Draw:
+                     return PhaseAdvanceResult.Reject(
+                         RejectReason.InvalidState);
+                 case UAPhase.Move:
+                     state.Phase = UAPhase.Main;
+@@ -110,20 +89,109 @@ namespace FYP.UA.MatchCore
+                     RunEndPhase(state);
+                     break;
+                 default:
+                     throw new InvalidOperationException(
+                         $"Unknown UA phase: {state.Phase}.");
+             }
+ 
+             return PhaseAdvanceResult.Accept();
+         }
+ 
++        public static PhaseAdvanceResult AdvanceTo(
++            MatchState state,
++            PlayerId actor,
++            UAPhase target)
++        {
++            if (state == null)
++            {
++                throw new ArgumentNullException(nameof(state));
++            }
++
++            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
++            if (rejection != null)
++            {
++                return rejection;
++            }
++
++            int currentOrder = ForwardOrder(state.Phase);
++            int targetOrder = ForwardOrder(target);
++            if (currentOrder < 0 || targetOrder <= currentOrder)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
++            }
++
++            while (state.Phase != target)
++            {
++                PhaseAdvanceResult step = Advance(state, actor);
++                if (!step.Accepted)
++                {
++                    return step;
++                }
++
++                if (HasRequiredInput(state))
++                {
++                    return PhaseAdvanceResult.Accept();
++                }
++            }
++
++            return target == UAPhase.End
++                ? Advance(state, actor)
++                : PhaseAdvanceResult.Accept();
++        }
++
++        private static PhaseAdvanceResult ValidateAdvanceRequest(
++            MatchState state,
++            PlayerId actor)
++        {
++            if (actor != state.ActivePlayer)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
++            }
++
++            if (state.Outcome != MatchOutcome.InProgress)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
++            }
++
++            if (state.PendingDecision != null)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
++            }
++
++            if (state.PendingEffectSession != null)
++            {
++                return PhaseAdvanceResult.Reject(
++                    RejectReason.PendingEffectSession);
++            }
++
++            if (state.PendingAttackEndQueue != null)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
++            }
++
++            return null;
++        }
++
++        private static int ForwardOrder(UAPhase phase) => phase switch
++        {
++            UAPhase.Move => 0,
++            UAPhase.Main => 1,
++            UAPhase.Attack => 2,
++            UAPhase.End => 3,
++            _ => -1
++        };
++
++        private static bool HasRequiredInput(MatchState state) =>
++            state.PendingDecision != null ||
++            state.PendingEffectSession != null ||
++            state.PendingAttackEndQueue != null;
++
+         public static PhaseAdvanceResult DecideExtraDraw(
+             MatchState state,
+             PlayerId player,
+             bool draw)
+         {
+             if (state == null)
+             {
+                 throw new ArgumentNullException(nameof(state));
+             }
+ 
+diff --git a/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs b/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
+index 2073bddf..6e1d559c 100644
+--- a/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
++++ b/Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
+@@ -30,20 +30,22 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
+     [NonSerialized] private IUALocalCardTypeResolver localCardTypeResolver;
+ 
+     public static bool IsAuthoritativeScene { get; private set; }
+ 
+     public bool AuthoritativeMode => authoritativeMode;
+ 
+     public bool InputEnabled => inputEnabled;
+ 
+     public bool AttackIntentPending => attackIntentPending;
+ 
++    public PlayerSnapshot CurrentSnapshot => currentSnapshot;
++
+     public PlayerId LocalPlayer => new PlayerId(configuredLocalSeat);
+ 
+     public string LastRejectionReason { get; private set; } = string.Empty;
+ 
+     public event Action<string> CardClicked;
+     public event Action<string> CardDragStarted;
+     public event Action<string> CardDragged;
+     public event Action<string> CardDragEnded;
+     public event Action<string> IntentRejected;
+     public event Action AttackIntentStateChanged;
+@@ -144,20 +146,23 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
+ 
+     public void RequestMove(string instanceId, CardZone targetZone,
+         IEnumerable<string> replacementInstanceIds = null,
+         int targetSlot = -1) =>
+         Emit(new MoveCardsCommand(
+             new[] { new MoveSelection(instanceId, targetZone, targetSlot) },
+             replacementInstanceIds));
+ 
+     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
+ 
++    public void RequestSelectPhase(UAPhase targetPhase) =>
++        Emit(new SelectPhaseCommand(targetPhase));
++
+     public void RequestAttack(string instanceId) =>
+         Emit(new DeclareAttackCommand(instanceId));
+ 
+     public void RequestActivateMain(string instanceId) =>
+         Emit(new ActivateMainCommand(instanceId));
+ 
+     public void RequestBeginBlockSelection() =>
+         EmitAttackIntent(new BeginBlockSelectionCommand(),
+             AttackStep.AwaitingBlockDecision);
+ 
+diff --git a/Assets/Script/Network/Transport/NetworkDtoMapper.cs b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+index b62510b1..88e72714 100644
+--- a/Assets/Script/Network/Transport/NetworkDtoMapper.cs
++++ b/Assets/Script/Network/Transport/NetworkDtoMapper.cs
+@@ -139,20 +139,24 @@ namespace FYP.UA.Networking
+         private static MatchCommandWireDto ToCommandDto(
+             MatchCommandEnvelope envelope)
+         {
+             var payload = new MatchCommandPayloadDto();
+             MatchCommandWireType type;
+             switch (envelope.Command)
+             {
+                 case AdvancePhaseCommand _:
+                     type = MatchCommandWireType.AdvancePhase;
+                     break;
++                case SelectPhaseCommand command:
++                    type = MatchCommandWireType.SelectPhase;
++                    payload.TargetPhase = (int)command.TargetPhase;
++                    break;
+                 case DecideMulliganCommand command:
+                     type = MatchCommandWireType.DecideMulligan;
+                     payload.BoolValue = command.Redraw;
+                     break;
+                 case DecideExtraDrawCommand command:
+                     type = MatchCommandWireType.DecideExtraDraw;
+                     payload.BoolValue = command.Draw;
+                     break;
+                 case ResolveHandLimitCommand command:
+                     type = MatchCommandWireType.ResolveHandLimit;
+@@ -271,20 +275,22 @@ namespace FYP.UA.Networking
+         private static MatchCommand ToCommand(
+             MatchCommandWireType type,
+             MatchCommandPayloadDto payload)
+         {
+             if (!TryValidateCommandPayload(type, payload))
+                 throw new FormatException("Invalid command payload.");
+             switch (type)
+             {
+                 case MatchCommandWireType.AdvancePhase:
+                     return new AdvancePhaseCommand();
++                case MatchCommandWireType.SelectPhase:
++                    return new SelectPhaseCommand((UAPhase)payload.TargetPhase.Value);
+                 case MatchCommandWireType.DecideMulligan:
+                     return new DecideMulliganCommand(payload.BoolValue.Value);
+                 case MatchCommandWireType.DecideExtraDraw:
+                     return new DecideExtraDrawCommand(payload.BoolValue.Value);
+                 case MatchCommandWireType.ResolveHandLimit:
+                     return new ResolveHandLimitCommand(payload.EffectSessionId,
+                         payload.Tokens);
+                 case MatchCommandWireType.PlayCharacter:
+                     return new PlayCharacterCommand(payload.HandInstanceId,
+                         (CardZone)payload.TargetZone.Value,
+@@ -361,20 +367,24 @@ namespace FYP.UA.Networking
+             MatchCommandPayloadDto payload)
+         {
+             if (payload == null)
+                 return false;
+             switch (type)
+             {
+                 case MatchCommandWireType.AdvancePhase:
+                 case MatchCommandWireType.PassBlock:
+                 case MatchCommandWireType.BeginBlockSelection:
+                     return true;
++                case MatchCommandWireType.SelectPhase:
++                    return ValidEnum<UAPhase>(payload.TargetPhase) &&
++                        payload.TargetPhase.Value != (int)UAPhase.Start &&
++                        payload.TargetPhase.Value != (int)UAPhase.Draw;
+                 case MatchCommandWireType.DecideMulligan:
+                 case MatchCommandWireType.DecideExtraDraw:
+                     return payload.BoolValue.HasValue;
+                 case MatchCommandWireType.ResolveHandLimit:
+                 case MatchCommandWireType.SelectLifeCards:
+                 case MatchCommandWireType.OrderLifeTriggers:
+                 case MatchCommandWireType.ChooseCards:
+                 case MatchCommandWireType.OrderCards:
+                     return Required(payload.EffectSessionId) &&
+                         ValidStrings(payload.Tokens, true);
+diff --git a/Assets/Script/Network/Transport/NetworkDtos.cs b/Assets/Script/Network/Transport/NetworkDtos.cs
+index 931841eb..29f80c9e 100644
+--- a/Assets/Script/Network/Transport/NetworkDtos.cs
++++ b/Assets/Script/Network/Transport/NetworkDtos.cs
+@@ -19,21 +19,22 @@ namespace FYP.UA.Networking
+         PassBlock = 12,
+         SelectLifeCards = 13,
+         OrderLifeTriggers = 14,
+         ResolveTriggerTarget = 15,
+         ResolveRaidTrigger = 16,
+         ActivateMain = 17,
+         ChooseOption = 18,
+         ChooseCards = 19,
+         OrderCards = 20,
+         CancelOptionalChoice = 21,
+-        BeginBlockSelection = 22
++        BeginBlockSelection = 22,
++        SelectPhase = 23
+     }
+ 
+     [JsonObject(MemberSerialization.OptIn)]
+     internal sealed class MatchCommandWireDto
+     {
+         [JsonProperty("version", Order = 0, Required = Required.Always)]
+         public int Version;
+ 
+         [JsonProperty("matchId", Order = 1, Required = Required.Always)]
+         public string MatchId;
+@@ -111,20 +112,24 @@ namespace FYP.UA.Networking
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string CandidateToken;
+ 
+         [JsonProperty("sourceInstanceId", Order = 14,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string SourceInstanceId;
+ 
+         [JsonProperty("optionToken", Order = 15,
+             NullValueHandling = NullValueHandling.Ignore)]
+         public string OptionToken;
++
++        [JsonProperty("targetPhase", Order = 16,
++            NullValueHandling = NullValueHandling.Ignore)]
++        public int? TargetPhase;
+     }
+ 
+     [JsonObject(MemberSerialization.OptIn)]
+     internal sealed class MoveSelectionDto
+     {
+         [JsonProperty("topInstanceId", Order = 0, Required = Required.Always)]
+         public string TopInstanceId;
+ 
+         [JsonProperty("targetZone", Order = 1, Required = Required.Always)]
+         public int TargetZone;
+diff --git a/Assets/Tests/EditMode/MatchCommandProcessorTests.cs b/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
+index 596e6078..612f85cd 100644
+--- a/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
++++ b/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
+@@ -8,20 +8,39 @@ using System.Text;
+ using FYP.UA.MatchCore.Tests.Fixtures;
+ using NUnit.Framework;
+ 
+ namespace FYP.UA.MatchCore.Tests
+ {
+     public sealed class MatchCommandProcessorTests
+     {
+         private readonly MatchCommandProcessor processor =
+             new MatchCommandProcessor();
+ 
++        [Test]
++        public void SelectPhaseCommandCommitsWholeJumpAsOneRevision()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            long beforeRevision = state.Revision;
++
++            CommandResult result = processor.Process(state, new PlayerId(0),
++                new MatchCommandEnvelope(state.MatchId, "select-attack",
++                    state.Revision, new SelectPhaseCommand(UAPhase.Attack)));
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
++            Assert.That(state.Revision, Is.EqualTo(beforeRevision + 1));
++            Assert.That(result.Events.Single(item =>
++                item.EventType == MatchEventType.PhaseAdvanced).Payload,
++                Is.EqualTo("Move>Attack"));
++        }
++
+         [TestCase(null)]
+         [TestCase("")]
+         [TestCase("owner=0;items=")]
+         [TestCase("owner=-1;items=Hand:0:Top:0")]
+         [TestCase("owner=0;items=Hand:-1:Top:0")]
+         [TestCase("owner=0;items=Hand:0:Top:-1")]
+         [TestCase("owner=0;items=Hand:0:Top:0,Hand:0:Bottom:0")]
+         [TestCase("owner=0;items=Hand:0:Top:0,Outside:0:Top:0")]
+         [TestCase("owner=0;items=Life:0:Top:0")]
+         [TestCase("owner=0;items=Hand:0:Middle:0")]
+diff --git a/Assets/Tests/EditMode/PhaseProgressionTests.cs b/Assets/Tests/EditMode/PhaseProgressionTests.cs
+index 700699be..15aa6efc 100644
+--- a/Assets/Tests/EditMode/PhaseProgressionTests.cs
++++ b/Assets/Tests/EditMode/PhaseProgressionTests.cs
+@@ -126,20 +126,128 @@ namespace FYP.UA.MatchCore.Tests
+ 
+             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+             Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+             Assert.That(second.TurnsStarted, Is.EqualTo(1));
+             Assert.That(second.Hand, Has.Count.EqualTo(secondHandBeforeStart + 1));
+             Assert.That(second.MaximumActionPoints, Is.EqualTo(2));
+             Assert.That(second.AvailableActionPoints, Is.EqualTo(2));
+             Assert.That(state.PendingDecision.Kind, Is.EqualTo(DecisionKind.ExtraDraw));
+         }
+ 
++        [TestCase(UAPhase.Main)]
++        [TestCase(UAPhase.Attack)]
++        public void SelectPhaseAdvancesFromMoveToRequestedLaterPhase(
++            UAPhase target)
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            Assert.That(UAPhaseEngine.DecideExtraDraw(
++                state, state.ActivePlayer, false).Accepted, Is.True);
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, target);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(target));
++        }
++
++        [Test]
++        public void SelectAttackStillRunsMainExitCleanup()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            UAPhaseEngine.Advance(state, state.ActivePlayer);
++            CardState card = MoveToLine(state.Player(0), CardType.Character,
++                state.Player(0).FrontLine);
++            card.Modifiers.Add(new CardModifierState(
++                "test:end-main", 100, EnergyRequirement.None,
++                Array.Empty<Keyword>(), EffectExpiry.EndOfMain));
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.Attack);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
++            Assert.That(card.Modifiers.Any(item =>
++                item.Expiry == EffectExpiry.EndOfMain), Is.False);
++        }
++
++        [Test]
++        public void SelectEndCompletesTurnAndBeginsOpponentDraw()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, new PlayerId(0), UAPhase.End);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
++            Assert.That(state.PendingDecision.Kind,
++                Is.EqualTo(DecisionKind.ExtraDraw));
++        }
++
++        [Test]
++        public void SelectEndStopsAtMandatoryHandLimitChoice()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            PlayerMatchState player = state.Player(0);
++            while (player.Hand.Count <= 8)
++            {
++                CardState card = player.Deck[player.Deck.Count - 1];
++                player.Deck.RemoveAt(player.Deck.Count - 1);
++                card.Zone = CardZone.Hand;
++                player.Hand.Add(card);
++            }
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.End);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.End));
++            Assert.That(state.PendingEffectSession.Kind,
++                Is.EqualTo(EffectSessionKind.HandLimit));
++            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
++        }
++
++        [TestCase(UAPhase.Move)]
++        [TestCase(UAPhase.Draw)]
++        [TestCase(UAPhase.Start)]
++        [TestCase((UAPhase)999)]
++        public void SelectPhaseRejectsCurrentPastAndNonTurnTargets(UAPhase target)
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++
++            string before = CanonicalStateWriter.Write(state);
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, target);
++
++            Assert.That(result.Accepted, Is.False);
++            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
++            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
++        }
++
++        [Test]
++        public void SelectPhaseRejectsWhileExtraDrawDecisionIsPending()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.Main);
++
++            Assert.That(result.Accepted, Is.False);
++            Assert.That(result.Reason, Is.EqualTo(RejectReason.PendingDecision));
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
++        }
++
+         [Test]
+         public void EndPhasePausesForHandLimitSessionBeforeExpiringAndPassingTurn()
+         {
+             MatchState state = EvaRedFixture.CreateStartedMatch();
+             PlayerMatchState player = state.Player(0);
+             UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), true);
+             Assert.That(player.AvailableActionPoints, Is.Zero);
+             UAPhaseEngine.Advance(state, new PlayerId(0));
+             UAPhaseEngine.Advance(state, new PlayerId(0));
+             UAPhaseEngine.Advance(state, new PlayerId(0));
+diff --git a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+index f8c60e7d..0991f1a4 100644
+--- a/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
++++ b/Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+@@ -70,20 +70,61 @@ namespace FYP.UA.Networking.Tests
+         [Test]
+         public void BeginBlockSelectionUsesAppendOnlyWireValueAndRoundTrips()
+         {
+             Assert.That((int)MatchCommandWireType.CancelOptionalChoice,
+                 Is.EqualTo(21));
+             Assert.That((int)MatchCommandWireType.BeginBlockSelection,
+                 Is.EqualTo(22));
+             AssertCommandRoundTrip(new BeginBlockSelectionCommand());
+         }
+ 
++        [Test]
++        public void SelectPhaseUsesAppendOnlyWireValueAndPreservesTarget()
++        {
++            Assert.That((int)MatchCommandWireType.BeginBlockSelection,
++                Is.EqualTo(22));
++            Assert.That((int)MatchCommandWireType.SelectPhase,
++                Is.EqualTo(23));
++
++            var original = new MatchCommandEnvelope(
++                "match", "select-main", 7,
++                new SelectPhaseCommand(UAPhase.Main));
++
++            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
++                NetworkDtoMapper.SerializeCommand(original),
++                out MatchCommandEnvelope decoded), Is.True);
++            Assert.That(((SelectPhaseCommand)decoded.Command).TargetPhase,
++                Is.EqualTo(UAPhase.Main));
++        }
++
++        [TestCase(null)]
++        [TestCase((int)UAPhase.Start)]
++        [TestCase((int)UAPhase.Draw)]
++        [TestCase(999)]
++        public void SelectPhaseRejectsMissingOrInvalidWireTarget(int? target)
++        {
++            var dto = new JObject
++            {
++                ["version"] = 1,
++                ["matchId"] = "match",
++                ["actionId"] = "invalid-phase",
++                ["expectedRevision"] = 7,
++                ["commandType"] = (int)MatchCommandWireType.SelectPhase,
++                ["payload"] = target.HasValue
++                    ? new JObject { ["targetPhase"] = target.Value }
++                    : new JObject()
++            };
++
++            Assert.That(NetworkDtoMapper.TryDeserializeCommand(
++                Encoding.UTF8.GetBytes(dto.ToString()), out _), Is.False);
++        }
++
+         [Test]
+         public void ExactEvaRareCardIdSurvivesStrictUtf8RoundTrip()
+         {
+             const string cardId = "UA44BT/EVA-1-080SR★";
+             var original = new MatchCommandEnvelope("match", "action", 4,
+                 new PlayEventCommand(cardId, 2));
+ 
+             Assert.That(NetworkDtoMapper.TryDeserializeCommand(
+                 NetworkDtoMapper.SerializeCommand(original),
+                 out MatchCommandEnvelope decoded), Is.True);
+@@ -1286,20 +1327,21 @@ namespace FYP.UA.Networking.Tests
+                 Assert.That(UAReconnectMessageCodec.TryDeserialize(
+                     UAReconnectMessageCodec.Serialize(message),
+                     out UAReconnectMessage restored), Is.True);
+                 return restored;
+             }
+         }
+ 
+         private static IEnumerable SupportedCommands()
+         {
+             yield return new TestCaseData(new AdvancePhaseCommand());
++            yield return new TestCaseData(new SelectPhaseCommand(UAPhase.Attack));
+             yield return new TestCaseData(new DecideMulliganCommand(true));
+             yield return new TestCaseData(new DecideExtraDrawCommand(false));
+             yield return new TestCaseData(new ResolveHandLimitCommand(
+                 "session", new[] { "a", "b" }));
+             yield return new TestCaseData(new PlayCharacterCommand(
+                 "hand", CardZone.FrontLine, "replace", 2));
+             yield return new TestCaseData(new PlayFieldCommand(
+                 "hand", CardZone.EnergyLine, "replace", 1));
+             yield return new TestCaseData(new PlayEventCommand("hand", 3));
+             yield return new TestCaseData(new RaidCommand(
+@@ -1345,20 +1387,22 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         private static IReadOnlyList<string> CommandFields(MatchCommand command)
+         {
+             switch (command)
+             {
+                 case AdvancePhaseCommand _:
+                 case PassBlockCommand _:
+                 case BeginBlockSelectionCommand _:
+                     return Array.Empty<string>();
++                case SelectPhaseCommand item:
++                    return new[] { "targetPhase:" + item.TargetPhase };
+                 case DecideMulliganCommand item:
+                     return new[] { "redraw:" + item.Redraw };
+                 case DecideExtraDrawCommand item:
+                     return new[] { "draw:" + item.Draw };
+                 case ResolveHandLimitCommand item:
+                     return SessionTokens(item.EffectSessionId,
+                         item.CandidateTokens);
+                 case PlayCharacterCommand item:
+                     return PlayFields(item);
+                 case PlayFieldCommand item:
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index b49ad5be..ba9fbcb7 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -1196,76 +1196,51 @@ namespace FYP.UA.Networking.Tests
+             effect.enabled = false;
+             Assert.That(panel.OperationId, Is.Null);
+             GetField<Button>(dialog, "yesButton").onClick.Invoke();
+             Assert.That(commands, Is.Empty);
+         }
+ 
+         [TestCase(true)]
+         [TestCase(false)]
+         public void CollapsibleConfirmationPhaseUsesStableAuthoritativeOrLocalId(bool authoritative)
+         {
+-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
+-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
++            if (authoritative)
++                CheckPhaseConfirmationId(true);
++            else
++                WithLocalPhaseRules(_ => CheckPhaseConfirmationId(false));
++        }
++
++        private void CheckPhaseConfirmationId(bool authoritative)
++        {
+             var commands = new List<MatchCommand>();
+             if (authoritative)
+-            {
+-                UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
+-                    .AddComponent<UAInputCommandAdapter>();
+-                adapter.Configure(commands.Add, 1);
+-                Component manager = Track(new GameObject("battle-manager"))
+-                    .AddComponent(managerType);
+-                SetField(manager, "inputCommandAdapter", adapter);
+-            }
+-            Component rule = Track(new GameObject("rule-manager")).AddComponent(ruleType);
+-            Component phase = Track(new GameObject("phase-ui")).AddComponent(phaseType);
+-            TMP_Text text = Track(new GameObject("phase-text", typeof(RectTransform),
+-                typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+-            text.text = "Main phase";
+-            SetField(phase, "phaseText", text);
+-            Component ambientManager = authoritative ? null :
+-                UnityEngine.Object.FindFirstObjectByType(managerType) as Component;
+-            UAInputCommandAdapter ambientAdapter = ambientManager == null ? null :
+-                (UAInputCommandAdapter)managerType.GetProperty("InputCommandAdapter")
+-                    .GetValue(ambientManager);
+-            if (ambientManager != null)
+-                SetField(ambientManager, "inputCommandAdapter", null);
+-            try
+-            {
+-                MethodInfo click = phaseType.GetMethod("OnNextPhaseClicked",
+-                    BindingFlags.Instance | BindingFlags.NonPublic);
+-                click.Invoke(phase, null);
+-                UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(phase,
+-                    "phaseConfirmationDialog");
+-                UACollapsiblePanel panel = ConfirmationPanel(dialog);
+-                Assert.That(panel.OperationId, Is.EqualTo(authoritative ? "phase:1:Main phase"
+-                    : "phase:local:" + ruleType.GetProperty("CurrentPhase").GetValue(rule)));
+-                panel.Collapse();
+-                click.Invoke(phase, null);
+-                Assert.That(panel.IsCollapsed, Is.True);
+-                Assert.That(commands, Is.Empty);
+-                panel.Expand();
+-                Assert.That(commands, Is.Empty);
+-                GetField<Button>(dialog, "noButton").onClick.Invoke();
+-                Assert.That(panel.OperationId, Is.Null);
+-                click.Invoke(phase, null);
+-                panel.Collapse();
+-                ((Behaviour)phase).enabled = false;
+-                Assert.That(panel.OperationId, Is.Null);
+-                GetField<Button>(dialog, "yesButton").onClick.Invoke();
+-                Assert.That(commands, Is.Empty);
+-            }
+-            finally
+-            {
+-                if (ambientManager != null)
+-                    SetField(ambientManager, "inputCommandAdapter", ambientAdapter);
+-            }
++                CreatePhaseAdapter(commands, UAPhase.Main);
++            Component section = CreatePhaseSection(out Button selectButton);
++            OpenEndPhase(section, selectButton);
++            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
++                section, "phaseConfirmationDialog");
++            UACollapsiblePanel panel = ConfirmationPanel(dialog);
++            Assert.That(panel.OperationId, Is.EqualTo(authoritative
++                ? "phase:presentation-test:1:0:End" : "phase:local:Draw:End"));
++            panel.Collapse();
++            OpenEndPhase(section, selectButton);
++            Assert.That(panel.IsCollapsed, Is.True);
++            Assert.That(commands, Is.Empty);
++            panel.Expand();
++            GetField<Button>(dialog, "noButton").onClick.Invoke();
++            Assert.That(panel.OperationId, Is.Null);
++            OpenEndPhase(section, selectButton);
++            panel.Collapse();
++            ((Behaviour)section).enabled = false;
++            Assert.That(panel.OperationId, Is.Null);
++            GetField<Button>(dialog, "yesButton").onClick.Invoke();
++            Assert.That(commands, Is.Empty);
+         }
+ 
+         private UAYesNoConfirmationDialog CreateCollapsibleConfirmation() =>
+             UAYesNoConfirmationDialog.Create(Track(new GameObject("confirmation-host",
+                 typeof(RectTransform))).transform, "Confirmation");
+ 
+         private static UACollapsiblePanel ConfirmationPanel(UAYesNoConfirmationDialog dialog)
+         {
+             PropertyInfo property = dialog.GetType().GetProperty("CollapsiblePanel");
+             Assert.That(property, Is.Not.Null, "Dialog must expose its collapsible panel.");
+@@ -6089,32 +6064,50 @@ namespace FYP.UA.Networking.Tests
+             Transform hidden = FindPresented(fixture.OpponentHand,
+                 "identity-token");
+             Assert.That(hidden.Find("Back").gameObject.activeSelf, Is.True);
+             Assert.That(hidden.Find("Front").gameObject.activeSelf, Is.False);
+             Assert.That(GetDictionaryCount(fixture.Presenter, "identityCache"),
+                 Is.Zero);
+             Assert.That(GetDictionaryCount(fixture.Presenter, "artCache"),
+                 Is.Zero);
+         }
+ 
++        [Test]
++        public void InputAdapterSendsOneSelectPhaseCommandWithTarget()
++        {
++            UAInputCommandAdapter adapter = Track(
++                new GameObject("select-phase-adapter"))
++                .AddComponent<UAInputCommandAdapter>();
++            var commands = new List<MatchCommand>();
++            adapter.Configure(commands.Add, 0);
++
++            adapter.RequestSelectPhase(UAPhase.Attack);
++
++            Assert.That(commands, Has.Count.EqualTo(1));
++            Assert.That(commands[0], Is.TypeOf<SelectPhaseCommand>());
++            Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase,
++                Is.EqualTo(UAPhase.Attack));
++        }
++
+         [Test]
+         public void InputAdapterEmitsIntentWithoutMutatingCanonicalState()
+         {
+             GameObject owner = Track(new GameObject("adapter"));
+             UAInputCommandAdapter adapter =
+                 owner.AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+             adapter.Configure(commands.Add, configuredLocalSeat: 1);
+             PlayerSnapshot canonical = Snapshot(8,
+                 Player(0, 3, 2), Player(1, 4, 3));
+             string before = SnapshotFingerprint(canonical);
+             adapter.ApplySnapshot(canonical);
++            Assert.That(adapter.CurrentSnapshot, Is.SameAs(canonical));
+ 
+             adapter.RequestInitialization();
+             adapter.RequestExtraDraw(true);
+             adapter.RequestPlayCharacter("hand-1", CardZone.FrontLine);
+             adapter.RequestRaid("raid-1", "target-1");
+             adapter.RequestMove("move-1", CardZone.EnergyLine);
+             adapter.RequestAdvancePhase();
+             adapter.RequestAttack("attacker-1");
+             adapter.RequestBeginBlockSelection();
+             adapter.RequestBlock("blocker-1");
+@@ -9807,226 +9800,274 @@ namespace FYP.UA.Networking.Tests
+             energySlotObject.transform.SetParent(energyLine.transform);
+             Component energySlot = energySlotObject.AddComponent(slotType);
+             SetField(energySlot, "battleManager", manager);
+             slotType.GetMethod("OnDrop")?.Invoke(energySlot,
+                 new object[] { pointer });
+             Assert.That(commands, Has.Count.EqualTo(2));
+             Assert.That(((PlayCharacterCommand)commands[1]).TargetZone,
+                 Is.EqualTo(CardZone.EnergyLine));
+         }
+ 
+-        [Test]
+-        public void AuthoritativePhaseButtonSendsOnlyAfterYesConfirmation()
++        private Component CreatePhaseSection(out Button selectButton, Transform parent = null)
+         {
+-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
+-            Assert.That(managerType, Is.Not.Null);
+-            Assert.That(phaseType, Is.Not.Null);
+-            Assert.That(ruleType, Is.Not.Null);
+-            GameObject adapterObject = Track(new GameObject("phase-adapter"));
+-            UAInputCommandAdapter adapter =
+-                adapterObject.AddComponent<UAInputCommandAdapter>();
+-            var commands = new List<MatchCommand>();
++            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
++            GameObject root = Track(new GameObject("phase-section", typeof(RectTransform)));
++            if (parent != null)
++                root.transform.SetParent(parent, false);
++            selectButton = new GameObject("Select Phase Button", typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image), typeof(Button)).GetComponent<Button>();
++            selectButton.transform.SetParent(root.transform, false);
++            ((RectTransform)selectButton.transform).sizeDelta = new Vector2(120f, 40f);
++            new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer),
++                typeof(TextMeshProUGUI)).transform.SetParent(selectButton.transform, false);
++            Component section = root.AddComponent(phaseType);
++            SetField(section, "nextPhaseButton", selectButton);
++            phaseType.GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)
++                .Invoke(section, null);
++            return section;
++        }
++
++        private void WithLocalPhaseRules(Action<Component> check)
++        {
++            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
++            Component ambientManager = UnityEngine.Object.FindFirstObjectByType(managerType)
++                as Component;
++            UAInputCommandAdapter ambientAdapter = ambientManager == null ? null
++                : GetField<UAInputCommandAdapter>(ambientManager, "inputCommandAdapter");
++            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
++            FieldInfo instance = ruleType.GetField("Instance");
++            object previousRule = instance.GetValue(null);
++            try
++            {
++                if (ambientManager != null)
++                    SetField(ambientManager, "inputCommandAdapter", null);
++                instance.SetValue(null, null);
++                Component rule = Track(new GameObject("local-rules")).AddComponent(ruleType);
++                Assert.That(instance.GetValue(null), Is.SameAs(rule));
++                check(rule);
++            }
++            finally
++            {
++                instance.SetValue(null, previousRule);
++                if (ambientManager != null)
++                    SetField(ambientManager, "inputCommandAdapter", ambientAdapter);
++            }
++        }
++
++        private UAInputCommandAdapter CreatePhaseAdapter(List<MatchCommand> commands,
++            UAPhase phase = UAPhase.Move)
++        {
++            UAInputCommandAdapter adapter = Track(new GameObject("phase-adapter"))
++                .AddComponent<UAInputCommandAdapter>();
+             adapter.Configure(commands.Add, 0);
+-            GameObject managerObject = Track(new GameObject("battle-manager"));
+-            Component manager = managerObject.AddComponent(managerType);
++            adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), phase));
++            Component manager = Track(new GameObject("phase-manager"))
++                .AddComponent(Type.GetType("UABattleManager, Assembly-CSharp", true));
+             SetField(manager, "inputCommandAdapter", adapter);
+-            GameObject ruleObject = Track(new GameObject("rule-manager"));
+-            Component rule = ruleObject.AddComponent(ruleType);
+-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+-                ?.GetValue(rule);
+-            GameObject phaseObject = Track(new GameObject("phase-ui"));
+-            Component phaseUi = phaseObject.AddComponent(phaseType);
+-
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
++            return adapter;
++        }
+ 
++        private static Button PhaseChoice(Component section, string caption) =>
++            GetField<GameObject>(section, "phaseMenu").GetComponentsInChildren<Button>(true)
++                .Single(button => button.name == caption + " Phase Button");
++
++        private static void OpenEndPhase(Component section, Button selectButton)
++        {
++            selectButton.onClick.Invoke();
++            PhaseChoice(section, "END").onClick.Invoke();
++        }
++
++        [TestCase("MAIN", UAPhase.Main)]
++        [TestCase("BATTLE", UAPhase.Attack)]
++        public void PhaseButtonOpensHorizontalMenuAndSendsTargetWithoutConfirmation(
++            string caption, UAPhase target)
++        {
++            var commands = new List<MatchCommand>();
++            CreatePhaseAdapter(commands);
++            Component section = CreatePhaseSection(out Button selectButton);
++            Assert.That(GetField<GameObject>(section, "phaseMenu")?.activeSelf, Is.Not.True);
++            Assert.That(selectButton.GetComponentInChildren<TMP_Text>().text,
++                Is.EqualTo("Select Phase"));
++            selectButton.onClick.Invoke();
++            GameObject menu = GetField<GameObject>(section, "phaseMenu");
++            Assert.That(menu.activeSelf, Is.True);
++            Assert.That(menu.GetComponent<HorizontalLayoutGroup>(), Is.Not.Null);
++            Assert.That(menu.GetComponentsInChildren<Button>().Select(button => button.name),
++                Is.EqualTo(new[] { "DRAW Phase Button", "MOVE Phase Button",
++                    "MAIN Phase Button", "BATTLE Phase Button", "END Phase Button" }));
++            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)menu.transform);
++            RectTransform first = (RectTransform)PhaseChoice(section, "DRAW").transform;
++            RectTransform last = (RectTransform)PhaseChoice(section, "END").transform;
++            Assert.That(first.position.x, Is.LessThan(last.position.x));
++            Assert.That(((RectTransform)menu.transform).rect.width,
++                Is.GreaterThanOrEqualTo(first.rect.width * 5f));
++            Assert.That(PhaseChoice(section, "DRAW").interactable, Is.False);
++            Assert.That(PhaseChoice(section, "MOVE").interactable, Is.False);
++            Assert.That(PhaseChoice(section, "MOVE").image.color,
++                Is.EqualTo(new Color(0.1f, 0.75f, 1f, 1f)));
++            PhaseChoice(section, caption).onClick.Invoke();
++            Assert.That(commands, Has.Count.EqualTo(1));
++            Assert.That(((SelectPhaseCommand)commands[0]).TargetPhase, Is.EqualTo(target));
++            Assert.That(menu.activeSelf, Is.False);
++            Assert.That(GetField<UAYesNoConfirmationDialog>(section,
++                "phaseConfirmationDialog"), Is.Null);
++            PhaseChoice(section, caption).onClick.Invoke();
++            Assert.That(commands, Has.Count.EqualTo(1), "Hidden menu callbacks are stale.");
++        }
++
++        [TestCase(true)]
++        [TestCase(false)]
++        public void EndRequiresConfirmationAndOnlyYesSends(bool accepted)
++        {
++            var commands = new List<MatchCommand>();
++            CreatePhaseAdapter(commands, UAPhase.Main);
++            Component section = CreatePhaseSection(out Button selectButton);
++            OpenEndPhase(section, selectButton);
+             Assert.That(commands, Is.Empty);
+-            UAYesNoConfirmationDialog dialog =
+-                GetField<UAYesNoConfirmationDialog>(phaseUi,
+-                    "phaseConfirmationDialog");
++            Assert.That(GetField<GameObject>(section, "phaseMenu").activeSelf, Is.False);
++            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
++                section, "phaseConfirmationDialog");
++            Assert.That(dialog.gameObject.activeSelf, Is.True);
+             Assert.That(GetField<TMP_Text>(dialog, "titleText").text,
+                 Is.EqualTo("Phase confirmation"));
+             Assert.That(GetField<TMP_Text>(dialog, "descriptionText").text,
+-                Is.EqualTo("Proceed to the next phase?"));
+-            Assert.That(GetField<TMP_Text>(dialog, "yesButtonText").text,
+-                Is.EqualTo("Yes"));
+-            Assert.That(GetField<TMP_Text>(dialog, "noButtonText").text,
+-                Is.EqualTo("No"));
+-            GetField<Button>(dialog, "yesButton").onClick.Invoke();
++                Is.EqualTo("End the current turn?"));
++            GetField<Button>(dialog, accepted ? "yesButton" : "noButton").onClick.Invoke();
++            Assert.That(commands.Count, Is.EqualTo(accepted ? 1 : 0));
++            if (accepted)
++                Assert.That(((SelectPhaseCommand)commands.Single()).TargetPhase,
++                    Is.EqualTo(UAPhase.End));
++            Assert.That(dialog.gameObject.activeSelf, Is.False);
++        }
+ 
+-            Assert.That(commands, Has.Count.EqualTo(1));
+-            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
+-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+-                Is.EqualTo(phaseBefore));
++        [TestCase("extra-draw")]
++        [TestCase("opponent")]
++        [TestCase("finished")]
++        [TestCase("input-disabled")]
++        [TestCase("effect")]
++        [TestCase("attack")]
++        public void BlockedPhaseMenuDisablesEveryChoice(string reason)
++        {
++            var commands = new List<MatchCommand>();
++            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
++            adapter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
++                reason == "extra-draw" ? UAPhase.Draw : UAPhase.Main,
++                active: new PlayerId(reason == "opponent" ? 1 : 0),
++                outcome: reason == "finished" ? MatchOutcome.PlayerZeroWon : MatchOutcome.InProgress,
++                decision: reason == "extra-draw" ? new PendingDecisionSnapshot(
++                    DecisionKind.ExtraDraw, new PlayerId(0)) : null,
++                effectSession: reason == "effect" ? RaidSession("phase-effect", "candidate") : null,
++                pendingAttack: reason == "attack" ? new PendingAttackSnapshot(
++                    new PlayerId(0), new PlayerId(1), "attacker", null, 1) : null));
++            if (reason == "input-disabled")
++                adapter.SetInputEnabled(false);
++            Component section = CreatePhaseSection(out Button selectButton);
++            selectButton.onClick.Invoke();
++            foreach (Button button in GetField<GameObject>(section, "phaseMenu")
++                .GetComponentsInChildren<Button>(true))
++            {
++                Assert.That(button.interactable, Is.False);
++                button.onClick.Invoke();
++            }
++            Assert.That(commands, Is.Empty);
+         }
+ 
+         [Test]
+-        public void PhaseAdvanceNoClosesDialogWithoutSendingCommand()
++        public void EndConfirmationCannotSubmitAfterSnapshotChanges()
+         {
+-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
+-            Assert.That(managerType, Is.Not.Null);
+-            Assert.That(phaseType, Is.Not.Null);
+-            Assert.That(ruleType, Is.Not.Null);
+-            GameObject adapterObject = Track(new GameObject("phase-skip-adapter"));
+-            UAInputCommandAdapter adapter =
+-                adapterObject.AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+-            adapter.Configure(commands.Add, 0);
+-            GameObject managerObject = Track(new GameObject("battle-manager-skip"));
+-            Component manager = managerObject.AddComponent(managerType);
+-            SetField(manager, "inputCommandAdapter", adapter);
+-            GameObject ruleObject = Track(new GameObject("rule-manager-skip"));
+-            Component rule = ruleObject.AddComponent(ruleType);
+-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+-                ?.GetValue(rule);
+-            GameObject phaseObject = Track(new GameObject("phase-ui-skip"));
+-            Component phaseUi = phaseObject.AddComponent(phaseType);
+-
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-
+-            UAYesNoConfirmationDialog dialog =
+-                GetField<UAYesNoConfirmationDialog>(phaseUi,
+-                    "phaseConfirmationDialog");
+-            GetField<Button>(dialog, "noButton").onClick.Invoke();
+-
++            UAInputCommandAdapter adapter = CreatePhaseAdapter(commands);
++            Component section = CreatePhaseSection(out Button selectButton);
++            OpenEndPhase(section, selectButton);
++            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
++                section, "phaseConfirmationDialog");
++            adapter.ApplySnapshot(Snapshot(2, Player(0), Player(1), UAPhase.Main));
++            GetField<Button>(dialog, "yesButton").onClick.Invoke();
+             Assert.That(commands, Is.Empty);
+-            Assert.That(dialog.gameObject.activeSelf, Is.False);
+-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+-                Is.EqualTo(phaseBefore));
+         }
+ 
+         [UnityTest]
+-        public IEnumerator PersistentCanvasPhaseDialogFollowsSectionLifecycle()
++        public IEnumerator PersistentCanvasPhaseMenuAndDialogFollowSectionLifecycle()
+         {
+-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+-            Assert.That(managerType, Is.Not.Null);
+-            Assert.That(phaseType, Is.Not.Null);
+-            GameObject canvasObject = Track(new GameObject("phase-canvas",
+-                typeof(RectTransform), typeof(Canvas)));
+-            GameObject unrelated = new GameObject("unrelated-phase-ui");
+-            unrelated.transform.SetParent(canvasObject.transform, false);
+-            GameObject adapterObject = Track(new GameObject("lifecycle-adapter"));
+-            UAInputCommandAdapter adapter =
+-                adapterObject.AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+-            adapter.Configure(commands.Add, 0);
+-            GameObject managerObject = Track(new GameObject("lifecycle-manager"));
+-            Component manager = managerObject.AddComponent(managerType);
+-            SetField(manager, "inputCommandAdapter", adapter);
+-            GameObject phaseObject = new GameObject("lifecycle-phase-ui");
+-            phaseObject.transform.SetParent(canvasObject.transform, false);
+-            Component phaseUi = phaseObject.AddComponent(phaseType);
+-
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-            UAYesNoConfirmationDialog dialog =
+-                GetField<UAYesNoConfirmationDialog>(phaseUi,
+-                    "phaseConfirmationDialog");
+-            Assert.That(dialog.transform.parent,
+-                Is.SameAs(canvasObject.transform));
+-            Assert.That(dialog.gameObject.activeSelf, Is.True);
+-
+-            phaseObject.SetActive(false);
+-
++            CreatePhaseAdapter(commands);
++            GameObject canvas = Track(new GameObject("phase-canvas",
++                typeof(RectTransform), typeof(Canvas)));
++            GameObject unrelated = new GameObject("unrelated");
++            unrelated.transform.SetParent(canvas.transform, false);
++            Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
++            selectButton.onClick.Invoke();
++            GameObject menu = GetField<GameObject>(section, "phaseMenu");
++            Button main = PhaseChoice(section, "MAIN");
++            Assert.That(menu.transform.parent, Is.SameAs(canvas.transform));
++            selectButton.onClick.Invoke();
++            Assert.That(menu.activeSelf, Is.False, "A second click toggles the menu closed.");
++            main.onClick.Invoke();
++            Assert.That(commands, Is.Empty);
++            selectButton.onClick.Invoke();
++            ((Behaviour)section).enabled = false;
++            Assert.That(menu.activeSelf, Is.False);
++            main.onClick.Invoke();
++            selectButton.onClick.Invoke();
++            Assert.That(menu.activeSelf, Is.False);
++            ((Behaviour)section).enabled = true;
++            main.onClick.Invoke();
++            Assert.That(commands, Is.Empty);
++            OpenEndPhase(section, selectButton);
++            UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
++                section, "phaseConfirmationDialog");
++            Assert.That(dialog.transform.parent, Is.SameAs(canvas.transform));
++            dialog.CollapsiblePanel.Collapse();
++            ((Behaviour)section).enabled = false;
+             Assert.That(dialog.gameObject.activeSelf, Is.False);
++            Assert.That(dialog.OperationId, Is.Null);
+             GetField<Button>(dialog, "yesButton").onClick.Invoke();
+-            Assert.That(commands, Is.Empty,
+-                "Disabling the section must clear the detached dialog callback.");
+-
+-            phaseObject.SetActive(true);
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-            Assert.That(dialog.gameObject.activeSelf, Is.True,
+-                "Re-enabling the section must allow a fresh prompt.");
++            Assert.That(commands, Is.Empty);
++            ((Behaviour)section).enabled = true;
++            OpenEndPhase(section, selectButton);
++            Assert.That(dialog.CollapsiblePanel.IsCollapsed, Is.False);
+             GetField<Button>(dialog, "yesButton").onClick.Invoke();
+             Assert.That(commands, Has.Count.EqualTo(1));
+-
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-            Assert.That(dialog.gameObject.activeSelf, Is.True);
+-            UnityEngine.Object.Destroy(phaseObject);
++            selectButton.onClick.Invoke();
++            UnityEngine.Object.Destroy(section.gameObject);
+             yield return null;
+-
+-            Assert.That(dialog == null, Is.True,
+-                "Destroying the section must destroy its detached dialog only.");
+-            Assert.That(unrelated, Is.Not.Null);
++            Assert.That(menu == null, Is.True);
++            Assert.That(dialog == null, Is.True);
+             Assert.That(unrelated.activeSelf, Is.True);
+             Assert.That(commands, Has.Count.EqualTo(1));
+         }
+ 
+         [Test]
+-        public void DisabledPhaseSectionIgnoresConfirmationIntentUntilReenabled()
++        public void LocalSelectionTraversesIntermediatePhasesAndEndReturnsToDraw()
+         {
+-            Type managerType = Type.GetType("UABattleManager, Assembly-CSharp");
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+-            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp");
+-            Assert.That(managerType, Is.Not.Null);
+-            Assert.That(phaseType, Is.Not.Null);
+-            Assert.That(ruleType, Is.Not.Null);
+-            GameObject canvasObject = Track(new GameObject(
+-                "disabled-phase-canvas", typeof(RectTransform),
+-                typeof(Canvas)));
+-            GameObject adapterObject = Track(new GameObject(
+-                "disabled-phase-adapter"));
+-            UAInputCommandAdapter adapter =
+-                adapterObject.AddComponent<UAInputCommandAdapter>();
+-            var commands = new List<MatchCommand>();
+-            adapter.Configure(commands.Add, 0);
+-            GameObject managerObject = Track(new GameObject(
+-                "disabled-phase-manager"));
+-            Component manager = managerObject.AddComponent(managerType);
+-            SetField(manager, "inputCommandAdapter", adapter);
+-            GameObject ruleObject = Track(new GameObject(
+-                "disabled-phase-rule"));
+-            Component rule = ruleObject.AddComponent(ruleType);
+-            object phaseBefore = ruleType.GetProperty("CurrentPhase")
+-                ?.GetValue(rule);
+-            GameObject phaseObject = new GameObject("disabled-phase-ui");
+-            phaseObject.transform.SetParent(canvasObject.transform, false);
+-            Component phaseUi = phaseObject.AddComponent(phaseType);
+-
+-            ((Behaviour)phaseUi).enabled = false;
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-
+-            Assert.That(GetField<UAYesNoConfirmationDialog>(phaseUi,
+-                "phaseConfirmationDialog"), Is.Null);
+-            Assert.That(commands, Is.Empty);
+-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+-                Is.EqualTo(phaseBefore));
+-
+-            ((Behaviour)phaseUi).enabled = true;
+-            phaseType.GetMethod("OnNextPhaseClicked",
+-                BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+-                phaseUi, null);
+-            UAYesNoConfirmationDialog dialog =
+-                GetField<UAYesNoConfirmationDialog>(phaseUi,
+-                    "phaseConfirmationDialog");
+-            Assert.That(dialog.gameObject.activeSelf, Is.True);
+-            GetField<Button>(dialog, "yesButton").onClick.Invoke();
++            WithLocalPhaseRules(CheckLocalPhaseTraversal);
++        }
+ 
+-            Assert.That(commands, Has.Count.EqualTo(1));
+-            Assert.That(commands[0], Is.TypeOf<AdvancePhaseCommand>());
+-            Assert.That(ruleType.GetProperty("CurrentPhase")?.GetValue(rule),
+-                Is.EqualTo(phaseBefore));
++        private void CheckLocalPhaseTraversal(Component rule)
++        {
++            Type ruleType = Type.GetType("UARuleManager, Assembly-CSharp", true);
++            Component section = CreatePhaseSection(out Button selectButton);
++            var phases = new List<string>();
++            Type phaseType = Type.GetType("UAPhase, Assembly-CSharp", true);
++            ParameterExpression value = Expression.Parameter(phaseType, "phase");
++            FieldInfo changed = ruleType.GetField("OnPhaseChanged");
++            changed.SetValue(rule, Expression.Lambda(changed.FieldType,
++                Expression.Call(Expression.Constant(phases), typeof(List<string>).GetMethod("Add"),
++                    Expression.Call(value, phaseType.GetMethod("ToString", Type.EmptyTypes))),
++                value).Compile());
++            selectButton.onClick.Invoke();
++            PhaseChoice(section, "MAIN").onClick.Invoke();
++            Assert.That(phases, Is.EqualTo(new[] { "Move", "Main" }));
++            OpenEndPhase(section, selectButton);
++            GetField<Button>(GetField<UAYesNoConfirmationDialog>(section,
++                "phaseConfirmationDialog"), "yesButton").onClick.Invoke();
++            Assert.That(phases, Is.EqualTo(new[] { "Move", "Main", "Battle", "End", "Draw" }));
+         }
+ 
+         [TestCase("recovery", false)]
+         [TestCase("recovery", true)]
+         [TestCase("new-match", false)]
+         [TestCase("new-match", true)]
+         [TestCase("disable", false)]
+         [TestCase("disable", true)]
+         public void PresenterLifecycleClosesPhaseConfirmationAndOldYes(
+             string lifecycle, bool collapsed)
+@@ -10037,26 +10078,23 @@ namespace FYP.UA.Networking.Tests
+             fixture.Presenter.transform.SetParent(canvas.transform, false);
+             UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                 .AddComponent<UAInputCommandAdapter>();
+             var commands = new List<MatchCommand>();
+             adapter.Configure(commands.Add, 0);
+             SetField(fixture.Presenter, "inputAdapter", adapter);
+             Type managerType = Type.GetType("UABattleManager, Assembly-CSharp", true);
+             Component manager = Track(new GameObject("phase-lifecycle-manager"))
+                 .AddComponent(managerType);
+             SetField(manager, "inputCommandAdapter", adapter);
+-            Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp", true);
+-            GameObject phaseObject = new GameObject("phase-lifecycle-section");
+-            phaseObject.transform.SetParent(canvas.transform, false);
+-            Component section = phaseObject.AddComponent(phaseType);
+-            phaseType.GetMethod("OnNextPhaseClicked", BindingFlags.Instance |
+-                BindingFlags.NonPublic).Invoke(section, null);
++            adapter.ApplySnapshot(Snapshot(1, Player(0), Player(1), UAPhase.Main));
++            Component section = CreatePhaseSection(out Button selectButton, canvas.transform);
++            OpenEndPhase(section, selectButton);
+             UAYesNoConfirmationDialog dialog = GetField<UAYesNoConfirmationDialog>(
+                 section, "phaseConfirmationDialog");
+             UACollapsiblePanel panel = ConfirmationPanel(dialog);
+             Assert.That(dialog.gameObject.activeSelf, Is.True);
+             if (collapsed)
+                 panel.Collapse();
+ 
+             switch (lifecycle)
+             {
+                 case "recovery":
+@@ -10104,20 +10142,21 @@ namespace FYP.UA.Networking.Tests
+         public IEnumerator SceneHasAuthoritativePresentationWiringAndNoMissingScripts()
+         {
+ #if UNITY_EDITOR
+             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                 new LoadSceneParameters(LoadSceneMode.Single));
+ #else
+             yield return SceneManager.LoadSceneAsync("UA Battle Zone",
+                 LoadSceneMode.Single);
+ #endif
++            yield return null;
+             UABattlePresenter presenter =
+                 UnityEngine.Object.FindFirstObjectByType<UABattlePresenter>();
+             UAInputCommandAdapter adapter =
+                 UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>();
+             UAEffectSessionPresenter effect =
+                 UnityEngine.Object.FindFirstObjectByType<UAEffectSessionPresenter>();
+             UAInMemoryMatchHost host =
+                 UnityEngine.Object.FindFirstObjectByType<UAInMemoryMatchHost>();
+             Assert.That(presenter, Is.Not.Null);
+             Assert.That(adapter, Is.Not.Null);
+@@ -10294,21 +10333,21 @@ namespace FYP.UA.Networking.Tests
+                 Does.StartWith("Opponent AP"));
+ 
+             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
+             Component phaseUi = SceneManager.GetActiveScene()
+                 .GetRootGameObjects()
+                 .SelectMany(root => root.GetComponentsInChildren(
+                     phaseType, true)).First();
+             Button nextPhaseButton = GetField<Button>(phaseUi,
+                 "nextPhaseButton");
+             Assert.That(nextPhaseButton.GetComponentInChildren<TextMeshProUGUI>(
+-                true).text, Is.EqualTo("Next phase"));
++                true).text, Is.EqualTo("Select Phase"));
+             UnityEngine.Object phaseText = GetField<UnityEngine.Object>(
+                 phaseUi, "phaseText");
+             string authoritativePhase = ReadText(phaseText);
+             Type legacyPhaseType = Type.GetType("UAPhase, Assembly-CSharp");
+             phaseType.GetMethod("Refresh",
+                 BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(
+                 phaseUi, new[] { Enum.Parse(legacyPhaseType, "Move") });
+             Assert.That(ReadText(phaseText), Is.EqualTo(authoritativePhase),
+                 "Legacy phase refresh must not overwrite snapshot status.");
+             presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));

@@ -1,0 +1,54 @@
+# Final-review test fix brief
+
+Base: `81ffc2f5`
+
+## Required fix 1 — EVA-105 authoritative regression (Important)
+
+Replace or supplement the synthetic snapshot-only coverage around
+`ReusedOutsidePreviewMatchesColdOpponentFieldGeometry` with the authoritative
+PlayMode feedback loop required by Task 2 of
+`docs/superpowers/plans/2026-09-25-selection-sideline-and-card-placement-fixes.md`.
+
+The regression must:
+
+- construct the real `MatchState` setup following
+  `EvaRulesStarterAndPromoTests.Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested`;
+- drive EVA-105 leaving play through `UAAttackEngine.Sideline`;
+- complete draw/discard, Sideline candidate selection, and `front` / `energy`
+  option selection through `MatchCommandProcessor.Process` commands, rather
+  than fabricating the final `CardSnapshot`;
+- after authoritative steps, build owner and opponent views with
+  `PlayerSnapshotBuilder.Build` and feed both presenter fixtures;
+- cover both Front line and Energy line, the candidate at the top and a
+  non-top position in Sideline, and retain the plan's 20-iteration feedback
+  loop;
+- compare the reused owner visual with the opponent's cold-created visual for
+  parent/slot, anchors, pivot, position, size, scale, and rested rotation.
+
+Because the production geometry fix is already present, prove the new test is
+capable of catching the original defect by temporarily reverting only the
+restore-before-parent ordering in the working tree, running the new regression
+to obtain the expected RED, then restoring the correct production code before
+GREEN. Do not commit the temporary mutation. If the authoritative test cannot
+RED under the exact old ordering, stop and report instead of weakening it.
+
+## Required fix 2 — live Sideline refresh (Minor)
+
+Add focused PlayMode coverage where the Sideline selection panel is still open
+and interactive when a new `UAPublicZonePanelView` arrives. Verify the open
+panel reorders newly actionable cards first, updates which options are
+interactable, keeps Confirm behavior consistent, and updates/removes the gold
+Sideline outline according to eligibility. Do not perform the refresh only
+after confirmation disabled interaction.
+
+## Constraints
+
+- Prefer test-only changes. Change production only if the authoritative test
+  exposes a real remaining defect, and then use strict RED/GREEN.
+- Reuse existing test helpers and domain fixtures; do not duplicate rules in
+  UI code or add EVA-105-specific production logic.
+- Keep public/private snapshot boundaries unchanged.
+- Run the full `FYP.UA.Networking.Tests` PlayMode suite outside the sandbox.
+- Commit only relevant source/test files. Never stage or modify the protected
+  scene, font, `.superpowers/sdd/progress.md`, reports, or generated result
+  files.

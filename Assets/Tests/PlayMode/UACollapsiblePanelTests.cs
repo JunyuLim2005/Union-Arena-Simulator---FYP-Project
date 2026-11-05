@@ -204,6 +204,50 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void AttachPreservesAuthoredCollapseButtonCaptionAndGeometry()
+        {
+            canvas = new GameObject("Canvas", typeof(RectTransform),
+                typeof(Canvas));
+            var root = new GameObject("Operation", typeof(RectTransform));
+            root.transform.SetParent(canvas.transform, false);
+            var backdropObject = new GameObject("Backdrop",
+                typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            backdropObject.transform.SetParent(root.transform, false);
+            var content = new GameObject("Content", typeof(RectTransform),
+                typeof(CanvasGroup));
+            content.transform.SetParent(root.transform, false);
+            var authored = new GameObject("Collapse Button",
+                typeof(RectTransform), typeof(Image), typeof(Button));
+            authored.transform.SetParent(content.transform, false);
+            RectTransform rect = (RectTransform)authored.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(170f, 32f);
+            rect.sizeDelta = new Vector2(240f, 64f);
+            TMP_Text label = new GameObject("Label", typeof(RectTransform),
+                typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+            label.transform.SetParent(authored.transform, false);
+            label.text = "View Battlefield";
+
+            UACollapsiblePanel panel = UACollapsiblePanel.Attach(root, content,
+                backdropObject.GetComponent<Image>());
+
+            Assert.That(rect.anchorMin,
+                Is.EqualTo(new Vector2(0.5f, 0f)));
+            Assert.That(rect.pivot,
+                Is.EqualTo(new Vector2(0.5f, 0f)));
+            Assert.That(rect.anchoredPosition,
+                Is.EqualTo(new Vector2(170f, 32f)));
+            Assert.That(rect.sizeDelta,
+                Is.EqualTo(new Vector2(240f, 64f)));
+            Assert.That(label.text, Is.EqualTo("View Battlefield"));
+            panel.BeginOperation("match-result:m1:victory", "Match result",
+                "Victory");
+            authored.GetComponent<Button>().onClick.Invoke();
+            Assert.That(panel.IsCollapsed, Is.True);
+        }
+
+        [Test]
         public void MissingCanvasGroupsSwitchImmediately()
         {
             UACollapsiblePanel panel = CreatePanel(out GameObject content, out Image backdrop, false);

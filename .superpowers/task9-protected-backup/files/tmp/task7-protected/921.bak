@@ -1,0 +1,1019 @@
+# Review package: a1c517db5776ca215df67f6f6879d3bac6eadebc..7555578f8bd66197c6b565c77ee3ad1c807e77de
+
+## Commits
+7555578f fix: show tutorial wait copy during animation
+caca38e4 feat: add tutorial spotlight and coach overlay
+
+## Files changed
+ .../Presentation/Tutorial/UATutorialOverlayUI.cs   | 150 +++++++++
+ .../Tutorial/UATutorialOverlayUI.cs.meta           |   2 +
+ .../Presentation/Tutorial/UATutorialSpotlight.cs   |  72 ++++
+ .../Tutorial/UATutorialSpotlight.cs.meta           |   2 +
+ .../Tutorial/UATutorialTargetResolver.cs           |  39 +++
+ .../Tutorial/UATutorialTargetResolver.cs.meta      |   2 +
+ .../Network/Presentation/UABattlePresenter.cs      |  13 +-
+ Assets/Script/UATutorialBootstrapRuntimeOwner.cs   |  66 +++-
+ .../UATutorialBootstrapRuntimeOwnerTests.cs        |  13 +
+ Assets/Tests/PlayMode/UATutorialOverlayUITests.cs  | 372 +++++++++++++++++++++
+ .../PlayMode/UATutorialOverlayUITests.cs.meta      |   2 +
+ 11 files changed, 729 insertions(+), 4 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs
+new file mode 100644
+index 00000000..7b0ce759
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs
+@@ -0,0 +1,150 @@
++using System;
++using FYP.UA.MatchCore;
++using TMPro;
++using UnityEngine;
++using UnityEngine.UI;
++
++[RequireComponent(typeof(RectTransform))]
++public sealed class UATutorialOverlayUI : MonoBehaviour
++{
++    [SerializeField] private UATutorialSpotlight spotlight;
++    [SerializeField] private RectTransform coach;
++    [SerializeField] private TMP_Text progress, title, body, hint, feedback;
++    [SerializeField] private Button continueButton, resume, retry, restart, exit, playAgain;
++    private UATutorialViewState current;
++    private RectTransform target;
++    private Func<float> clock = () => Time.unscaledTime;
++    private float lastValidAction;
++    private bool paused;
++    private bool presentationReady = true;
++
++    public event Action ContinueRequested;
++    public event Action ResumeRequested;
++    public event Action RetryRequested;
++    public event Action RestartRequested;
++    public event Action ExitRequested;
++    public event Action PlayAgainRequested;
++    public bool IsPaused => paused;
++    public bool IsBlockingModalVisible => current != null &&
++        (paused || current.ShowRecovery || current.ShowSummary || Fatal);
++    public RectTransform ContinueButtonRect => (RectTransform)continueButton.transform;
++    private bool Fatal => current.Title == "Tutorial cannot continue.";
++
++    private void Awake()
++    {
++        if (spotlight == null || coach == null || progress == null || title == null ||
++            body == null || hint == null || feedback == null || continueButton == null ||
++            resume == null || retry == null || restart == null || exit == null || playAgain == null)
++            throw new InvalidOperationException("Tutorial overlay references are missing.");
++        spotlight.ShadedClicked += () => ShowFeedback("Follow the highlighted step.");
++        continueButton.onClick.AddListener(() => ContinueRequested?.Invoke());
++        resume.onClick.AddListener(Resume);
++        retry.onClick.AddListener(() => RetryRequested?.Invoke());
++        restart.onClick.AddListener(() => RestartRequested?.Invoke());
++        exit.onClick.AddListener(() => ExitRequested?.Invoke());
++        playAgain.onClick.AddListener(() => PlayAgainRequested?.Invoke());
++        SetCaption(continueButton, "Continue");
++        SetCaption(resume, "Resume");
++        SetCaption(retry, "Retry Step");
++        SetCaption(restart, "Restart Tutorial");
++        SetCaption(exit, "Exit to Main Menu");
++        SetCaption(playAgain, "Play Again");
++        hint.gameObject.SetActive(false);
++    }
++
++    public void ConfigureClock(Func<float> value)
++    {
++        clock = value ?? throw new ArgumentNullException(nameof(value));
++        NotifyValidAction();
++    }
++
++    public void Render(UATutorialViewState view, RectTransform focus)
++    {
++        if (view == null) throw new ArgumentNullException(nameof(view));
++        bool enteringRecovery = view.ShowRecovery && (current == null || !current.ShowRecovery);
++        bool advanced = current == null || current.LessonNumber != view.LessonNumber ||
++            current.Title != view.Title || current.TargetKind != view.TargetKind ||
++            current.TargetInstanceId != view.TargetInstanceId || current.Body != view.Body ||
++            current.ShowContinue != view.ShowContinue || current.InputBlocked != view.InputBlocked;
++        current = view;
++        target = focus;
++        if (advanced) NotifyValidAction();
++        if (Fatal || view.ShowSummary || enteringRecovery) paused = false;
++        else if (view.ShowPause) paused = true;
++        if (!string.IsNullOrEmpty(view.Feedback)) ShowFeedback(view.Feedback);
++        Draw();
++    }
++
++    public void NotifyValidAction()
++    {
++        lastValidAction = clock();
++        if (hint != null) hint.gameObject.SetActive(false);
++        if (feedback != null) feedback.text = string.Empty;
++    }
++
++    public void ShowFeedback(string message) => feedback.text = message ?? string.Empty;
++
++    public void SetPresentationReady(bool ready)
++    {
++        if (presentationReady == ready) return;
++        presentationReady = ready;
++        if (current != null) Draw();
++    }
++
++    public void Tick()
++    {
++        if (current == null) return;
++        hint.text = current.Hint;
++        hint.gameObject.SetActive(!current.InputBlocked && !IsBlockingModalVisible &&
++            presentationReady && clock() - lastValidAction >= 6f);
++    }
++
++    private void Update()
++    {
++        if (Input.GetKeyDown(KeyCode.Escape)) HandleEscape();
++        Tick();
++        if (current != null) Layout();
++    }
++
++    public void HandleEscape()
++    {
++        if (current == null || Fatal || current.ShowSummary) return;
++        if (paused) Resume();
++        else { paused = true; Draw(); }
++    }
++
++    private void Resume()
++    {
++        paused = false;
++        Draw();
++        ResumeRequested?.Invoke();
++    }
++
++    private void Draw()
++    {
++        progress.text = $"Tutorial {current.LessonNumber} / 8";
++        title.text = current.ShowSummary ? "Tutorial Complete" : current.Title;
++        bool system = (current.InputBlocked || !presentationReady) &&
++            !current.ShowContinue && !IsBlockingModalVisible;
++        body.text = paused ? "Tutorial paused." : system ? "Opponent is taking a turn…" : current.Body;
++        continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue);
++        resume.gameObject.SetActive(paused);
++        retry.gameObject.SetActive(!paused && current.ShowRecovery && !Fatal && !current.ShowSummary);
++        restart.gameObject.SetActive(!current.ShowSummary && IsBlockingModalVisible);
++        exit.gameObject.SetActive(IsBlockingModalVisible);
++        SetCaption(exit, current.ShowSummary ? "Return to Main Menu" : "Exit to Main Menu");
++        playAgain.gameObject.SetActive(current.ShowSummary);
++        Tick();
++        Layout();
++    }
++
++    private void Layout() => spotlight.Render(IsBlockingModalVisible || !presentationReady ||
++        (current.InputBlocked && !current.ShowContinue) ? null : target, coach);
++
++    private static void SetCaption(Button button, string caption)
++    {
++        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
++        if (label == null) throw new InvalidOperationException("Tutorial button caption is missing.");
++        label.text = caption;
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs.meta b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs.meta
+new file mode 100644
+index 00000000..62e38854
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 6afa7d327c314af4689010b781944fbc
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs
+new file mode 100644
+index 00000000..b68ae516
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs
+@@ -0,0 +1,72 @@
++using System;
++using UnityEngine;
++using UnityEngine.UI;
++
++/// <summary>Four raycast blockers leave only the current tutorial target exposed.</summary>
++public sealed class UATutorialSpotlight : MonoBehaviour
++{
++    [SerializeField] private RectTransform[] blockers = new RectTransform[4];
++    [SerializeField] private RectTransform border;
++    public event Action ShadedClicked;
++
++    private void Awake()
++    {
++        if (blockers == null || blockers.Length != 4 || border == null)
++            throw new InvalidOperationException("Tutorial spotlight references are missing.");
++        foreach (RectTransform blocker in blockers)
++        {
++            if (blocker == null || blocker.GetComponent<Button>() == null)
++                throw new InvalidOperationException("Tutorial spotlight blocker is missing.");
++            blocker.GetComponent<Button>().onClick.AddListener(() => ShadedClicked?.Invoke());
++        }
++    }
++
++    public void Render(RectTransform target, RectTransform coach)
++    {
++        Rect bounds = ((RectTransform)transform).rect;
++        if (coach != null)
++        {
++            Vector2 size = Vector2.Min(new Vector2(500, 430), bounds.size - Vector2.one * 48);
++            float x = bounds.xMin + 24;
++            if (target != null && !target.IsChildOf(coach) &&
++                transform.InverseTransformPoint(target.position).x < bounds.center.x)
++                x = bounds.xMax - 24 - size.x;
++            Place(coach, new Rect(x, bounds.yMax - 24 - size.y, size.x, size.y));
++        }
++        border.gameObject.SetActive(target != null);
++        if (target == null)
++        {
++            Place(blockers[0], bounds);
++            for (int i = 1; i < blockers.Length; i++) blockers[i].gameObject.SetActive(false);
++        }
++        else
++        {
++            var corners = new Vector3[4];
++            target.GetWorldCorners(corners);
++            Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
++            Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
++            foreach (Vector3 corner in corners)
++            {
++                Vector2 local = transform.InverseTransformPoint(corner);
++                min = Vector2.Min(min, local);
++                max = Vector2.Max(max, local);
++            }
++            min = Vector2.Max(bounds.min, Vector2.Min(bounds.max, min));
++            max = Vector2.Max(min, Vector2.Min(bounds.max, max));
++            Place(blockers[0], Rect.MinMaxRect(bounds.xMin, bounds.yMin, min.x, bounds.yMax));
++            Place(blockers[1], Rect.MinMaxRect(max.x, bounds.yMin, bounds.xMax, bounds.yMax));
++            Place(blockers[2], Rect.MinMaxRect(min.x, max.y, max.x, bounds.yMax));
++            Place(blockers[3], Rect.MinMaxRect(min.x, bounds.yMin, max.x, min.y));
++            Place(border, Rect.MinMaxRect(min.x - 8, min.y - 8, max.x + 8, max.y + 8));
++        }
++    }
++
++    private static void Place(RectTransform rect, Rect area)
++    {
++        rect.gameObject.SetActive(true);
++        rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
++        rect.pivot = Vector2.zero;
++        rect.anchoredPosition = area.min - ((RectTransform)rect.parent).rect.center;
++        rect.sizeDelta = area.size;
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs.meta b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs.meta
+new file mode 100644
+index 00000000..02d042f9
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 96b34ceac729bf24d928ebab322e082f
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs b/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs
+new file mode 100644
+index 00000000..19ad7301
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs
+@@ -0,0 +1,39 @@
++using System;
++using FYP.UA.MatchCore;
++using UnityEngine;
++
++public sealed class UATutorialTargetResolver : MonoBehaviour
++{
++    [SerializeField] private RectTransform continueButton;
++    [SerializeField] private RectTransform phaseBar;
++    [SerializeField] private RectTransform energyLine;
++    [SerializeField] private RectTransform frontLine;
++    [SerializeField] private RectTransform nextPhaseButton;
++    [SerializeField] private RectTransform opponentLife;
++    [SerializeField] private RectTransform passBlockButton;
++
++    public void BindContinueButton(RectTransform button) => continueButton = button;
++
++    public RectTransform Resolve(UATutorialViewState view, UABattlePresenter presenter)
++    {
++        if (view == null) throw new ArgumentNullException(nameof(view));
++        switch (view.TargetKind)
++        {
++            case UATutorialTargetKind.None: return null;
++            case UATutorialTargetKind.HandCard:
++            case UATutorialTargetKind.LocalFrontCard:
++                return presenter != null && presenter.TryGetCardRect("instance:" + view.TargetInstanceId, out RectTransform card) ? card : null;
++            case UATutorialTargetKind.ContinueButton: return Required(continueButton);
++            case UATutorialTargetKind.PhaseBar: return Required(phaseBar);
++            case UATutorialTargetKind.EnergyLine: return Required(energyLine);
++            case UATutorialTargetKind.FrontLine: return Required(frontLine);
++            case UATutorialTargetKind.NextPhaseButton: return Required(nextPhaseButton);
++            case UATutorialTargetKind.OpponentLife: return Required(opponentLife);
++            case UATutorialTargetKind.PassBlockButton: return Required(passBlockButton);
++            default: throw new ArgumentOutOfRangeException(nameof(view.TargetKind));
++        }
++    }
++
++    private static RectTransform Required(RectTransform target) => target != null ? target :
++        throw new InvalidOperationException("Tutorial target reference is missing.");
++}
+diff --git a/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs.meta b/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs.meta
+new file mode 100644
+index 00000000..1d17eedf
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialTargetResolver.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: a74538937a715b94aa1a8a02596b3523
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Presentation/UABattlePresenter.cs b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 0114360f..0493834e 100644
+--- a/Assets/Script/Network/Presentation/UABattlePresenter.cs
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -137,26 +137,37 @@ public sealed class UABattlePresenter : MonoBehaviour
+ 
+     [NonSerialized] internal IUACardDefinitionArtResolver
+         definitionArtResolver;
+     [NonSerialized] internal IUACardDetailPresenter cardDetailPresenter;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView localZonePanel;
+     [NonSerialized] internal IUAAuthoritativeZonePanelView opponentZonePanel;
+ 
+     public bool IsReadOnlyInspectionMode => collapsedPanel != null &&
+         collapsedPanel.IsOpen && collapsedPanel.IsCollapsed;
+ 
+-    internal bool AllowsInteraction => isActiveAndEnabled &&
++    public bool AllowsInteraction => isActiveAndEnabled &&
+         !recoveryInProgress && !animationInteractionDeferred &&
+         !IsReadOnlyInspectionMode &&
+         (latestAcceptedSnapshot == null ||
+          latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
+ 
++    public bool TryGetCardRect(string presentationKey, out RectTransform rect)
++    {
++        rect = null;
++        if (string.IsNullOrWhiteSpace(presentationKey) ||
++            !visuals.TryGetValue(presentationKey, out GameObject visual) ||
++            visual == null)
++            return false;
++        rect = visual.transform as RectTransform;
++        return rect != null;
++    }
++
+     private void Awake()
+     {
+         combatAnimation = GetComponent<UACombatAnimationController>() ??
+             gameObject.AddComponent<UACombatAnimationController>();
+         battleAudio = GetComponent<UABattleAudioController>() ??
+             gameObject.AddComponent<UABattleAudioController>();
+         ConfigureCombatAnimation();
+         if (definitionArtResolverProvider != null)
+             definitionArtResolver =
+                 definitionArtResolverProvider as IUACardDefinitionArtResolver;
+diff --git a/Assets/Script/UATutorialBootstrapRuntimeOwner.cs b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+index 5658c58f..33ca79eb 100644
+--- a/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
++++ b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+@@ -19,20 +19,23 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+ 
+     private Func<EvaRedDeckDefinition> deckFactory;
+     private Func<CardUsageRestrictionPolicy> restrictionsFactory;
+     private Action<string> loadScene = SceneManager.LoadScene;
+     private Action<MatchState> stateSink;
+     private EvaRedDeckDefinition preparedDeck;
+     private CardUsageRestrictionPolicy preparedRestrictions;
+     private MatchState state;
+     private UATutorialMatchHost host;
+     private UABattlePresenter presenter;
++    private UATutorialOverlayUI overlay;
++    private UATutorialTargetResolver targetResolver;
++    private bool overlayPaused;
+     private bool subscribed;
+     private bool exiting;
+ 
+     public UATutorialMatchHost Host => host;
+ 
+     private void Start()
+     {
+         if (exiting) return;
+         if (bootstrapUI != null)
+         {
+@@ -40,40 +43,49 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+             bootstrapUI.BindBack(ExitToMainMenu);
+         }
+         DontDestroyOnLoad(gameObject);
+         Subscribe();
+         PrepareAndLoad();
+     }
+ 
+     public void RestartTutorial()
+     {
+         if (exiting) return;
++        UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         PrepareAndLoad();
+     }
+ 
+     public void ExitToMainMenu()
+     {
+         if (exiting) return;
+         exiting = true;
+         Unsubscribe();
++        UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         Destroy(gameObject);
+         loadScene(MainMenuSceneName);
+     }
+ 
+     private void Update()
+     {
+-        host?.Tick(presenter != null && presenter.isActiveAndEnabled &&
+-            presenter.gameObject.activeInHierarchy);
++        if (host == null || presenter == null || overlay == null) return;
++        if (overlayPaused != overlay.IsPaused)
++        {
++            overlayPaused = overlay.IsPaused;
++            host.SetPaused(overlayPaused);
++        }
++        overlay.SetPresentationReady(presenter.AllowsInteraction);
++        RenderView(host.CurrentView);
++        host.Tick(presenter.AllowsInteraction && !overlay.IsBlockingModalVisible);
+     }
+ 
+     private void PrepareAndLoad()
+     {
+         state = null;
+         presenter = null;
+         try
+         {
+             CardUsageRestrictionPolicy restrictions = restrictionsFactory != null
+                 ? restrictionsFactory()
+@@ -116,52 +128,100 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+         CommandResult result = new MatchCommandProcessor().Process(state,
+             player, envelope);
+         if (!result.Accepted)
+             throw new InvalidOperationException(
+                 "Tutorial setup command was rejected: " + result.Reason);
+     }
+ 
+     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+     {
+         if (scene.name != BattleSceneName || state == null || exiting) return;
++        UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         presenter = FindFirstObjectByType<UABattlePresenter>();
+         UAInputCommandAdapter input = FindFirstObjectByType<UAInputCommandAdapter>();
+         UAEffectSessionPresenter effects = FindFirstObjectByType<UAEffectSessionPresenter>();
+         UAInMemoryMatchHost inMemory = FindFirstObjectByType<UAInMemoryMatchHost>();
++        UATutorialOverlayUI[] overlays = FindObjectsByType<UATutorialOverlayUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
++        UATutorialTargetResolver[] resolvers = FindObjectsByType<UATutorialTargetResolver>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+         if (inMemory != null) inMemory.enabled = false;
+-        if (presenter == null || input == null || effects == null)
++        if (presenter == null || input == null || effects == null ||
++            overlays.Length != 1 || resolvers.Length != 1)
+         {
+             bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
+             return;
+         }
++        overlay = overlays[0];
++        targetResolver = resolvers[0];
++        overlay.gameObject.SetActive(true);
++        targetResolver.BindContinueButton(overlay.ContinueButtonRect);
+         host = new UATutorialMatchHost(state, presenter, input, effects, inMemory);
++        host.ViewChanged += RenderView;
++        host.FeedbackRequested += overlay.ShowFeedback;
++        overlay.ContinueRequested += host.ContinueLesson;
++        overlay.ResumeRequested += ResumeTutorial;
++        overlay.RetryRequested += host.RetryCurrentStep;
++        overlay.RestartRequested += RestartTutorial;
++        overlay.ExitRequested += ExitToMainMenu;
++        overlay.PlayAgainRequested += RestartTutorial;
++        RenderView(host.CurrentView);
++    }
++
++    private void RenderView(UATutorialViewState view) =>
++        overlay.Render(view, targetResolver.Resolve(view, presenter));
++
++    private void ResumeTutorial()
++    {
++        overlayPaused = false;
++        host?.SetPaused(false);
++    }
++
++    private void UnbindOverlay()
++    {
++        if (overlay != null)
++        {
++            if (host != null)
++            {
++                host.ViewChanged -= RenderView;
++                host.FeedbackRequested -= overlay.ShowFeedback;
++                overlay.ContinueRequested -= host.ContinueLesson;
++                overlay.RetryRequested -= host.RetryCurrentStep;
++            }
++            overlay.ResumeRequested -= ResumeTutorial;
++            overlay.RestartRequested -= RestartTutorial;
++            overlay.ExitRequested -= ExitToMainMenu;
++            overlay.PlayAgainRequested -= RestartTutorial;
++        }
++        overlay = null;
++        targetResolver = null;
++        overlayPaused = false;
+     }
+ 
+     private void Subscribe()
+     {
+         if (subscribed) return;
+         SceneManager.sceneLoaded += HandleSceneLoaded;
+         subscribed = true;
+     }
+ 
+     private void Unsubscribe()
+     {
+         if (!subscribed) return;
+         SceneManager.sceneLoaded -= HandleSceneLoaded;
+         subscribed = false;
+     }
+ 
+     private void OnDestroy()
+     {
+         Unsubscribe();
++        UnbindOverlay();
+         host?.Dispose();
+         host = null;
+     }
+ 
+     private void ConfigureForTests(Func<EvaRedDeckDefinition> deck,
+         Func<CardUsageRestrictionPolicy> restrictions, Action<string> sceneLoader,
+         Action<MatchState> onStateCreated)
+     {
+         deckFactory = deck;
+         restrictionsFactory = restrictions;
+diff --git a/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs
+index 10ccb7bf..5d6467d8 100644
+--- a/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs
++++ b/Assets/Tests/PlayMode/UATutorialBootstrapRuntimeOwnerTests.cs
+@@ -204,20 +204,21 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         [UnityTest]
+         public IEnumerator BattleLoadReplacesAuthorityAndRestartDisposesHost()
+         {
+             var loads = new List<string>();
+             Component owner = CreateOwner();
+             Configure(owner, Deck, Restrictions, loads.Add, _ => { });
+             Invoke(owner, "Start");
+             var root = Track(new GameObject("Tutorial battle binding"));
++            AddTutorialOverlay(root);
+             var input = root.AddComponent<UAInputCommandAdapter>();
+             var effects = root.AddComponent<UAEffectSessionPresenter>();
+             root.AddComponent<UABattlePresenter>();
+             var inMemory = root.AddComponent<UAInMemoryMatchHost>();
+             Scene battle = SceneManager.CreateScene("UA Battle Zone");
+             AsyncOperation unload = null;
+             try
+             {
+                 Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
+                 var host = (UATutorialMatchHost)GetField(owner, "host");
+@@ -246,20 +247,21 @@ namespace FYP.UA.Networking.Tests
+             yield return unload;
+         }
+ 
+         [UnityTest]
+         public IEnumerator MissingBattlePresentersDisableAuthorityAndClearDisposedHost()
+         {
+             Component owner = CreateOwner();
+             Configure(owner, Deck, Restrictions, _ => { }, _ => { });
+             Invoke(owner, "Start");
+             var root = Track(new GameObject("Incomplete tutorial battle"));
++            AddTutorialOverlay(root);
+             var input = root.AddComponent<UAInputCommandAdapter>();
+             var effects = root.AddComponent<UAEffectSessionPresenter>();
+             var presenter = root.AddComponent<UABattlePresenter>();
+             var inMemory = root.AddComponent<UAInMemoryMatchHost>();
+             Scene battle = SceneManager.CreateScene("UA Battle Zone");
+             AsyncOperation unload = null;
+             try
+             {
+                 Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
+                 Assert.That(GetField(owner, "host"), Is.Not.Null);
+@@ -268,20 +270,31 @@ namespace FYP.UA.Networking.Tests
+                 UnityEngine.Object.DestroyImmediate(effects);
+                 inMemory.enabled = true;
+                 Invoke(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
+                 Assert.That(GetField(owner, "host"), Is.Null);
+                 Assert.That(inMemory.enabled, Is.False);
+             }
+             finally { unload = SceneManager.UnloadSceneAsync(battle); }
+             yield return unload;
+         }
+ 
++        private static void AddTutorialOverlay(GameObject root)
++        {
++            var overlay = UATutorialOverlayUITests.CreateOverlay(root);
++            GameObject ui = overlay.gameObject;
++            var resolver = ui.AddComponent<UATutorialTargetResolver>();
++            foreach (string field in new[] { "phaseBar", "energyLine", "frontLine",
++                "nextPhaseButton", "opponentLife", "passBlockButton" })
++                SetField(resolver, field, (RectTransform)ui.transform);
++            ui.SetActive(false);
++        }
++
+         [Test]
+         public void BootstrapShowsExactPreparingCopyAndBindsBackOnce()
+         {
+             var root = Track(new GameObject("Tutorial bootstrap UI"));
+             var ui = root.AddComponent<UATutorialBootstrapUI>();
+             var title = Track(new GameObject("Title", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+             var message = Track(new GameObject("Message", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+             var label = Track(new GameObject("Back label", typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+             var back = Track(new GameObject("Back", typeof(RectTransform), typeof(Button))).GetComponent<Button>();
+             SetField(ui, "titleText", title);
+diff --git a/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs b/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs
+new file mode 100644
+index 00000000..a1b42d9f
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs
+@@ -0,0 +1,372 @@
++using System;
++using System.Collections;
++using System.Linq;
++using System.Reflection;
++using FYP.UA.MatchCore;
++using NUnit.Framework;
++using TMPro;
++using UnityEngine;
++using UnityEngine.EventSystems;
++using UnityEngine.SceneManagement;
++using UnityEngine.TestTools;
++using UnityEngine.UI;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UATutorialOverlayUITests
++    {
++        private GameObject root;
++        private UATutorialOverlayUI overlay;
++        private RectTransform target;
++        private float now;
++
++        [SetUp]
++        public void SetUp()
++        {
++            now = 0;
++            overlay = CreateOverlay(null);
++            root = overlay.gameObject;
++            ((RectTransform)root.transform).sizeDelta = new Vector2(1920, 1080);
++            overlay.ConfigureClock(() => now);
++            var child = new GameObject("Target", typeof(RectTransform));
++            target = (RectTransform)child.transform;
++            target.SetParent(root.transform, false);
++            target.sizeDelta = new Vector2(160, 220);
++            target.anchoredPosition = new Vector2(300, -100);
++        }
++
++        [TearDown] public void TearDown() => UnityEngine.Object.DestroyImmediate(root);
++
++        [UnityTest]
++        public IEnumerator HintAppearsAfterSixSecondsWithoutValidAction()
++        {
++            overlay.Render(View(), target);
++            now = 5.9f;
++            overlay.Tick();
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
++            now = 6;
++            overlay.Tick();
++            Assert.That(Label("Hint").text, Is.EqualTo("Need a hint? Look for the highlighted card."));
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.True);
++            yield return null;
++        }
++
++        [Test]
++        public void ValidActionResetsHintButRepeatedRenderAndWrongClickDoNot()
++        {
++            overlay.Render(View(), target);
++            now = 5;
++            overlay.NotifyValidAction();
++            now = 10.9f;
++            overlay.Render(View(), target);
++            overlay.ShowFeedback("Follow the highlighted step.");
++            overlay.Tick();
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
++            now = 11;
++            overlay.Tick();
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.True);
++            overlay.Render(View(title: "Movement"), target);
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
++        }
++
++        [Test]
++        public void FourBlockersCoverShadeWithoutOverlappingTargetAndRejectClicks()
++        {
++            overlay.Render(View(), target);
++            var blockers = root.GetComponentsInChildren<Button>(true).Where(b => b.name.StartsWith("Blocker", StringComparison.Ordinal)).ToArray();
++            Assert.That(blockers.Length, Is.EqualTo(4));
++            Rect focus = LocalRect(target);
++            float area = 0;
++            foreach (Button blocker in blockers)
++            {
++                Rect rect = LocalRect((RectTransform)blocker.transform);
++                Assert.That(rect.Overlaps(focus), Is.False, blocker.name);
++                area += rect.width * rect.height;
++                blocker.onClick.Invoke();
++                Assert.That(Label("Feedback").text, Is.EqualTo("Follow the highlighted step."));
++            }
++            Assert.That(area, Is.EqualTo(1920 * 1080 - focus.width * focus.height).Within(1));
++            Assert.That(Buttons(), Is.Empty, "Shaded clicks must not expose a battle command control.");
++            Rect border = LocalRect((RectTransform)root.transform.Find("Focus Border"));
++            Assert.That(border.width, Is.EqualTo(focus.width + 16).Within(.1));
++        }
++
++        [Test]
++        public void SystemViewCoversAllBattleInputAndShowsWaitingCopy()
++        {
++            overlay.Render(View(blocked: true), target);
++            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
++            Assert.That(Buttons(), Is.Empty);
++            Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
++            Assert.That(LocalRect((RectTransform)root.transform.Find("Blocker Left")), Is.EqualTo(((RectTransform)root.transform).rect));
++            now = 10;
++            overlay.Tick();
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
++        }
++
++        [Test]
++        public void EscapeTogglesOnlyResumeRestartAndExitAndRoutesEvents()
++        {
++            int resume = 0, restart = 0, exit = 0;
++            overlay.ResumeRequested += () => resume++;
++            overlay.RestartRequested += () => restart++;
++            overlay.ExitRequested += () => exit++;
++            overlay.Render(View(), target);
++            overlay.HandleEscape();
++            Assert.That(overlay.IsBlockingModalVisible, Is.True);
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Resume", "Restart Tutorial", "Exit to Main Menu" }));
++            Button("Restart Tutorial").onClick.Invoke();
++            Button("Exit to Main Menu").onClick.Invoke();
++            Button("Resume").onClick.Invoke();
++            Assert.That(new[] { resume, restart, exit }, Is.EqualTo(new[] { 1, 1, 1 }));
++            Assert.That(overlay.IsBlockingModalVisible, Is.False);
++            overlay.HandleEscape();
++            overlay.HandleEscape();
++            Assert.That(resume, Is.EqualTo(2));
++        }
++
++        [Test]
++        public void RecoveryFatalSummaryAndContinueShowOnlyApprovedButtons()
++        {
++            int retry = 0, again = 0, next = 0;
++            overlay.RetryRequested += () => retry++;
++            overlay.PlayAgainRequested += () => again++;
++            overlay.ContinueRequested += () => next++;
++            overlay.Render(View(recovery: true), null);
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Retry Step", "Restart Tutorial", "Exit to Main Menu" }));
++            Button("Retry Step").onClick.Invoke();
++            overlay.Render(View(title: "Tutorial cannot continue.", blocked: true), null);
++            overlay.HandleEscape();
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Restart Tutorial", "Exit to Main Menu" }));
++            overlay.Render(View(summary: true, blocked: true), null);
++            overlay.HandleEscape();
++            Assert.That(Label("Title").text, Is.EqualTo("Tutorial Complete"));
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu" }));
++            Button("Play Again").onClick.Invoke();
++            overlay.Render(View(next: true, blocked: true), target);
++            Assert.That(Buttons(), Is.EqualTo(new[] { "Continue" }));
++            Button("Continue").onClick.Invoke();
++            Assert.That(new[] { retry, again, next }, Is.EqualTo(new[] { 1, 1, 1 }));
++        }
++
++        [Test]
++        public void RecoveryEscapeSurvivesHostRefreshAndResumeRestoresRecovery()
++        {
++            overlay.Render(View(recovery: true), null);
++            overlay.HandleEscape();
++            overlay.Render(View(recovery: true), null);
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Resume", "Restart Tutorial", "Exit to Main Menu" }));
++            Button("Resume").onClick.Invoke();
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Retry Step", "Restart Tutorial", "Exit to Main Menu" }));
++        }
++
++        [Test]
++        public void ComponentSetsTheExactEnglishControlCopy()
++        {
++            UnityEngine.Object.DestroyImmediate(root);
++            overlay = CreateOverlay(null, true);
++            root = overlay.gameObject;
++            ((RectTransform)root.transform).sizeDelta = new Vector2(1920, 1080);
++            overlay.Render(View(next: true), null);
++            Assert.That(Buttons(), Is.EqualTo(new[] { "Continue" }));
++            overlay.HandleEscape();
++            Assert.That(Buttons(), Is.EquivalentTo(new[] { "Resume", "Restart Tutorial", "Exit to Main Menu" }));
++        }
++
++        [TestCase(1920, 1080)] [TestCase(1600, 900)] [TestCase(1280, 720)]
++        public void CoachStaysInsideSafeBounds(int width, int height)
++        {
++            ((RectTransform)root.transform).sizeDelta = new Vector2(width, height);
++            target.anchoredPosition = new Vector2(width, height);
++            overlay.Render(View(), target);
++            Rect coach = LocalRect((RectTransform)root.transform.Find("Coach Card"));
++            Rect bounds = ((RectTransform)root.transform).rect;
++            Assert.That(coach.xMin, Is.GreaterThanOrEqualTo(bounds.xMin + 24));
++            Assert.That(coach.yMin, Is.GreaterThanOrEqualTo(bounds.yMin + 24));
++            Assert.That(coach.xMax, Is.LessThanOrEqualTo(bounds.xMax - 24));
++            Assert.That(coach.yMax, Is.LessThanOrEqualTo(bounds.yMax - 24));
++        }
++
++        [Test]
++        public void ContinueTargetKeepsCoachStableAndFocusAlignedAcrossRepeatedLayout()
++        {
++            RectTransform button = overlay.ContinueButtonRect;
++            UATutorialViewState view = View(next: true, blocked: true, kind: UATutorialTargetKind.ContinueButton);
++            overlay.Render(view, button);
++            Vector3 position = root.transform.Find("Coach Card").localPosition;
++            for (int i = 0; i < 4; i++)
++            {
++                overlay.Render(view, button);
++                Assert.That(root.transform.Find("Coach Card").localPosition, Is.EqualTo(position));
++                Rect border = LocalRect((RectTransform)root.transform.Find("Focus Border"));
++                Rect focus = LocalRect(button);
++                Assert.That(border.xMin, Is.EqualTo(focus.xMin - 8).Within(.1));
++                Assert.That(border.yMin, Is.EqualTo(focus.yMin - 8).Within(.1));
++            }
++        }
++
++        [Test]
++        public void ResolverUsesSerializedTargetsAndReadOnlyPresentationKeys()
++        {
++            var resolver = root.AddComponent<UATutorialTargetResolver>();
++            var presenter = root.AddComponent<UABattlePresenter>();
++            foreach (var pair in new[] {
++                (UATutorialTargetKind.ContinueButton, "continueButton"), (UATutorialTargetKind.PhaseBar, "phaseBar"),
++                (UATutorialTargetKind.EnergyLine, "energyLine"), (UATutorialTargetKind.FrontLine, "frontLine"),
++                (UATutorialTargetKind.NextPhaseButton, "nextPhaseButton"), (UATutorialTargetKind.OpponentLife, "opponentLife"),
++                (UATutorialTargetKind.PassBlockButton, "passBlockButton") })
++            {
++                typeof(UATutorialTargetResolver).GetField(pair.Item2, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(resolver, target);
++                Assert.That(resolver.Resolve(View(kind: pair.Item1), presenter), Is.SameAs(target));
++            }
++            var visuals = (System.Collections.Generic.Dictionary<string, GameObject>)typeof(UABattlePresenter).GetField("visuals", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(presenter);
++            visuals["instance:p0-c0"] = target.gameObject;
++            Assert.That(resolver.Resolve(View(), presenter), Is.SameAs(target));
++            Assert.That(resolver.Resolve(View(kind: UATutorialTargetKind.LocalFrontCard), presenter), Is.SameAs(target));
++            Assert.That(presenter.TryGetCardRect("p0-c0", out _), Is.False);
++            Assert.That(presenter.TryGetCardRect(null, out _), Is.False);
++            Assert.That(resolver.Resolve(View(kind: UATutorialTargetKind.None), presenter), Is.Null);
++            visuals.Clear();
++            Assert.That(resolver.Resolve(View(), presenter), Is.Null);
++        }
++
++        [Test]
++        public void AnimationLockClosesHoleAndRestoresTheCurrentTarget()
++        {
++            overlay.Render(View(), target);
++            overlay.SetPresentationReady(false);
++            Assert.That(Label("Body").text, Is.EqualTo("Opponent is taking a turn…"));
++            Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.False);
++            now = 7;
++            overlay.Tick();
++            Assert.That(Label("Hint").gameObject.activeSelf, Is.False);
++            overlay.SetPresentationReady(true);
++            Assert.That(Label("Body").text, Is.EqualTo("Play this card to your Energy Line."));
++            Assert.That(root.transform.Find("Focus Border").gameObject.activeSelf, Is.True);
++        }
++
++        [UnityTest]
++        public IEnumerator OwnerRoutesContinuePauseFeedbackPlayAgainAndExitThroughHost()
++        {
++            var resolver = root.AddComponent<UATutorialTargetResolver>();
++            foreach (string name in new[] { "phaseBar", "energyLine", "frontLine", "nextPhaseButton", "opponentLife", "passBlockButton" })
++                Set(resolver, name, target);
++            root.AddComponent<UAInputCommandAdapter>();
++            root.AddComponent<UAEffectSessionPresenter>();
++            root.AddComponent<UABattlePresenter>();
++            var ownerObject = new GameObject("Tutorial owner binding test");
++            Component owner = ownerObject.AddComponent(Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true));
++            ownerObject.GetComponent<MonoBehaviour>().enabled = false;
++            var loads = new System.Collections.Generic.List<string>();
++            Func<EvaRedDeckDefinition> deck = () => (EvaRedDeckDefinition)typeof(UATutorialBootstrapRuntimeOwnerTests)
++                .GetMethod("Deck", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
++            Call(owner, "ConfigureForTests", deck,
++                (Func<CardUsageRestrictionPolicy>)(() => (CardUsageRestrictionPolicy)typeof(UATutorialBootstrapRuntimeOwnerTests)
++                    .GetMethod("Restrictions", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null)),
++                (Action<string>)loads.Add, (Action<MatchState>)(_ => { }));
++            Scene battle = SceneManager.CreateScene("UA Battle Zone");
++            AsyncOperation unload = null;
++            try
++            {
++                Call(owner, "Start");
++                Call(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                var host = (UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner);
++                Assert.That(host, Is.Not.Null);
++                Assert.That(Label("Title").text, Is.EqualTo("Win the Battle"));
++                Button("Continue").onClick.Invoke();
++                Button("Continue").onClick.Invoke();
++                long revision = host.LastSnapshot.Revision;
++                root.transform.Find("Blocker Left").GetComponent<Button>().onClick.Invoke();
++                Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
++                Assert.That(Label("Feedback").text, Is.EqualTo("Follow the highlighted step."));
++                overlay.HandleEscape();
++                Call(owner, "Update");
++                host.SubmitPlayer(new AdvancePhaseCommand());
++                Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
++                Button("Resume").onClick.Invoke();
++                now = 5;
++                host.SubmitPlayer(new AdvancePhaseCommand());
++                Assert.That(host.LastSnapshot.Revision, Is.GreaterThan(revision));
++                now = 6;
++                overlay.Tick();
++                Assert.That(Label("Hint").gameObject.activeSelf, Is.False, "Director advance resets inactivity.");
++                overlay.Render(View(summary: true, blocked: true), null);
++                Button("Play Again").onClick.Invoke();
++                Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone" }));
++                Call(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
++                overlay.HandleEscape();
++                Button("Exit to Main Menu").onClick.Invoke();
++                Assert.That(loads.Last(), Is.EqualTo("UA Main Menu"));
++            }
++            finally
++            {
++                if (ownerObject != null) UnityEngine.Object.DestroyImmediate(ownerObject);
++                unload = SceneManager.UnloadSceneAsync(battle);
++            }
++            yield return unload;
++        }
++
++        private static object Call(Component component, string method, params object[] args) => component.GetType()
++            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Invoke(component, args);
++
++        // The production scene builder owns this hierarchy; tests author a minimal equivalent.
++        internal static UATutorialOverlayUI CreateOverlay(GameObject parent, bool emptyCaptions = false)
++        {
++            var ui = new GameObject("Tutorial Overlay", typeof(RectTransform));
++            ui.SetActive(false);
++            if (parent != null) ui.transform.SetParent(parent.transform, false);
++            var spotlight = ui.AddComponent<UATutorialSpotlight>();
++            var overlay = ui.AddComponent<UATutorialOverlayUI>();
++            RectTransform[] blockers = new[] { "Left", "Right", "Top", "Bottom" }.Select(name =>
++            {
++                var item = new GameObject("Blocker " + name, typeof(RectTransform), typeof(Image), typeof(Button));
++                item.transform.SetParent(ui.transform, false);
++                return (RectTransform)item.transform;
++            }).ToArray();
++            var border = new GameObject("Focus Border", typeof(RectTransform), typeof(Image));
++            border.transform.SetParent(ui.transform, false);
++            border.GetComponent<Image>().raycastTarget = false;
++            Set(spotlight, "blockers", blockers);
++            Set(spotlight, "border", (RectTransform)border.transform);
++            var coach = new GameObject("Coach Card", typeof(RectTransform), typeof(Image));
++            coach.transform.SetParent(ui.transform, false);
++            Set(overlay, "spotlight", spotlight);
++            Set(overlay, "coach", (RectTransform)coach.transform);
++            foreach (string name in new[] { "Progress", "Title", "Body", "Hint", "Feedback" })
++            {
++                var label = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
++                label.transform.SetParent(coach.transform, false);
++                Set(overlay, char.ToLowerInvariant(name[0]) + name.Substring(1), label.GetComponent<TMP_Text>());
++            }
++            string[] fields = { "continueButton", "resume", "retry", "restart", "exit", "playAgain" };
++            string[] captions = { "Continue", "Resume", "Retry Step", "Restart Tutorial", "Exit to Main Menu", "Play Again" };
++            for (int i = 0; i < fields.Length; i++)
++            {
++                var button = new GameObject(captions[i], typeof(RectTransform), typeof(Image), typeof(Button));
++                button.transform.SetParent(coach.transform, false);
++                var label = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI));
++                label.transform.SetParent(button.transform, false);
++                label.GetComponent<TMP_Text>().text = emptyCaptions ? string.Empty : captions[i];
++                Set(overlay, fields[i], button.GetComponent<Button>());
++            }
++            ui.SetActive(true);
++            return overlay;
++        }
++
++        private static void Set(object component, string name, object value) => component.GetType()
++            .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(component, value);
++
++        private TMP_Text Label(string name) => root.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == name);
++        private Button Button(string caption) => root.GetComponentsInChildren<Button>(true).Single(b => b.GetComponentInChildren<TMP_Text>(true)?.text == caption && b.gameObject.activeSelf);
++        private string[] Buttons() => root.GetComponentsInChildren<Button>().Where(b => !b.name.StartsWith("Blocker", StringComparison.Ordinal)).Select(b => b.GetComponentInChildren<TMP_Text>().text).ToArray();
++        private Rect LocalRect(RectTransform rect)
++        {
++            var corners = new Vector3[4];
++            rect.GetWorldCorners(corners);
++            Vector3 min = root.transform.InverseTransformPoint(corners[0]);
++            Vector3 max = root.transform.InverseTransformPoint(corners[2]);
++            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
++        }
++        private static UATutorialViewState View(string title = "AP and Energy", bool blocked = false, bool next = false, bool recovery = false, bool summary = false, UATutorialTargetKind kind = UATutorialTargetKind.HandCard) => new UATutorialViewState(3, 8, title, "Play this card to your Energy Line.", "Need a hint? Look for the highlighted card.", kind, "p0-c0", blocked, next, recovery, false, summary);
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs.meta b/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs.meta
+new file mode 100644
+index 00000000..589c986b
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UATutorialOverlayUITests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 786115ebf19a30e488a332bd4483980c
+\ No newline at end of file

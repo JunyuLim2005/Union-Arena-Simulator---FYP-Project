@@ -1,0 +1,132 @@
+{
+  "EnabledSceneCount": 7,
+  "Scenes": [
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Main Menu.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Settings.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Network Bootstrap.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Online Lobby.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Battle Zone.unity"
+    },
+    {
+      "Enabled": "1",
+      "Path": "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+    }
+  ],
+  "SettingsBuildIndex": 2,
+  "SerializedReferences": [
+    {
+      "Field": "bgmSlider",
+      "FileId": "1185767314",
+      "External": ""
+    },
+    {
+      "Field": "bgmValueText",
+      "FileId": "1717310354",
+      "External": ""
+    },
+    {
+      "Field": "sfxSlider",
+      "FileId": "448972521",
+      "External": ""
+    },
+    {
+      "Field": "sfxValueText",
+      "FileId": "478401993",
+      "External": ""
+    },
+    {
+      "Field": "testSfxButton",
+      "FileId": "1608904555",
+      "External": ""
+    },
+    {
+      "Field": "displayModeDropdown",
+      "FileId": "1907486353",
+      "External": ""
+    },
+    {
+      "Field": "resolutionDropdown",
+      "FileId": "1594333101",
+      "External": ""
+    },
+    {
+      "Field": "backButton",
+      "FileId": "991364986",
+      "External": ""
+    },
+    {
+      "Field": "applyButton",
+      "FileId": "269606900",
+      "External": ""
+    },
+    {
+      "Field": "errorText",
+      "FileId": "2042865077",
+      "External": ""
+    },
+    {
+      "Field": "confirmationOverlay",
+      "FileId": "1817126711",
+      "External": ""
+    },
+    {
+      "Field": "countdownText",
+      "FileId": "1812611017",
+      "External": ""
+    },
+    {
+      "Field": "keepButton",
+      "FileId": "421425865",
+      "External": ""
+    },
+    {
+      "Field": "revertButton",
+      "FileId": "2048491915",
+      "External": ""
+    },
+    {
+      "Field": "battleMusic",
+      "FileId": "8300000",
+      "External": ", guid: 0bf84b32e1e76aa459c624701436eb39, type: 3"
+    },
+    {
+      "Field": "testSfx",
+      "FileId": "8300000",
+      "External": ", guid: ccccd8d818cbddc438bce53bbb3c7dfb, type: 3"
+    },
+    {
+      "Field": "bgmSource",
+      "FileId": "1071208210",
+      "External": ""
+    },
+    {
+      "Field": "sfxSource",
+      "FileId": "1071208209",
+      "External": ""
+    }
+  ],
+  "OverlayInactive": true,
+  "OverlayTopmost": true,
+  "OverlayBlocksRaycasts": true,
+  "AudioClipAndSourceReferencesValid": true,
+  "ApplyInitiallyDisabled": true,
+  "SceneDocuments": 266
+}

@@ -1,0 +1,151 @@
+# Review package: b1cdbacb10837fbfd4ead243ab7c2f387c1c698d..db8a6d0c8f5b74f77a7bfbae473e11b664d7ebe4
+
+## Commits
+db8a6d0c fix: animate raid attacks with top card
+
+## Files changed
+ .../Presentation/UACombatAnimationController.cs    | 21 ++++++--
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 63 ++++++++++++++++++++++
+ 2 files changed, 80 insertions(+), 4 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index 76993858..438ced8f 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -781,30 +781,43 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 proxy.Rect.anchoredPosition = Vector2.LerpUnclamped(
+                     lifted, target, EaseOut(t));
+                 proxy.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
+             });
+             proxy.Rect.gameObject.SetActive(false);
+             if (index + 1 < prepared.Proxies.Count)
+                 yield return new WaitForSecondsRealtime(0.08f);
+         }
+     }
+ 
+-    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
++    private static Graphic ResolveSourceGraphic(GameObject visual)
+     {
+-        if (visual == null)
+-            return null;
+-        Graphic sourceGraphic = visual.GetComponentsInChildren<Graphic>(true)
++        foreach (string name in new[] { "Front", "Image", "Back", "CardBack" })
++        {
++            Transform face = visual.transform.Find(name);
++            Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
++            if (graphic != null && graphic.gameObject.activeInHierarchy)
++                return graphic;
++        }
++
++        return visual.GetComponentsInChildren<Graphic>(true)
+             .Where(graphic => graphic != null &&
+                 graphic.gameObject.activeInHierarchy)
+             .OrderByDescending(graphic =>
+                 graphic is Image image && image.sprite != null)
+             .FirstOrDefault();
++    }
++
++    private UACombatVisualProxy CreateProxy(string key, GameObject visual)
++    {
++        if (visual == null)
++            return null;
++        Graphic sourceGraphic = ResolveSourceGraphic(visual);
+         RectTransform sourceRect = sourceGraphic?.rectTransform ??
+             visual.transform as RectTransform;
+         if (sourceRect == null)
+             return null;
+ 
+         var proxyObject = new GameObject("Combat Proxy " + key,
+             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+             typeof(CanvasGroup));
+         proxyObject.transform.SetParent(overlay, false);
+         RectTransform rect = proxyObject.GetComponent<RectTransform>();
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index 40cdbc37..5767de1c 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -7,20 +7,83 @@ using FYP.UA.MatchCore;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.TestTools;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UACombatAnimationTests
+     {
++        [TestCase(UACombatAnimationCueType.Attack)]
++        [TestCase(UACombatAnimationCueType.Block)]
++        public void RaidCombatProxyUsesTopCardFace(object cueTypeValue)
++        {
++            var cueType = (UACombatAnimationCueType)cueTypeValue;
++            GameObject canvas = new GameObject("raid-proxy-canvas",
++                typeof(RectTransform), typeof(Canvas));
++            GameObject owner = new GameObject("raid-proxy-controller",
++                typeof(RectTransform));
++            GameObject attacker = new GameObject("raid-attacker",
++                typeof(RectTransform));
++            GameObject blocker = new GameObject("blocker",
++                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
++            Texture2D texture = new Texture2D(4, 2);
++            Sprite bodySprite = Sprite.Create(texture,
++                new Rect(0, 0, 2, 2), Vector2.zero);
++            Sprite raidSprite = Sprite.Create(texture,
++                new Rect(2, 0, 2, 2), Vector2.zero);
++            bodySprite.name = "Body Sprite";
++            raidSprite.name = "Raid Sprite";
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                attacker.transform.SetParent(canvas.transform, false);
++                blocker.transform.SetParent(canvas.transform, false);
++                Transform layers = new GameObject("RaidLayers",
++                    typeof(RectTransform)).transform;
++                layers.SetParent(attacker.transform, false);
++                Image body = new GameObject("body", typeof(RectTransform),
++                    typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
++                body.transform.SetParent(layers, false);
++                body.sprite = bodySprite;
++                Image front = new GameObject("Front", typeof(RectTransform),
++                    typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
++                front.transform.SetParent(attacker.transform, false);
++                front.sprite = raidSprite;
++                blocker.GetComponent<Image>().sprite = bodySprite;
++
++                var controller = owner.AddComponent<UACombatAnimationController>();
++                string[] keys = cueType == UACombatAnimationCueType.Block
++                    ? new[] { "instance:raid", "instance:blocker" }
++                    : new[] { "instance:raid" };
++                var cue = new UACombatAnimationCue(cueType,
++                    new PlayerId(0), new PlayerId(1), keys);
++                UACombatPreparedSequence prepared = controller.Prepare(
++                    new[] { cue }, key => key == "instance:raid"
++                        ? attacker : blocker);
++
++                Image proxy = prepared.Cues.Single().Proxies
++                    .Single(item => item.Key == "instance:raid").Image;
++                Assert.That(proxy.sprite, Is.SameAs(raidSprite));
++                Assert.That(proxy.sprite, Is.Not.SameAs(bodySprite));
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++                UnityEngine.Object.DestroyImmediate(bodySprite);
++                UnityEngine.Object.DestroyImmediate(raidSprite);
++                UnityEngine.Object.DestroyImmediate(texture);
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds() =>
+             PlayDrawSequence(true, null, 1);
+ 
+         [UnityTest]
+         public IEnumerator OpponentDrawKeepsDeckBackThroughoutFlight() =>
+             PlayDrawSequence(false, null, 1);
+ 
+         [UnityTest]
+         public IEnumerator TwoDrawsNotifyEachDestinationInOrder() =>

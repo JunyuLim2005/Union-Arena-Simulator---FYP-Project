@@ -1,0 +1,195 @@
+### Task 3: Authoritative Settings Scene Builder and Build Contract
+
+**Files:**
+- Create: `Assets/Script/Editor/UASettingsSceneBuilder.cs`
+- Create: `Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs`
+- Create: `Assets/Scenes/UA/UA Settings.unity`
+- Modify: `Assets/CardContent/Editor/CardContentBuildSceneOrder.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- Modify: `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `ProjectSettings/EditorBuildSettings.asset` through the builder only.
+
+**Interfaces:**
+- Consumes: all `UASettingsUI` serialized field names from Task 2.
+- Produces: `CardContentBuildSceneOrder.SettingsScenePath` and seven-scene exact `Paths` order.
+- Produces: `UASettingsSceneBuilder.Build()` and `BuildTwiceAndValidate()`.
+
+- [ ] **Step 1: Write failing Editor tests for the exact scene contract**
+
+Create `UASettingsSceneBuilderTests.cs` with tests that call `BuildTwiceAndValidate()`, open `CardContentBuildSceneOrder.SettingsScenePath`, and assert:
+
+```csharp
+Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<Canvas>(true)).ToArray(), Has.Length.EqualTo(1));
+Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<EventSystem>(true)).ToArray(), Has.Length.EqualTo(1));
+Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<UASettingsUI>(true)).ToArray(), Has.Length.EqualTo(1));
+Assert.That(controllerState.FindProperty("confirmationOverlay").objectReferenceValue, Is.Not.Null);
+Assert.That(((GameObject)controllerState.FindProperty("confirmationOverlay").objectReferenceValue).activeSelf, Is.False);
+Assert.That(((Image)overlay.GetComponent<Image>()).raycastTarget, Is.True);
+Assert.That(overlay.transform.GetSiblingIndex(), Is.EqualTo(overlay.transform.parent.childCount - 1));
+```
+
+Assert every serialized reference listed in Task 2 is non-null and belongs to the Settings Scene. Assert exactly two Sliders, two TMP_Dropdowns, five Buttons (`Test SFX`, `Back`, `Apply`, `Keep changes`, `Revert`), and two AudioSources. Assert the required copy and options:
+
+```csharp
+string[] required =
+{
+    "Settings", "Audio", "BGM volume", "25%", "SFX volume", "80%",
+    "Test SFX", "Display", "Display mode", "Resolution", "Back", "Apply",
+    "Keep display changes?", "Reverting in 10 seconds.", "Keep changes", "Revert"
+};
+CollectionAssert.IsSubsetOf(required, copy);
+CollectionAssert.AreEqual(new[] { "Windowed", "Borderless" }, mode.options.Select(x => x.text));
+CollectionAssert.AreEqual(new[] { "1280 × 720", "1600 × 900", "1920 × 1080" }, resolution.options.Select(x => x.text));
+```
+
+Assert audio references resolve to `Assets/Audio/UA/Battle/Slow Stride Loop.ogg` and `Assets/Audio/UA/SFX/draw.wav`. Assert `CanvasScaler.referenceResolution == new Vector2(1920,1080)` and Apply starts non-interactable.
+
+- [ ] **Step 2: Update independent build-order tests first and confirm red state**
+
+Change every exact expected array to this single seven-item contract, and rename the Card Content test to `CurrentBuildSettingsContainOnlySevenEnabledScenes` with count 7:
+
+```csharp
+new[]
+{
+    "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+    "Assets/Scenes/UA/UA Main Menu.unity",
+    "Assets/Scenes/UA/UA Settings.unity",
+    "Assets/Scenes/UA/UA Network Bootstrap.unity",
+    "Assets/Scenes/UA/UA Online Lobby.unity",
+    "Assets/Scenes/UA/UA Battle Zone.unity",
+    "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+}
+```
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: failure because `SettingsScenePath`, the generated scene, and builder do not exist yet.
+
+- [ ] **Step 3: Add Settings to the shared scene order**
+
+In `CardContentBuildSceneOrder.cs`, add:
+
+```csharp
+public const string SettingsScenePath =
+    "Assets/Scenes/UA/UA Settings.unity";
+```
+
+Insert it immediately after `MainMenuScenePath` in `ScenePaths`. Do not reorder any other scene.
+
+- [ ] **Step 4: Implement the deterministic Bootstrap-style builder**
+
+Create `UASettingsSceneBuilder` in `FYP.UA.Editor` with menu item `FYP/UA/Build Settings Scene`. `Build()` must always create a new empty scene, create objects in one stable order, save to `SettingsScenePath`, write all `CardContentBuildSceneOrder.Paths` to enabled `EditorBuildSettingsScene` entries, save/refresh assets, and reopen the Settings scene.
+
+Use the existing palette verbatim:
+
+```csharp
+private static readonly Color Background = Hex("#090D16");
+private static readonly Color Panel = Hex("#101827");
+private static readonly Color Control = Hex("#172033");
+private static readonly Color Accent = Hex("#C93636");
+private static readonly Color PrimaryText = Hex("#F8FAFC");
+private static readonly Color SecondaryText = Hex("#94A3B8");
+```
+
+Build this exact hierarchy/layout on a 1920×1080 reference Canvas:
+
+```text
+Canvas (UASettingsUI, GraphicRaycaster, CanvasScaler)
+└── Background (stretch full screen)
+    └── Settings card (1180×860)
+        ├── Title: Settings
+        ├── Audio title: Audio
+        ├── BGM volume label / BGM slider / BGM value
+        ├── SFX volume label / SFX slider / SFX value / Test SFX
+        ├── Display title: Display
+        ├── Display mode label / Display mode dropdown
+        ├── Resolution label / Resolution dropdown
+        ├── Error (empty)
+        ├── Back
+        └── Apply (initially non-interactable)
+└── Display confirmation overlay (stretch full screen, initially inactive, last sibling)
+    └── Modal (680×340)
+        ├── Keep display changes?
+        ├── Reverting in 10 seconds.
+        ├── Keep changes
+        └── Revert
+EventSystem (StandaloneInputModule)
+```
+
+Create sliders with `DefaultControls.CreateSlider`, set min/max to `0/1`, wholeNumbers false, initial values `0.25/0.80`, and recolor Background/Fill/Handle children. Create TMP dropdowns with `TMP_DefaultControls.CreateDropdown`, apply `SimHei SDF.asset` to every child TMP label, clear default options, add the exact options, and select Borderless/1920×1080. Use legacy Text with `SimHei.ttf` for static labels/buttons to match existing builders.
+
+Create two AudioSources on the Canvas, with `playOnAwake=false`, BGM `loop=true`, SFX `loop=false`, `spatialBlend=0`; bind the existing BGM and `draw.wav` clips plus both sources to `UASettingsUI` using `SerializedObject.FindProperty(...).objectReferenceValue`. Throw `InvalidOperationException` if either font or clip is missing.
+
+`BuildTwiceAndValidate()` must call `Build()`, read the scene bytes, call `Build()` again, compare bytes with `SequenceEqual`, verify the seven enabled build paths exactly, and call `UANetworkBuildVerifier.ValidateSettingsRoots(...)`. This method is the CI/editor entry point.
+
+- [ ] **Step 5: Extend the production verifier to cover Settings**
+
+In `ValidateBuildSettingsAndScenes`, change “six required enabled scenes” to “seven required enabled scenes” and call `ValidateSettingsScene()` after `ValidateMainMenuScene()`. Add:
+
+```csharp
+private static void ValidateSettingsScene()
+{
+    Scene scene = OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+    ValidateSettingsRoots(scene.GetRootGameObjects());
+}
+
+internal static void ValidateSettingsRoots(GameObject[] roots)
+{
+    ValidateRequiredComponentCounts(new Dictionary<string, int>
+    {
+        [nameof(UASettingsUI)] = Count<UASettingsUI>(roots),
+        [nameof(Canvas)] = Count<Canvas>(roots),
+        [nameof(EventSystem)] = Count<EventSystem>(roots)
+    }, "Settings scene");
+    if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 2 ||
+        Count<AudioSource>(roots) != 2)
+        throw new InvalidOperationException(
+            "Settings scene requires exactly two sliders, dropdowns and audio sources.");
+    UASettingsUI ui = FindSingle<UASettingsUI>(roots);
+    var references = new Dictionary<string, bool>();
+    AddSerializedReferences(references, ui,
+        "bgmSlider", "bgmValueText", "sfxSlider", "sfxValueText",
+        "testSfxButton", "displayModeDropdown", "resolutionDropdown",
+        "backButton", "applyButton", "errorText", "confirmationOverlay",
+        "countdownText", "keepButton", "revertButton", "battleMusic",
+        "testSfx", "bgmSource", "sfxSource");
+    ValidateSerializedReferences(references, "Settings scene");
+    GameObject overlay = (GameObject)ReadObjectReference(ui, "confirmationOverlay");
+    if (overlay.activeSelf || overlay.GetComponent<Image>()?.raycastTarget != true ||
+        overlay.transform.GetSiblingIndex() != overlay.transform.parent.childCount - 1)
+        throw new InvalidOperationException(
+            "Settings confirmation overlay must be inactive, topmost and raycast-blocking.");
+}
+```
+
+The separate count guard is required because `ValidateRequiredComponentCounts` intentionally enforces exactly one for every dictionary entry.
+
+- [ ] **Step 6: Generate the scene, run Editor tests, and commit**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UASettingsSceneBuilder.BuildTwiceAndValidate'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: builder reports repeat-build validation passed; EditMode and Networking PlayMode report zero failures. Inspect `git diff -- ProjectSettings/EditorBuildSettings.asset` and confirm it contains exactly the seven scene GUID entries in required order.
+
+Commit only Task 3 sources, tests, generated scene/meta, exact-order updates, verifier updates, and EditorBuildSettings:
+
+```powershell
+git add -- 'Assets/Script/Editor/UASettingsSceneBuilder.cs' 'Assets/Script/Editor/UASettingsSceneBuilder.cs.meta' 'Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UASettingsSceneBuilderTests.cs.meta' 'Assets/Scenes/UA/UA Settings.unity' 'Assets/Scenes/UA/UA Settings.unity.meta' 'Assets/CardContent/Editor/CardContentBuildSceneOrder.cs' 'Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/Tests/PlayMode/UANetworkBootstrapTests.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'ProjectSettings/EditorBuildSettings.asset'
+git commit -m "feat: build settings scene"
+```
+
+---
+

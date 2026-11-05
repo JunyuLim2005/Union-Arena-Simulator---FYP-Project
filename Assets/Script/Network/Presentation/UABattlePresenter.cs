@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using FYP.CardContent;
 using FYP.UA.MatchCore;
 using TMPro;
@@ -70,6 +71,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private UnityEngine.Object eventLogText;
     [SerializeField] private Button passBlockButton;
     [SerializeField] private Button apDrawCardButton;
+    [SerializeField] private UAMatchResultDialog matchResultDialog;
 
     [Header("Authoritative Public Zones")]
     [SerializeField] private MonoBehaviour localZonePanelProvider;
@@ -131,6 +133,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         retirementCuePreviews = new();
     private bool restoreAnimationPanelsOnEnable;
     private bool animationInteractionDeferred;
+    private Func<Task> returnToLobby;
 
     [NonSerialized] internal IUACardDefinitionArtResolver
         definitionArtResolver;
@@ -141,9 +144,25 @@ public sealed class UABattlePresenter : MonoBehaviour
     public bool IsReadOnlyInspectionMode => collapsedPanel != null &&
         collapsedPanel.IsOpen && collapsedPanel.IsCollapsed;
 
-    internal bool AllowsInteraction => isActiveAndEnabled &&
+    public bool AllowsInteraction => isActiveAndEnabled &&
         !recoveryInProgress && !animationInteractionDeferred &&
-        !IsReadOnlyInspectionMode;
+        !IsReadOnlyInspectionMode &&
+        (latestAcceptedSnapshot == null ||
+         latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
+
+    public bool AllowsTutorialInteraction => AllowsInteraction &&
+        !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
+
+    public bool TryGetCardRect(string presentationKey, out RectTransform rect)
+    {
+        rect = null;
+        if (string.IsNullOrWhiteSpace(presentationKey) ||
+            !visuals.TryGetValue(presentationKey, out GameObject visual) ||
+            visual == null)
+            return false;
+        rect = visual.transform as RectTransform;
+        return rect != null;
+    }
 
     private void Awake()
     {
@@ -174,6 +193,9 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
+        returnToLobby = null;
         UnsubscribePanelEvents();
         ClearReadOnlyInspection();
         ClearDeferredReturnToDeck();
@@ -186,7 +208,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredBlockSequence = null;
         RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         if (wiredPassBlockButton != null)
             wiredPassBlockButton.onClick.RemoveListener(HandlePassBlock);
         if (wiredInputAdapter != null)
@@ -209,6 +231,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
         bool restoreInputOnEnable = inputWasEnabledBeforeCollapse ||
             restoreInputAfterInspection;
         UnsubscribePanelEvents();
@@ -227,7 +251,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         deferredBlockSequence = null;
         RestoreAllEntryFaces();
         combatAnimation?.CancelAll();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         effectSessionPresenter?.ApplySnapshot(null, new PlayerId(localPlayerSeat));
         ResetConfirmationPanelsForLifecycle();
         restoreInputAfterInspection = restoreInputOnEnable;
@@ -325,7 +349,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private void ClearReadOnlyInspection()
     {
         readOnlyInspector?.Close();
-        fieldActionMenu?.Hide();
+        if (fieldActionMenu != null) fieldActionMenu.Hide();
         UACollapsiblePanel oldPanel = collapsedPanel;
         collapsedPanel = null;
         inputWasEnabledBeforeCollapse = false;
@@ -412,6 +436,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         ConfigureCombatAnimation();
     }
 
+    public void ConfigureReturnToLobby(Func<Task> action) =>
+        returnToLobby = action;
+
     public void BeginRecovery()
     {
         ClearReadOnlyInspection();
@@ -477,6 +504,9 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (!recovery && snapshot.Revision <= snapshotRevision ||
             recovery && snapshot.Revision < snapshotRevision)
             return;
+        bool terminal = IsTerminal(snapshot);
+        if (terminal)
+            LockTerminalInteraction();
         bool canPrepareReturnToDeck = !recovery && !recoveryInProgress &&
             isActiveAndEnabled;
         if (!isActiveAndEnabled)
@@ -686,20 +716,23 @@ public sealed class UABattlePresenter : MonoBehaviour
             UpdateExtraDrawDialog(snapshot);
         if (!recovery)
             effectSessionPresenter?.ApplySnapshot(
-                deferAnyPanel || !isActiveAndEnabled
+                terminal || deferAnyPanel || !isActiveAndEnabled
                     ? null : snapshot.PendingEffectSession,
                 new PlayerId(localPlayerSeat), snapshot);
         bool canPlayCardSounds = latestAcceptedSnapshot != null &&
             !recovery && !recoveryInProgress;
         latestAcceptedSnapshot = snapshot;
+        if (!HasDeferredAnimations())
+            PresentMatchResult(snapshot);
         PlayPendingCardSounds(snapshot.Revision, canPlayCardSounds);
         if (recovery)
         {
-            effectSessionPresenter?.SetInteractionEnabled(isActiveAndEnabled);
+            bool interactionEnabled = isActiveAndEnabled && !terminal;
+            effectSessionPresenter?.SetInteractionEnabled(interactionEnabled);
             effectSessionPresenter?.ApplyRecoverySnapshot(
-                isActiveAndEnabled ? snapshot.PendingEffectSession : null,
+                interactionEnabled ? snapshot.PendingEffectSession : null,
                 new PlayerId(localPlayerSeat), snapshot);
-            inputAdapter?.SetInputEnabled(isActiveAndEnabled);
+            inputAdapter?.SetInputEnabled(interactionEnabled);
         }
         if (deferredReturnToDeckSequence == null)
             UpdateZonePanels(snapshot);
@@ -758,6 +791,37 @@ public sealed class UABattlePresenter : MonoBehaviour
                     hiddenEntries, hiddenDrawCards);
             }
         }
+    }
+
+    private static bool IsTerminal(PlayerSnapshot snapshot) =>
+        snapshot != null && snapshot.Outcome != MatchOutcome.InProgress;
+
+    private void LockTerminalInteraction()
+    {
+        inputAdapter?.SetInputEnabled(false);
+        effectSessionPresenter?.SetInteractionEnabled(false);
+        effectSessionPresenter?.ApplySnapshot(null,
+            new PlayerId(localPlayerSeat));
+        fieldActionMenu?.Hide();
+        ClearActionableOutlines();
+        ResetConfirmationPanelsForLifecycle();
+    }
+
+    private void PresentMatchResult(PlayerSnapshot snapshot)
+    {
+        if (!IsTerminal(snapshot) || matchResultDialog == null)
+            return;
+        LockTerminalInteraction();
+        if (!snapshot.WinnerPlayer.HasValue)
+        {
+            Debug.LogError(
+                "[UABattlePresenter] Terminal snapshot has no winner.");
+            return;
+        }
+        UAMatchResultKind result = snapshot.WinnerPlayer.Value.Value ==
+            localPlayerSeat ? UAMatchResultKind.Victory :
+            UAMatchResultKind.Defeat;
+        matchResultDialog.Show(snapshot.MatchId, result, returnToLobby);
     }
 
     private static bool IsLifeTriggerFlow(PlayerSnapshot snapshot)
@@ -1217,6 +1281,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         if (recoveryInProgress || !isActiveAndEnabled ||
             latestAcceptedSnapshot == null || HasDeferredAnimations())
             return;
+        if (IsTerminal(latestAcceptedSnapshot))
+        {
+            animationInteractionDeferred = false;
+            restoreAnimationPanelsOnEnable = false;
+            PresentMatchResult(latestAcceptedSnapshot);
+            return;
+        }
         if (animationInteractionDeferred || restoreAnimationPanelsOnEnable)
         {
             animationInteractionDeferred = false;
@@ -1343,6 +1414,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void ResetForNewMatch()
     {
+        if (matchResultDialog != null)
+            matchResultDialog.HideForLifecycle();
         ClearReadOnlyInspection();
         pendingPlayCardSounds.Clear();
         battleAudio?.ResetPresentation();

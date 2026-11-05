@@ -1,0 +1,41 @@
+# Mulligan modal final review coverage fix
+
+## Status and commit
+
+- Status: Test-only coverage change committed; Networking PlayMode execution blocked by Unity licensing before test discovery. No pass claim.
+- Commit: `8d366ef30c8fb8db0ec7055259dc5c1a24195feb` (`test: cover refreshed viewer dismissal lifecycle`).
+- Commit scope: only `Assets/Tests/PlayMode/UABattlePresenterTests.cs` (31 insertions, 1 deletion). The pre-existing `.superpowers/sdd/progress.md` modification was left untouched.
+
+## Exact test edits
+
+1. `AuthoritativeSelectionReplacesViewerAndWaitsForServerClose`: bind the modal's real Cancel listener by invoking `Awake` after fixture button assignment. Track the cancel callback. After the non-cancellable (`allowCancel: false`) request replaces the Graveyard viewer, invoke `cancel.onClick` and assert the modal stays active, no cancel callback runs, and no confirmation is submitted. The existing title, option, confirmation, server-close assertions remain.
+2. `OpenGraveyardRefreshesActionabilityBeforeConfirmation`: bind the same real Cancel listener in the existing modal helper fixture. Preserve the existing actionable -> actionable with a different card -> read-only -> actionable refresh and confirmation assertions. Then invoke Cancel, assert the modal is inactive and `CurrentViewerKey` is null, apply a later actionable `IUAAuthoritativeZonePanelView` snapshot, yield a frame, and assert it remains inactive with a null viewer key. No production code or new helper was added.
+
+## Verification commands and output
+
+The requested assembly was invoked once:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+It produced no stdout, exited `1` after its Unity child was stopped, and produced no `TestResults-PlayMode.xml`. The log at `Logs/UnityTests-PlayMode-20260928T040419399Z.log` reports `Connection to channel LicenseClient-Inori refused`, `Timed-out after 60.00s`, `Licensing initialization failed after 74.81s`, and a later refused reconnect. The single project Unity process (PID 8392, started 2026-09-28 12:04:19 local) was terminated as directed after the licensing refusal; no test case ran. The runner removed the previously tracked results XML at startup, so it was restored from HEAD afterward. The final cancel-callback sentinel assertion was added after this blocked run and has no compilation or runtime verification.
+
+```text
+git diff --check             -> exit 0, no output
+git diff --cached --check    -> exit 0, no output (before commit)
+git diff --check HEAD^ HEAD  -> exit 0, no output (after commit)
+git show --stat --oneline HEAD
+8d366ef3 test: cover refreshed viewer dismissal lifecycle
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs | 32 ++++++++++++++++++++++++-
+ 1 file changed, 31 insertions(+), 1 deletion(-)
+git status --short
+ M .superpowers/sdd/progress.md
+```
+
+## Self-review and concerns
+
+- The mandatory request's fifth constructor argument is `allowCancel: false`. Invoking the bound button event is a useful guard check: without the `AllowCancel` return in `Cancel`, the tracked cancel callback would run, even if the modal happened to remain visible.
+- The Graveyard test exercises both the authoritative selection viewer and the read-only definition viewer during refresh. Its later snapshot contains a newly actionable card, so an accidental reopen on `Apply` would be observable.
+- `Awake` is explicitly rerun only because these test fixtures assign serialized button fields after `AddComponent` triggers Unity's initial `Awake`; this is the existing fixture pattern in `SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked`.
+- The changed test source has not been compiled or executed in this run because Unity licensing failed before discovery. Rerun the exact assembly command when the Licensing Client is available.

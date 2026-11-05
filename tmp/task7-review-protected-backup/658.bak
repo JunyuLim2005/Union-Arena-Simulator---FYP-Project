@@ -1,0 +1,49 @@
+# Animation Task 1 Report
+
+## Implementation
+
+- Removed the planner cue emitted when a new pending attack is declared.
+- When Life cards are removed, the planner now adds `Attack` before `LifeDamage` only when the attack has no resolved or declared blocker.
+- Updated planner and presenter PlayMode coverage for attack declaration, unblocked Life damage, blocked Life damage, and the presenter animation timing.
+
+## RED
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+The first runner attempt was blocked during Unity Licensing initialization; it did not reach tests. After the Unity Licensing Client was available, the corrected test run completed with 437 total, 434 passed, and 3 failed. The relevant failures were expected:
+
+- `AttackDeclarationWaitsForBlockDecision`: `Expected: <empty>` because the old planner returned an Attack cue.
+- `UnblockedLifeDamageQueuesAttackBeforeLifeDamage`: expected two cue types, actual one (`LifeDamage`).
+- `RemovedDefendingLifeProducesLifeDamageCue`: expected two cue types, actual one (`LifeDamage`), confirming the existing damage test also needed the new order.
+
+The blocker-path test passed, confirming that a declared blocker did not cause an unblocked Attack cue.
+
+## GREEN
+
+Command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Result: `Unity PlayMode tests passed: 437`.
+
+## Changed files
+
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+## Self-check
+
+- `git diff --check` passed.
+- Restored the test runner's overwritten `TestResults-PlayMode.xml` from the index after each run.
+- Left the pre-existing `.plastic/plastic.changes`, `.plastic/plastic.wktree`, and `.superpowers/sdd/progress.md` changes untouched and unstaged.
+- Commit: `6c0e3db3` (`fix: animate only resolved unblocked attacks`).
+
+## Concerns
+
+Unity's batch-mode test runner initially could not handshake with the Licensing Client in the sandbox. Running the same requested command with host access allowed the test suite to execute; no task behavior concerns remain.

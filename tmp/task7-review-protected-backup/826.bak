@@ -1,0 +1,200 @@
+### Task 1: Online 资料契约与输入边界
+
+**Files:**
+- Create: `Assets/Script/Network/Online/UAOnlineModels.cs`
+- Create: `Assets/Script/Network/Online/IUAOnlinePlatform.cs`
+- Create: `Assets/Script/Network/Online/FYP.UA.Online.asmdef`
+- Create: `Assets/Tests/PlayMode/UAOnlineModelsTests.cs`
+- Modify: `Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef`
+
+**Interfaces:**
+- Consumes: `CancellationToken`、`Task`。
+- Produces: `UAOnlineCompatibility`、`UAOnlineRoomInfo`、`UAOnlineMembership`、状态/错误 enums、`UAOnlineInput.TryNormalizeName` 与 `IUAOnlinePlatform`。
+
+- [ ] **Step 1: 写失败测试**
+
+```csharp
+[TestCase("  EVA-01  ", 32, "EVA-01")]
+[TestCase("玩家-1234", 20, "玩家-1234")]
+public void NameValidationTrimsValidPlainText(
+    string source, int maximum, string expected)
+{
+    Assert.That(UAOnlineInput.TryNormalizeName(source, maximum,
+        out string normalized), Is.True);
+    Assert.That(normalized, Is.EqualTo(expected));
+}
+
+[TestCase("")]
+[TestCase("<b>room</b>")]
+[TestCase("line\nbreak")]
+public void NameValidationRejectsEmptyRichTextAndControls(string source)
+{
+    Assert.That(UAOnlineInput.TryNormalizeName(source, 32, out _), Is.False);
+}
+
+[Test]
+public void CompatibilityKeyIsStableAndEveryFieldParticipates()
+{
+    var value = new UAOnlineCompatibility(
+        "1.0.0", 1, "rules-jp-1", "cards-2026-10");
+    Assert.That(value.Key,
+        Is.EqualTo("1.0.0|1|rules-jp-1|cards-2026-10"));
+    Assert.That(value.IsCompatibleWith(new UAOnlineCompatibility(
+        "1.0.0", 2, "rules-jp-1", "cards-2026-10")), Is.False);
+}
+
+[Test]
+public void RoomIsJoinableOnlyWhileCompatibleWaitingAndNotFull()
+{
+    var compatibility = new UAOnlineCompatibility(
+        "1.0.0", 1, "rules-jp-1", "cards-2026-10");
+    var room = new UAOnlineRoomInfo("id", "Room", "Host", 1, 2,
+        UAOnlineRoomStatus.WaitingForPlayer, "asia", compatibility,
+        DateTimeOffset.UnixEpoch);
+    Assert.That(room.CanJoin(compatibility), Is.True);
+    Assert.That(new UAOnlineRoomInfo("id", "Room", "Host", 2, 2,
+        UAOnlineRoomStatus.WaitingForPlayer, "asia", compatibility,
+        DateTimeOffset.UnixEpoch).CanJoin(compatibility), Is.False);
+}
+```
+
+- [ ] **Step 2: 运行并确认 RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: 编译失败，包含 `UAOnlineCompatibility` 或 `UAOnlineInput` 不存在。
+
+- [ ] **Step 3: 实作最小完整契约**
+
+```csharp
+public enum UAOnlineSessionState
+{
+    Uninitialized, Initializing, Browsing, Creating, Joining,
+    InRoom, Reconnecting, Leaving
+}
+
+public enum UAOnlineRoomStatus
+{
+    Creating, WaitingForPlayer, ValidatingDecks,
+    WaitingForReady, InMatch, Closing
+}
+
+public enum UAOnlineErrorCode
+{
+    InitializationFailed, SignInFailed, QueryFailed, RoomClosed,
+    RoomFull, IncompatibleVersion, RelayFailed, ConnectionFailed,
+    Timeout, HostLeft, ServiceUnavailable, InvalidInput
+}
+
+public sealed class UAOnlineCompatibility
+{
+    public UAOnlineCompatibility(string buildVersion,
+        int networkProtocolVersion, string rulesVersion,
+        string cardCatalogVersion);
+    public string BuildVersion { get; }
+    public int NetworkProtocolVersion { get; }
+    public string RulesVersion { get; }
+    public string CardCatalogVersion { get; }
+    public string Key { get; }
+    public bool IsCompatibleWith(UAOnlineCompatibility other);
+}
+
+public sealed class UAOnlineRoomInfo
+{
+    public UAOnlineRoomInfo(string id, string name, string hostName,
+        int playerCount, int maxPlayers, UAOnlineRoomStatus status,
+        string region, UAOnlineCompatibility compatibility,
+        DateTimeOffset created);
+    public string Id { get; }
+    public string Name { get; }
+    public string HostName { get; }
+    public int PlayerCount { get; }
+    public int MaxPlayers { get; }
+    public UAOnlineRoomStatus Status { get; }
+    public string Region { get; }
+    public UAOnlineCompatibility Compatibility { get; }
+    public DateTimeOffset Created { get; }
+    public bool CanJoin(UAOnlineCompatibility local);
+}
+
+public sealed class UAOnlineMembership
+{
+    public UAOnlineMembership(UAOnlineRoomInfo room, bool isHost);
+    public UAOnlineRoomInfo Room { get; }
+    public bool IsHost { get; }
+}
+
+public sealed class UAOnlineException : Exception
+{
+    public UAOnlineException(UAOnlineErrorCode code, string message,
+        Exception innerException = null);
+    public UAOnlineErrorCode Code { get; }
+}
+
+public static class UAOnlineInput
+{
+    public static bool TryNormalizeName(
+        string value, int maximumLength, out string normalized);
+}
+```
+
+`TryNormalizeName` 固定执行 `Trim()`、长度、`char.IsControl`、`<`、`>` 检查。`Key` 以四字段和 `|` 固定顺序组成，不使用 locale 格式。
+
+由于既有 `FYP.UA.Networking.asmdef` 位于 `Transport` 子目录，不能覆盖同层的 `Online`，新增：
+
+```json
+{
+  "name": "FYP.UA.Online",
+  "rootNamespace": "FYP.UA.Networking",
+  "references": [
+    "FYP.UA.MatchCore",
+    "FYP.UA.Networking"
+  ],
+  "autoReferenced": true
+}
+```
+
+测试 asmdef 增加 `FYP.UA.Online`。`IUAOnlinePlatform` 虽是 Online 模块的概念内部端口，但因跨 asmdef 注入必须使用 public C# 可见性；UI 仍不得直接调用它。`UAOnlineMembership` 同样为 public immutable type。完整签名：
+
+```csharp
+public interface IUAOnlinePlatform
+{
+    event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+    bool HasActiveSession { get; }
+    bool IsHost { get; }
+    string ActiveSessionId { get; }
+    Task InitializeAsync(string environmentName, string displayName,
+        CancellationToken token);
+    Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
+        UAOnlineCompatibility compatibility, CancellationToken token);
+    Task<UAOnlineMembership> CreateRoomAsync(string roomName,
+        string displayName, UAOnlineCompatibility compatibility,
+        CancellationToken token);
+    Task<UAOnlineMembership> JoinRoomAsync(string roomId,
+        string displayName, UAOnlineCompatibility compatibility,
+        CancellationToken token);
+    Task<UAOnlineMembership> ReconnectAsync(
+        string roomId, CancellationToken token);
+    Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
+        bool isLocked, CancellationToken token);
+    Task LeaveAsync(CancellationToken token);
+}
+```
+
+- [ ] **Step 4: 运行 GREEN**
+
+Run: 同 Step 2。
+
+Expected: `UAOnlineModelsTests` 全部 PASS，既有 Networking tests 不退化。
+
+- [ ] **Step 5: 提交**
+
+```powershell
+git add -- 'Assets/Script/Network/Online/UAOnlineModels.cs' 'Assets/Script/Network/Online/IUAOnlinePlatform.cs' 'Assets/Script/Network/Online/FYP.UA.Online.asmdef' 'Assets/Tests/PlayMode/UAOnlineModelsTests.cs' 'Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef'
+git commit -m "feat: define online room contracts"
+```
+

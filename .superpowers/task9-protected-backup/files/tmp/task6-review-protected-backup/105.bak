@@ -1,0 +1,106 @@
+# Double Block Task 1 report
+
+Status: DONE_WITH_CONCERNS
+
+## Scope and implementation
+
+Implemented only the authoritative `BlockDeclared` event → Presenter → Planner blocker identity chain described in `double-block-task-1-brief.md`.
+
+- `MatchCommandProcessor.CreateEvents` now emits `DeclareBlockCommand.BlockerInstanceId` as the `BlockDeclared` payload.
+- `UACombatAnimationPlanner.Build(previous, current, string declaredBlockerId = null)` preserves existing two-argument behavior. After the original AttackStep gate, an explicit event ID is preferred only when present in the previous defender front line. Invalid IDs fall through to the existing pending-attack/orientation/outside inference.
+- `UABattlePresenter` records accepted BlockDeclared revision/payload, supplies the ID only for a matching snapshot revision, consumes the cache once that revision is reached/passed, and clears it during recovery and new-match reset. It does not parse `acceptedEventLines`.
+- The snapshot-indistinguishability evidence remains for both viewer seats; new assertions show explicit identity creates the correct Block cue without marking the survivor defeated.
+- Presenter tests cover matching revision and stale revision. The matching test cleans up with `CancelAll()` in a finally block.
+- No Task 2 rotation or slot-locking behavior was implemented.
+
+## Files
+
+1. `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs`
+2. `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+3. `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+4. `Assets/Tests/EditMode/AttackResolutionTests.cs`
+5. `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+6. `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+Commit: `01bfc647` — `fix: identify double block animations`.
+
+## RED evidence
+
+Commands (same prescribed commands, run outside the sandbox after licensing failed inside it):
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Initial sandbox EditMode attempt stopped before compilation/test discovery. Log `Logs/UnityTests-EditMode-20261006T075251549Z.log` reports `Channel LicenseClient-Inori doesn't exist`, `SUCCEEDED(hr)` / `ERROR_SUCCESS` assertions, and `Licensing initialization failed after 74.81s`. Only this agent's launched editor process was stopped; the log is preserved. A safe `require_escalated` retry allowed licensing and compilation to proceed.
+
+With tests added and the original two-argument production signature, both prescribed runs produced the expected compile failure:
+
+```text
+Assets\Tests\PlayMode\UACombatAnimationTests.cs(421,18): error CS1501:
+No overload for method 'Build' takes 3 arguments
+```
+
+Logs: `Logs/UnityTests-EditMode-20261006T075420490Z.log`, `Logs/UnityTests-PlayMode-20261006T075503445Z.log`.
+
+Then only the optional third parameter was added; no blocker identity behavior was implemented. Both commands were rerun.
+
+EditMode RED: 486 total, 483 passed, 3 failed. The new event test failed as expected:
+
+```text
+BlockDeclaredEventCarriesBlockerInstanceId
+Expected: "block-event-id-blocker"
+But was:  "block"
+```
+
+The other two failures were pre-existing scene-copy checks, described below. Log: `Logs/UnityTests-EditMode-20261006T075547284Z.log`; preserved XML: `Logs/DoubleBlockTask1-RED-EditMode.xml`.
+
+PlayMode RED: 509 total, 506 passed, 3 failed:
+
+```text
+MatchingBlockEventDrivesOtherwiseInvisibleBlockCue:
+System.NullReferenceException (no prepared sequence)
+SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots(0):
+System.InvalidOperationException : Sequence contains no elements
+SurvivingFirstDoubleBlockHasIndistinguishablePublicSnapshots(1):
+System.InvalidOperationException : Sequence contains no elements
+```
+
+This confirmed the original planner could not produce the first Double Block cue. The stale-event test passed. Log: `Logs/UnityTests-PlayMode-20261006T075639151Z.log`; preserved XML: `Logs/DoubleBlockTask1-RED-PlayMode.xml`.
+
+Only after observing these failures was the minimal production behavior implemented.
+
+## GREEN evidence
+
+The same two prescribed commands were rerun outside the sandbox.
+
+EditMode: all 448 `FYP.UA.MatchCore.Tests.*` cases passed, including the new event payload test. Full named assembly result: 486 total, 484 passed, 2 failed; both failures are the same unrelated scene-copy checks present in RED. The command exits 1 because of those two failures. Log: `Logs/UnityTests-EditMode-20261006T075913332Z.log`; XML: `Logs/DoubleBlockTask1-GREEN-EditMode.xml`.
+
+PlayMode: command exit 0, full Networking assembly 509/509 passed, 0 failures. Output:
+
+```text
+Unity PlayMode tests passed: 509
+```
+
+Log: `Logs/UnityTests-PlayMode-20261006T080017019Z.log`; XML: `Logs/DoubleBlockTask1-GREEN-PlayMode.xml`.
+
+## Self-review and preservation
+
+- Reviewed all six diffs against the brief. Public blocker IDs originate from accepted authoritative commands; event revision gating remains behind existing event deduplication.
+- The original AttackStep gate remains before explicit-ID selection, and invalid IDs cannot create nonexistent visual keys.
+- Existing default Planner calls retain their original inference; recovery and match reset discard cached identities.
+- `git diff --check -- <the six task files>` passed. Global `git diff --check` reports an existing blank line at EOF in the protected `.superpowers/sdd/task-2-brief.md`; that file was not changed.
+- Commit scope is restricted to the six files above. Existing `.superpowers/sdd` modifications were neither changed nor staged.
+- `TestResults-EditMode.xml` was restored to its unchanged tracked pre-task state after preserving RED/GREEN evidence under Logs.
+- `TestResults-PlayMode.xml` was restored from a task-start backup; both SHA-256 values are `12E5E87853B31FAC25456EF9D07A38202B0BAFB0F9FFE04FF85A0C5EE5648B20`.
+- Unity's temporary test scene was removed by the test runner on exit. No `Assets/AddressableAssetsData/link.xml*` existed at task start or was retained. No D-drive card/archive artifacts were touched.
+
+## Issues / concerns
+
+The complete EditMode assembly cannot be called green because these two unchanged tests fail before and after Task 1:
+
+1. `UAEnglishUiAuditTests.EveryActualSceneOwnedUiStringUsesSentenceCase`: `Assets/Scenes/UA/UA Battle Zone.unity` contains `Your Energy: `.
+2. `UAEnglishUiAuditTests.FixedSceneOwnedCopyExistsInSentenceCase("Assets/Scenes/UA/UA Battle Zone.unity","Opponent AP 0/0")`: required scene text is absent.
+
+Task 1 does not authorize scene edits, so these were left for the parent to assess. Licensing blocked only the initial sandbox run; outside-sandbox runs supplied actual RED and GREEN evidence. No test pass claim is based on the prior 507-test baseline.

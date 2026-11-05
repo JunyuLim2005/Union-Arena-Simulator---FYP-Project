@@ -1,0 +1,75 @@
+$ErrorActionPreference = 'Stop'
+$stage = 'C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows'
+$destination = 'D:\FYP'
+function Read-ProtectedBaseline {
+    $files = @(Get-ChildItem -LiteralPath 'D:\FYP\Cards' -File -Recurse -Force)
+    $zipExists = Test-Path -LiteralPath 'D:\FYP\FYP.zip'
+    [pscustomobject]@{
+        CardsFiles = $files.Count
+        CardsBytes = ($files | Measure-Object Length -Sum).Sum
+        ActiveVersionSHA256 = (Get-FileHash -LiteralPath 'D:\FYP\Cards\active-version.json' -Algorithm SHA256).Hash
+        ZipExists = $zipExists
+        ZipSHA256 = $(if ($zipExists) { (Get-FileHash -LiteralPath 'D:\FYP\FYP.zip' -Algorithm SHA256).Hash } else { $null })
+    }
+}
+function Map-Name([string]$name) {
+    if ($name -eq 'CardContentVerification.exe') { return 'FYP.exe' }
+    if ($name -eq 'CardContentVerification_Data') { return 'FYP_Data' }
+    return $name
+}
+$before = Read-ProtectedBaseline
+if ($before.CardsFiles -ne 244 -or $before.CardsBytes -ne 3678520170 -or $before.ActiveVersionSHA256 -ne 'D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7' -or $before.ZipExists) { throw 'Protected baseline changed before deployment' }
+$stageItems = @(Get-ChildItem -LiteralPath $stage -Force)
+if (-not (Test-Path -LiteralPath "$stage\CardContentVerification.exe") -or -not (Test-Path -LiteralPath "$stage\CardContentVerification_Data")) { throw 'Missing staging Player' }
+if (@(Get-ChildItem -LiteralPath $stage -Recurse -Force | Where-Object { $_.Name -eq 'Cards' -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -gt 0) { throw 'Protected cache or reparse point in staging' }
+$allowedOld = @('D3D12','FYP_BurstDebugInformation_DoNotShip','FYP_Data','MonoBleedingEdge','FYP.exe','UnityCrashHandler64.exe','UnityPlayer.dll','WinPixEventRuntime.dll','CardContentVerification_BurstDebugInformation_DoNotShip')
+$oldItems = @(Get-ChildItem -LiteralPath $destination -Force | Where-Object { $_.Name -notin @('Cards','FYP.zip') })
+if (@($oldItems | Where-Object { $_.Name -notin $allowedOld -or $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -gt 0) { throw 'Unexpected old Player item or reparse point' }
+foreach ($item in $stageItems) { if ((Map-Name $item.Name) -in @('Cards','FYP.zip')) { throw 'Protected destination collision' } }
+$playerProcesses = @(Get-CimInstance Win32_Process -Filter "Name='FYP.exe'" | Where-Object { $_.ExecutablePath -eq 'D:\FYP\FYP.exe' })
+foreach ($player in $playerProcesses) { Stop-Process -Id $player.ProcessId -Force; Wait-Process -Id $player.ProcessId -ErrorAction SilentlyContinue }
+$backup = 'D:\FYP-player-backup-' + (Get-Date).ToString('yyyyMMdd-HHmmss')
+if (Test-Path -LiteralPath $backup) { throw 'Backup path already exists' }
+$null = New-Item -ItemType Directory -Path $backup
+$moved = [Collections.Generic.List[string]]::new()
+$copied = [Collections.Generic.List[string]]::new()
+try {
+    foreach ($item in $oldItems) {
+        Move-Item -LiteralPath $item.FullName -Destination (Join-Path $backup $item.Name)
+        $moved.Add($item.Name)
+    }
+    foreach ($item in $stageItems) {
+        $mappedName = Map-Name $item.Name
+        $copied.Add($mappedName)
+        Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $destination $mappedName) -Recurse
+    }
+    $verified = 0
+    $mismatches = [Collections.Generic.List[string]]::new()
+    foreach ($file in @(Get-ChildItem -LiteralPath $stage -File -Recurse -Force)) {
+        $relative = $file.FullName.Substring($stage.Length + 1)
+        $parts = $relative.Split('\')
+        $parts[0] = Map-Name $parts[0]
+        $deployedFile = Join-Path $destination ($parts -join '\')
+        if (-not (Test-Path -LiteralPath $deployedFile) -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $deployedFile -Algorithm SHA256).Hash) { $mismatches.Add($relative) }
+        $verified++
+    }
+    $after = Read-ProtectedBaseline
+    if (($before | ConvertTo-Json -Compress) -ne ($after | ConvertTo-Json -Compress)) { throw 'Protected baseline mismatch after deployment' }
+    if ($mismatches.Count -ne 0) { throw ('Player hash mismatch: ' + ($mismatches -join ', ')) }
+    [pscustomobject]@{ Backup = $backup; StoppedPlayerPIDs = @($playerProcesses.ProcessId); Before = $before; After = $after; VerifiedFiles = $verified; Mismatches = $mismatches.Count; DeployedItems = @($copied) } | ConvertTo-Json -Depth 5
+} catch {
+    $failure = $_
+    foreach ($name in $copied) {
+        $rollbackPath = [IO.Path]::GetFullPath((Join-Path $destination $name))
+        if (-not $rollbackPath.StartsWith('D:\FYP\',[StringComparison]::OrdinalIgnoreCase) -or $name -in @('Cards','FYP.zip')) { throw 'Unsafe rollback target' }
+        if (Test-Path -LiteralPath $rollbackPath) { Remove-Item -LiteralPath $rollbackPath -Recurse -Force }
+    }
+    foreach ($name in $moved) { Move-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $destination $name) }
+    Write-Output "BLOCKED: deployment rolled back; backup=$backup"
+    throw $failure
+}
+$startedPlayer = Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru
+Start-Sleep -Seconds 5
+$running = Get-Process -Id $startedPlayer.Id -ErrorAction Stop
+if ($running.Path -ne 'D:\FYP\FYP.exe') { throw 'Unexpected launched Player path' }
+Write-Output "PlayerPID=$($running.Id); AliveAfter5Seconds=True; Path=$($running.Path)"

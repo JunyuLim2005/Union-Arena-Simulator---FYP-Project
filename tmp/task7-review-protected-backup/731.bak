@@ -1,0 +1,25 @@
+$ErrorActionPreference = 'Stop'
+$expectedHead = 'a3c5a8ba4a4085f4b19c5549da28e912c21be6ac'
+$head = (git rev-parse HEAD).Trim()
+if ($head -cne $expectedHead) { throw "Wrong HEAD: $head" }
+git diff --cached --exit-code
+if ($LASTEXITCODE -ne 0) { throw 'Index is dirty.' }
+git diff --exit-code HEAD -- . ':!.superpowers/sdd/**'
+if ($LASTEXITCODE -ne 0) { throw 'Unexpected tracked diff.' }
+$dirty = @(git -c core.quotepath=false diff --name-only | ForEach-Object { [pscustomobject]@{Path=$_;Sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash} })
+$dirty | Export-Csv -LiteralPath '.\.superpowers\sdd\draw-animation-final-dirty-before.csv' -NoTypeInformation
+$cards = @(Get-ChildItem -LiteralPath 'D:\FYP\Cards' -File -Recurse -Force)
+$baseline = [ordered]@{CapturedUtc=[DateTime]::UtcNow.ToString('o'); Head=$head; Branch=(git rev-parse --abbrev-ref HEAD).Trim(); CardsCount=$cards.Count; CardsBytes=[long](($cards | Measure-Object Length -Sum).Sum); ActiveVersionSha256=(Get-FileHash -LiteralPath 'D:\FYP\Cards\active-version.json' -Algorithm SHA256).Hash; ZipExists=(Test-Path -LiteralPath 'D:\FYP\FYP.zip'); TestXmlSha256=(Get-FileHash -LiteralPath '.\TestResults-PlayMode.xml' -Algorithm SHA256).Hash; LinkExists=(Test-Path -LiteralPath '.\Assets\AddressableAssetsData\link.xml'); LinkMetaExists=(Test-Path -LiteralPath '.\Assets\AddressableAssetsData\link.xml.meta')}
+if ($baseline.ZipExists) {
+    $zip=Get-Item -LiteralPath 'D:\FYP\FYP.zip'
+    $baseline.ZipSha256=(Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash
+    $baseline.ZipBytes=$zip.Length
+    $baseline.ZipLastWriteUtc=$zip.LastWriteTimeUtc.ToString('o')
+    $baseline.ZipCreationUtc=$zip.CreationTimeUtc.ToString('o')
+}
+if ($baseline.LinkExists -or $baseline.LinkMetaExists) { throw 'Pre-existing link artifact needs preservation.' }
+$baseline | Export-Clixml -LiteralPath '.\.superpowers\sdd\draw-animation-final-baseline.clixml'
+$baseline | ConvertTo-Json -Depth 3
+Get-Process -Name FYP -ErrorAction SilentlyContinue | Select-Object Id,Path,HasExited | ConvertTo-Json
+Write-Output "ExistingDirtyFiles=$($dirty.Count)"
+exit 0

@@ -1,0 +1,122 @@
+# Draw animation Task 4 verification and deployment report
+
+Status: DONE_WITH_CONCERNS. All automated requirements passed. Player is launched for the user's manual visual acceptance test. No commit and no game-code modification.
+
+Task authority: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-brief.md` and the parent task's protection constraints. The parent explicitly confirmed that the initially absent `D:\FYP\FYP.zip` must remain absent, rather than be created.
+
+Run date: 2026-10-06 Asia/Kuala_Lumpur; log timestamps below are UTC on 2026-10-05. Branch: `animation-branch`. Starting and final HEAD: `01b187a61cf0495f2c2a4768cca38387e7a1f66d`.
+
+## Automated acceptance
+
+| Requirement | Fresh result |
+|---|---|
+| MatchCore restore | Exit 0, all projects up to date |
+| MatchCore build | Exit 0, 0 warnings, 0 errors; 18.22 seconds |
+| Full FYP.UA.Networking.Tests PlayMode | Exit 0, Passed; 489 total / 489 passed / 0 failed / 0 skipped / 0 inconclusive |
+| Windows clean build | Unity exit 0, BuildResult `Succeeded`, TotalErrors `0`, TotalWarnings `2` |
+| Card content audit | `ForbiddenEntries=[]`; 2974 source asset paths, 12 packed content paths, 365 build file paths |
+| Backup validation | 365 old Player files retained; SHA-256 mismatches 0 |
+| Deployment validation | 365 staging files / 365 deployed files; SHA-256 mismatches 0 |
+| Protected content | Cards file count, byte count and active version SHA-256 unchanged; FYP.zip remained absent |
+| Player | Started at 2026-10-05T16:17:39.6216636Z; PID 41648; path `D:\FYP\FYP.exe`; confirmed running at 16:20:15.4532630Z |
+| Repository | HEAD and branch unchanged; index clean; no tracked diff outside pre-existing `.superpowers/sdd/**` records |
+
+Fresh PlayMode execution: start `2026-10-05 16:11:20Z`, end `2026-10-05 16:13:05Z`, duration `105.0620001` seconds. Test log: `C:\Users\Inori\Unity\FYP\Logs\UnityTests-PlayMode-20261005T161031117Z.log`. The fresh XML was copied to `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-playmode-results.xml`, SHA-256 `9D25E494E0E1A77EA6CE8F90D1DEFB3ED982D382838D5EB7D1BE8A9F40699FF8`; the tracked root XML was then restored to HEAD as required.
+
+Windows build began `2026-10-05T16:13:53.8258636Z`. Log: `C:\Users\Inori\Unity\FYP\Logs\WindowsBuild-20261005T161353825Z.log`. EXE: `C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Windows\CardContentVerification.exe`, LastWriteTimeUtc `2026-10-05T16:15:14.4716289Z`. Audit: `C:\Users\Inori\Unity\FYP\Build\CardContentVerification\Reports\windows-build-audit.json`, LastWriteTimeUtc `2026-10-05T16:15:36.0427773Z`. Both timestamps were checked to be later than this run's build start. Audit total size: `227710309` bytes. The prior audit was not accepted as evidence.
+
+## Deployment and recovery evidence
+
+Backup directory: `D:\FYP-PlayerBackup-20261005T161626735Z`. Deployment completed `2026-10-05T16:16:44.9454611Z`.
+
+Only these Player roots were moved to the new backup and replaced: `FYP.exe`, `FYP_Data`, `D3D12`, `FYP_BurstDebugInformation_DoNotShip`, `MonoBleedingEdge`, `UnityCrashHandler64.exe`, `UnityPlayer.dll`, `WinPixEventRuntime.dll`. The fresh staging `CardContentVerification.exe` and `CardContentVerification_Data` were mapped to `FYP.exe` and `FYP_Data`; remaining roots retained their names. Every file beneath those roots was compared by SHA-256. No FYP process was running at deployment time, so no process needed to be stopped.
+
+Evidence files, all in the task-record directory and excluded from committing:
+
+- Exact build and cleanup script: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-build.ps1`.
+- Exact deployment and protection script: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-deploy.ps1`.
+- Deployment transcript: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-deploy-20261005T161626735Z.log`.
+- Per-file staging/deployed SHA-256 manifest: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-deploy-20261005T161626735Z-deployed-hashes.csv` (365 rows, all Match=True).
+- Per-file original/backup SHA-256 manifest: `C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-deploy-20261005T161626735Z-backup-hashes.csv` (365 rows, all independently matched in the backup).
+
+Old Player recovery is possible by closing only the verified `D:\FYP\FYP.exe` process, moving the current eight Player roots aside to a separate directory, and moving the corresponding eight roots from the backup back into `D:\FYP`. Cards and zip are outside this replacement set. Recovery was not performed because deployment validation passed.
+
+## Protected fingerprints
+
+| Fingerprint | Task-start 16:08:32.7746118Z | Immediately before deployment | Immediately after deployment | After Player launch 16:20:15.4532630Z |
+|---|---|---|---|---|
+| Cards file count | 244 | 244 | 244 | 244 |
+| Cards total bytes | 3678520170 | 3678520170 | 3678520170 | 3678520170 |
+| Cards active-version SHA-256 | D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7 | Same | Same | Same |
+| FYP.zip exists | false | false | false | false |
+| FYP.zip SHA-256/size/times | N/A, file absent | N/A, file absent | N/A, file absent | N/A, file absent |
+
+The active version file is `D:\FYP\Cards\active-version.json`. No operation targeted Cards or FYP.zip for writing. The metrics required by the brief were checked; a hash of every card-image file was not required or claimed. Post-launch Player files were also re-hashed against the staging manifest: 365 files, 0 mismatches.
+
+## Command and exit ledger
+
+Each numbered entry below corresponds to an executed shell command cell. Compound diagnostic cells list their constituent commands; expanded mutation commands are preserved in the exact scripts above. `apply_patch` created only this report and the two `.superpowers/sdd` scripts and returned successfully. Waiting/polling did not launch additional commands. Windows PowerShell was used end-to-end; Unity execution, build and deployment used `powershell -NoProfile -ExecutionPolicy Bypass`. SDK, Unity license, D-drive deployment and Git-lock access required sandbox escalation; all required escalations were approved.
+
+| # | Command / compound command cell | Exit and result |
+|---|---|---|
+| 1 | `Get-Content -Raw -LiteralPath 'C:\Users\Inori\Unity\FYP\.superpowers\sdd\draw-animation-task-4-brief.md'` | 0; full task read |
+| 2 | `Get-Content -Raw -LiteralPath 'C:\Users\Inori\.codex\skills\verification-before-completion\SKILL.md'` | 0; fresh verification requirements read |
+| 3 | `Get-Content -Raw -LiteralPath 'C:\Users\Inori\.codex\skills\executing-plans\SKILL.md'` | 0; inspected plan workflow; no implementation or branch integration needed |
+| 4 | `git status --short`; `git rev-parse HEAD`; `rg --files -g AGENTS.md -g '*RunUnityTests*' -g '*CardContentPlayerBuildVerifier*' -g '*Audit*' .` | 0; recorded initial dirty paths and expected HEAD |
+| 5 | `Get-Content -Raw` for `Tools\RunUnityTests.ps1` and `Assets\CardContent\Editor\CardContentPlayerBuildVerifier.cs`; `Get-ChildItem -LiteralPath 'D:\FYP' -Force`; `Get-ChildItem` for AGENTS.md in repository and its parent | 0; verified test runner/build method and eight installed Player roots |
+| 6 | Cards `Get-ChildItem -File -Recurse -Force`, active version `Get-FileHash -Algorithm SHA256`, zip `Test-Path`, process inspection, dirty-file hash inspection; `dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources` in sandbox | 1; recorded protected baseline; MSB4184 access denied to `C:\Users\Inori\AppData\Local\Microsoft SDKs` |
+| 7 | First escalated restore wrapper with incorrectly escaped trailing exit variable | 1; restore itself succeeded but wrapper attempted to execute a trailing `\`; rerun below establishes valid command exit |
+| 8 | `powershell -NoProfile -ExecutionPolicy Bypass -Command 'dotnet restore ".\FYP.UA.MatchCore.csproj" --ignore-failed-sources; exit $LASTEXITCODE'` | 0; fresh restore succeeded |
+| 9 | `powershell -NoProfile -ExecutionPolicy Bypass -Command 'dotnet build ".\FYP.UA.MatchCore.csproj" --no-restore; exit $LASTEXITCODE'` | 0; 0 warnings, 0 errors |
+| 10 | `git -c core.quotepath=false diff --name-only`; `Get-FileHash` for each dirty file; `Get-Process -Name FYP,Unity`; `Get-ChildItem` for staging roots | 0; captured all initial dirty hashes, no running installed FYP Player |
+| 11 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` | 0; Unity PlayMode tests passed: 489 |
+| 12 | Latest `UnityTests-PlayMode-*.log` path/time inspection and `Get-Content -Tail 12` | 0; observed test progress |
+| 13 | Latest test log `Get-Content -Tail 6`; `Get-Item '.\TestResults-PlayMode.xml'` | 0; fresh XML produced |
+| 14 | `[xml] Get-Content` and select root counts/times; `Copy-Item '.\TestResults-PlayMode.xml'` to task evidence XML; `Get-FileHash` | 0; 489/489, failed=0, skipped=0; exact SHA above |
+| 15 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-task-4-build.ps1'` | 0; validated strict child paths, removed only eight prior staging children, Unity exit 0, fresh audit accepted |
+| 16 | `git ls-files -- TestResults-PlayMode.xml Assets/AddressableAssetsData/link.xml Assets/AddressableAssetsData/link.xml.meta`; prior audit time inspection; build log `Get-Content -Tail 10` | 0; only root test XML tracked; build progress observed |
+| 17 | `Get-Item` for generated link pair; `git check-ignore -v` for link pair; build log tail | 0 overall; pair not ignored/tracked; created this run at 16:14:29Z; progress observed |
+| 18 | Build log `Get-Content -Tail 8`; `Get-Process Unity` path/CPU inspection | 0; observed active build |
+| 19 | Build log `Get-Content -Tail 5`; staging root `Get-ChildItem -File -Force` | 0; fresh EXE timestamp observed |
+| 20 | Build log `Get-Content -Tail 8` | 0; Unity successful exit recorded |
+| 21 | `rg -n -i 'warning\|build completed\|build succeeded\|player verification passed\|error'` on build log; fresh audit JSON parse/select | 0; audit success, 2 known warnings; non-fatal Unity cloud timeouts observed |
+| 22 | `powershell -NoProfile -ExecutionPolicy Bypass -File '.\.superpowers\sdd\draw-animation-task-4-deploy.ps1'` | 0; backup 365/365 matched, deployed 365/365 matched, protected fingerprints equal |
+| 23 | `git status --short`; `Get-Item` for link pair creation/write times | 0; generated pair present as untracked |
+| 24 | Sandboxed `git restore --source=HEAD --worktree -- TestResults-PlayMode.xml` followed by intended generated cleanup | 128; Git index.lock permission denied; command exited before cleanup |
+| 25 | `powershell -NoProfile -ExecutionPolicy Bypass -Command '$ErrorActionPreference="Stop"; $player=Start-Process -FilePath "D:\FYP\FYP.exe" -WorkingDirectory "D:\FYP" -PassThru; [ordered]@{PID=$player.Id; Path=$player.Path; StartTimeUtc=$player.StartTime.ToUniversalTime().ToString("o")} \| ConvertTo-Json; exit 0'` | 0; PID 41648 created; immediate Path property was null, verified below |
+| 26 | `powershell -NoProfile -ExecutionPolicy Bypass -Command '$ErrorActionPreference="Stop"; git restore --source=HEAD --worktree -- TestResults-PlayMode.xml; exit $LASTEXITCODE'` | 0; XML restored to HEAD |
+| 27 | Generated-file cleanup attempt using `[DateTime]'2026-10-05T16:13:53Z'` comparison | 1; UTC/local conversion guard rejected deletion; no files changed; corrected UTC comparison below |
+| 28 | `Get-Process -Id 41648`; `Get-CimInstance Win32_Process -Filter 'ProcessId=41648'` | 1 overall; Get-Process confirmed correct path and HasExited=false; optional CIM access denied |
+| 29 | Corrected cleanup with `([DateTimeOffset]::Parse('2026-10-05T16:13:53Z')).UtcDateTime`, exact generated paths, creation-time and `git ls-files` guards; `Remove-Item -LiteralPath` for link pair; `git diff --exit-code HEAD -- TestResults-PlayMode.xml Assets/AddressableAssetsData/link.xml Assets/AddressableAssetsData/link.xml.meta` | 0; pair absent as in HEAD; XML clean |
+| 30 | `git status --short`; `git rev-parse HEAD`; `git diff --cached --name-only`; SHA-256 comparison of 12 pre-existing dirty `.sdd` records; `Get-Process -Id 41648` path/running assertion | 0; 12/12 prior dirty hashes unchanged; no staged files; expected HEAD; correct Player running |
+| 31 | `Import-Csv` deployment manifest and re-hash all 365 deployed paths; repeat protected fingerprint; process assertion; `git rev-parse --abbrev-ref HEAD`; `git diff --exit-code HEAD -- . ':!.superpowers/sdd/**'`; `git diff --cached --exit-code` | 0; 365/365 hashes still matched after launch; Cards/zip unchanged; animation-branch; no non-record tracked diff and clean index |
+| 32 | Final report existence, `git status --short`, `git rev-parse HEAD`, `git diff --cached --exit-code`, non-record `git diff --exit-code`, Player PID/path check | 0; report saved; expected HEAD; index and non-record tracked diff clean; Player PID 41648 at `D:\FYP\FYP.exe` still running at 2026-10-05T16:24:01.3448681Z |
+
+## Git and generated-file protection
+
+Initial tracked dirty files were twelve existing `.superpowers/sdd` records plus `TestResults-PlayMode.xml`. SHA-256 of every existing record was checked at the start and again before writing this new report, with 12/12 unchanged. Existing task-4-report.md was also left intact; this deliverable uses the distinct requested draw-animation-task-4-report.md path.
+
+The twelve existing record paths at final inspection remain:
+
+```text
+ M .superpowers/sdd/final-fix-report.md
+ M .superpowers/sdd/progress.md
+ M .superpowers/sdd/task-1-brief.md
+ M .superpowers/sdd/task-1-report.md
+ M .superpowers/sdd/task-2-brief.md
+ M .superpowers/sdd/task-2-report.md
+ M .superpowers/sdd/task-3-brief.md
+ M .superpowers/sdd/task-3-report.md
+ M .superpowers/sdd/task-4-brief.md
+ M .superpowers/sdd/task-4-report.md
+ M .superpowers/sdd/task-5-brief.md
+ M .superpowers/sdd/task-5-report.md
+```
+
+No `git add`, commit, branch creation, game-code edit, or gameplay/animation logic change was performed. The root XML was restored only in the worktree. `Assets/AddressableAssetsData/link.xml` and `.meta` have no HEAD entries; both were generated during this build, their creation times were verified, and both were removed to restore HEAD's absence. Removal concerned only these regenerable files; the test evidence remains in the task directory. Build cleanup first resolved the exact staging root, validated every target strictly below it, rejected reparse points, and removed only the prior generated children, using one PowerShell shell.
+
+## Concerns and manual acceptance
+
+Two build warnings remain in existing code, both CS0618 for obsolete `TMP_Text.enableWordWrapping`: `Assets/Script/Battle/UA/UACardSelectionOptionUI.cs:216` and `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:585`. They were not changed because this task authorizes verification/deployment only. Unity also logged unavailable licensing access-token refresh and cloud telemetry/config connection timeouts; these did not prevent license use, build completion, or the audit from passing. Optional CIM process inspection was denied; ordinary process inspection independently proved the launched executable path.
+
+Manual visual acceptance has not been performed by this agent. The Player is running for the user to enter a match and check: ordinary draw shows a card back rising from the deck, arcing toward the hand, flipping mid-flight locally, shrinking into final placement, and only afterward revealing ExtraDraw or its Effect Panel. Verify approximately 1.5 seconds per card, opponent draw remains face-down, effect multi-draw animates sequentially, recovery does not replay draws, hand/panel do not appear early, and existing attack/block/damage animation and game behavior remain unchanged. Automated passing tests and build/deployment checks do not substitute for these visual observations.

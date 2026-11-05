@@ -1,0 +1,41 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-10-13-canonical-card-identity-and-crawl-validation.md
+
+Execution mode: inline on existing `animation-branch`; user-directed work-in-place checkout, no new worktree.
+
+Pre-flight interface: Task 1 produces shared canonical-key vectors/functions consumed by Tasks 2 and 6 — signatures and error contracts align.
+Pre-flight interface: Task 2 produces strict resolver, pair validator, CLI, and safe-name helper consumed by Tasks 3–5 — CLI paths and data contracts align.
+Pre-flight interface: Task 3 produces validated resolutions/catalogs and atomic pair replacement consumed by Tasks 4–5 — production paths and fail-closed ordering align.
+Pre-flight interface: Task 4 produces validated production pairs required by Tasks 5–7 — build/publish gates consume the same pair without rewriting it.
+
+Ruling: the bundled `task-brief` script recognizes only English `Task N` headings while the user required a Chinese document — extract each `任务 N` section into this workspace with PowerShell and read it before work — cost if wrong: task boundaries could be misread, mitigated by heading-to-heading extraction.
+Ruling: commands such as `python -m unittest Tests.UAData.test_card_identity` assume package markers that are absent — use `python -m unittest discover -s Tests/UAData -p 'test_card_identity.py' -v` — cost if wrong: discovery could include too little, mitigated by the full `test_*.py` suite at every task boundary.
+Ruling: Task 2 introduces `card_identity.make_safe_filename` but Task 4 owns removal of the old downloader definition — copy the exact tested behavior in Task 2, then replace the old definition with an import in Task 4 — cost if wrong: two implementations coexist for one intermediate commit, mitigated by no production caller switching until Task 4.
+Ruling: the `python` command resolves to an inaccessible Windows Store shim on this host — run development tests with `C:\Users\Inori\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe`; keep production build/publish gates configurable through `FYP_PYTHON` with the specified `python` fallback — cost if wrong: an operator without a working PATH Python must set one documented environment variable.
+Baseline: Python suite outside sandbox = 16 pass, 1 fail: `test_current_eva_data_selects_169_records` expects the obsolete EVA-only catalog size (173) while production cloud contains 10,765 full-catalog records.
+Ruling: proceed past the stale EVA-only count baseline and replace it in Task 4 with behavior assertions that the full production catalog is preserved — this failure is directly contradicted by the approved full-catalog design — cost if wrong: an unintended card-count regression would no longer be caught by a fixed number, mitigated by unique CardId/alignment/full-crawl completeness checks.
+
+Task 1: complete (commits be87070d..a137f2f6, tests: Python canonical identity 2/2 pass; Unity `UACardIdentityTests` 19/19 pass; full EditMode result 536/538 with the exact two pre-existing scene-copy audit failures).
+
+Task 2: complete (commit 82fc59a8; tests: `test_card_identity.py` 28/28 pass; full Python suite 44/45 pass with only the recorded obsolete `test_current_eva_data_selects_169_records` baseline failure; targeted `git diff --check` clean).
+
+Ruling: Task 3's first scan cannot consume the current raw cloud file directly: it has 10,765 rows and 185 duplicate full-CardId groups caused only by alternate `_p1` art, while the existing `select_preferred_cards` result and unity catalog both have 10,576 rows with identical ordered CardIds and identical non-image fields — generate the migration conflict report from the unique unity snapshot, then feed a temporary preferred-cloud snapshot into synchronization and atomically replace the formal pair — cost if wrong: an alternate picture could be discarded, mitigated by preserving the already-established normal-art preference and by regression-testing every selected CardId and official ImageUrl.
+
+Ruling: five official UAPR action-point CardIds use an underscore and no dash (`UAPR/IMS_AP04` through `08`) — a printed id without `-` remains intact as its canonical key; only a present final dash segment is eligible for rarity stripping — cost if wrong: malformed dashless ids could be accepted, mitigated by retaining strict source/slash/whitespace/star validation and by a shared Python/C# vector (`UAPR/IMS_AP04 -> IMS_AP04`).
+Ruling: the current snapshot has 34 conflicts rather than the design-time estimate of 33 because `AOT-2-017` was added later — persist the additional normal-vs-star decision instead of hard-coding either count — cost if wrong: a new conflict could be silently bundled, mitigated by an exact decision-set migration check and schema validation.
+Ruling: `BLC-1-104` and `TKN-1-106` have no BT/EXBT candidate — official current-page review confirms the ST records are the original/corrected gameplay text; use UA08ST and UA13ST respectively and record the review in each resolution Reason — cost if wrong: a reprint-specific wording could be preferred, mitigated by retaining every raw value in ExpectedConflicts.
+
+Task 3: complete (commit e1373ba0; 34 persistent resolutions; formal cloud/unity atomically synchronized to 10,576 unique aligned CardIds; temporary diff review: 38 records / 53 fields changed, zero CardId changes, zero cloud ImageUrl changes, zero changes outside reviewed conflict fields; `validate-pair` pass; focused Python 33/33 pass; full Python 49/50 with only the recorded obsolete EVA-only fixed-count test).
+
+裁定：目录生成先沿用既有普通图优先选择器；同一 CardId 只允许普通图与 `_p1` 平行图组成可判定重复，两个普通图或两个平行图视为歧义重复并阻断。代价是异常的同类重复不再静默丢弃；由完整 Python 回归和正式目录唯一性断言覆盖。
+
+任务 4：完成（通用爬虫与 EVA 诊断入口均要求显式非正式输出路径，抓取失败保持目标原字节并清理临时文件；EVA 结果进入共享身份冲突校验；目录生成按“选择印刷图 → 加载决议 → 同步 → 生成 Unity 地址 → 成对校验 → 原子替换”执行；Unity 图片地址碰撞失败关闭；完整 UAData Python 测试 59/59 通过；定向 `git diff --check` 通过）。
+
+任务 5：完成（Unity 构建在远端目录配置和 `BuildPlayerContent` 前运行只读 `validate-pair`；解释器优先使用 `FYP_PYTHON`，否则为 `python`，并并行捕获 stdout/stderr 防止大报告阻塞；PowerShell 发布在 PublishRoot、manifest 与任何 `gh` 调用之前运行同一校验，`-ValidateOnly` 也不例外；CardContent EditMode 254/254 通过；发布脚本测试通过）。
+
+裁定：既有 `EvaRules093To100Tests` 仍把稀有度不同视为不得命中，但标准键契约明确移除数字后的尾部英文字母；因此同步更新该旧边界测试为“标准键后备命中同一规则对象”。代价是测试文件超出任务 6 原文件清单一项；由共享 Python/C# 标准键向量与注册表对象身份断言共同约束。
+
+任务 6：完成（`EvaRedRuleRegistry` 使用完整 CardId 与标准键双只读索引；精确命中优先，格式错误查询返回 false，标准键碰撞在构造时列出键与两个完整 CardId；生命周期遍历仍只走唯一规则集合；070 BT/UAPR 真实出牌均打开同一 on-play session 并保留完整 CardId；080/085 普通/星级命中同一规则；AP01 保持不截断。MatchCore 549 项中 547 通过，仅剩与分支基线完全一致的 2 个 `UAEnglishUiAuditTests` 场景文案失败）。
+
+裁定：`EVA-1-100` 的当前权威实现是在支付出牌 AP 后立即恢复 1 AP，不创建可交互 effect session；因此将旧集成测试的 `eva.100.activate-ap` session 断言更新为“可用 AP 恢复至 3 且 `PendingEffectSession` 为 null”。代价是测试改为约束最终行为而不是旧内部会话形状；由完整 EditMode 中对应集成测试的独立通过结果覆盖。
+
+任务 7：完成验证与交付审计。Python UAData 59/59 通过；正式 cloud/unity `validate-pair` 通过；PowerShell 发布前校验通过；CardContent EditMode 254/254 通过；Networking PlayMode 683/683 通过。2026-10-14 重跑完整 EditMode 为 872/874，`ProductionEva094And100EventsInvokeTheirTypedHandlers` 明确为 Passed；剩余两项是既有场景/UI 问题：`LeftDetailPanelContainsVisibleScrollableEffectText` 高度为 0，以及 `Your Energy:` 不符合 sentence case。完整 PlayMode 为 701/721（2 跳过）：9 项 CardContent backend 因未预先运行 `CardContentTestBundleBuilder.Build` 而在 SetUp 阶段失败，另 9 项是 CardDownloadView 旧测试仍期待中文文案与 `UA Network Bootstrap`，而当前实现为英文文案与 `UA Main Menu`；两类均与卡牌标识/规则后备逻辑无关，交付时必须如实披露，不声称全量全绿。

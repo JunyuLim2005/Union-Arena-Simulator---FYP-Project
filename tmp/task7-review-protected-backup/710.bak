@@ -1,0 +1,218 @@
+# Double Block Task 3 验证、构建与部署报告
+
+Status: **Complete with concerns**
+
+2026-10-06，分支 `animation-branch`，验证 HEAD `7f536972`（Task 1 `01bfc647`；Task 2 `7f536972`；设计起点 `c1198eb5`）。自动战斗验证、Windows 构建审计、保护部署及 Player 启动已完成。完整 EditMode 的两项既有文案审计失败，三项人工视觉验收待用户执行；不将它们记为通过。
+
+本任务仅验证和部署，未修改产品代码、测试代码或计划，未暂存任何文件，未创建提交。仅新增本报告及忽略目录 Logs/Build 下的生成证据、备份、部署脚本。
+
+## 命令及真实退出码
+
+命令工作目录均为 `C:/Users/Inori/Unity/FYP`。需要本机 SDK、Unity 授权及写入 D 盘的操作使用明确的 require_escalated 请求。
+
+| 命令／操作 | Exit code | 结果 |
+| --- | ---: | --- |
+| `dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources`（首次） | 0 | Restore 成功 |
+| `dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore`（沙箱内首次） | 1 | MSB4184：沙箱拒绝读取 `C:/Users/Inori/AppData/Local/Microsoft SDKs` |
+| 同一 `dotnet build ... --no-restore`（require_escalated 首次） | 1 | NETSDK1004：Unity 启动重建 Temp，`Temp/obj/FYP.UA.MatchCore/project.assets.json` 不存在 |
+| `dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources`（require_escalated 重试） | 0 | Restore 成功 |
+| `dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore`（restore 后重试） | 0 | 0 warnings、0 errors |
+| `& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'` | 1（PowerShell）；2（Unity 日志） | 新 XML 确认 486 total、484 passed、2 failed、0 skipped |
+| `& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'` | 0 | 新 XML 确认 516 total、516 passed、0 failed、0 skipped |
+| XML 备份／新结果复制／原文件恢复和 SHA-256 检查 | 0 | 两份根目录 XML 恢复原内容 |
+| 精确解析并清理 `Build/CardContentVerification/Windows` | 0 | 解析值等于项目内指定绝对路径；未清理其他目录 |
+| 下列 Unity Windows 构建命令 | 0 | UnityBuildExitCode=0，日志确认正常退出 |
+| 审计 JSON 检查、清理由本轮生成的基线不存在 `link.xml`、`.meta` | 0 | 审计满足三项要求，link 文件回到不存在状态 |
+| `& '.\Logs\DoubleBlockTask3-20261006T112303244Z\deploy-player.ps1'` | 0 | 备份、部署、启动与逐文件哈希检查成功 |
+| `git diff --cached --exit-code`（各阶段） | 0 | Index clean |
+| `git diff --name-status c1198eb5..HEAD` | 0 | 仅包含下列计划内 7 个文件 |
+| `git diff --check c1198eb5..HEAD` | 0 | 无 whitespace errors |
+| `git diff --exit-code c1198eb5 HEAD -- 'Assets/Scenes/UA/UA Battle Zone.unity' 'Assets/Tests/EditMode/UAEnglishUiAuditTests.cs'` | 0 | 失败的场景文案及对应审计测试相对设计起点均无修改 |
+| SDD 基线、保护文件、部署后进程最终检查 | 0 | 219 个原 SDD 文件零哈希变化；PID 35620 有响应 |
+
+Windows 构建实际命令：
+
+```powershell
+$taskProject=(Resolve-Path '.').Path
+$taskLog=Join-Path $taskProject 'Logs/WindowsBuild-BlockFix-20261006T112730Z.log'
+$taskArguments=@('-batchmode','-nographics','-projectPath',$taskProject,
+  '-executeMethod','FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
+  '-quit','-logFile',$taskLog)
+$taskProcess=Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+  -ArgumentList $taskArguments -PassThru -Wait -WindowStyle Hidden
+exit $taskProcess.ExitCode
+```
+
+前期只读诊断组合中存在非验证失败退出码 1：未运行 Unity/FYP 时的 `Get-Process ... -ErrorAction SilentlyContinue`、读取不存在的 `Directory.Build.props`。这些不计为测试结果，也未用于宣称通过。真正测试结果以本次新 XML 和 Unity 退出日志为依据。
+
+## 测试证据和担忧
+
+| 范围 | Total | Passed | Failed |
+| --- | ---: | ---: | ---: |
+| 完整 `FYP.UA.MatchCore.Tests` EditMode | 486 | 484 | 2 |
+| 其中 `AttackResolutionTests` | 76 | 76 | 0 |
+| 完整 `FYP.UA.Networking.Tests` PlayMode | 516 | 516 | 0 |
+| 其中 `UACombatAnimationTests` | 54 | 54 | 0 |
+| 其中 `UABattlePresenterTests` | 192 | 192 | 0 |
+
+EditMode 两项失败均为 `UAEnglishUiAuditTests`，相关场景／测试自 `c1198eb5` 起未变：
+
+1. `EveryActualSceneOwnedUiStringUsesSentenceCase`：`UA Battle Zone.unity` 中 `Your Energy: ` 不满足句式大小写审计。
+2. `FixedSceneOwnedCopyExistsInSentenceCase("Assets/Scenes/UA/UA Battle Zone.unity","Opponent AP 0/0")`：场景缺少预期文案。
+
+没有为消除这些不在任务范围内的失败修改代码或场景。整套 EditMode 不满足 0 failed 的目标，因此保留 concerns 状态。
+
+本次日志／结果（全部保留）：
+
+- `C:/Users/Inori/Unity/FYP/Logs/UnityTests-EditMode-20261006T112322558Z.log`
+- `C:/Users/Inori/Unity/FYP/Logs/UnityTests-PlayMode-20261006T112440843Z.log`
+- `C:/Users/Inori/Unity/FYP/Logs/DoubleBlockTask3-20261006T112303244Z/EditMode-new.xml`
+- `C:/Users/Inori/Unity/FYP/Logs/DoubleBlockTask3-20261006T112303244Z/PlayMode-new.xml`
+- `C:/Users/Inori/Unity/FYP/Logs/WindowsBuild-BlockFix-20261006T112730Z.log`
+
+Licensing：日志存在 `Access token is unavailable; failed to update`，随后现有 Unity Personal entitlement 成功解析、授权成功更新且 Licensing 初始化完成。ULF 到期时间 `2026-11-12T12:14:36Z`，Assigned entitlement 为 Unlimited。两组测试均产生新 XML，Windows 构建退出 0；没有把无 XML 的尝试记为测试结果。
+
+## Windows build audit
+
+审计：`C:/Users/Inori/Unity/FYP/Build/CardContentVerification/Reports/windows-build-audit.json`；副本在本轮 Logs 证据目录中。
+
+- BuildResult = `Succeeded`
+- TotalErrors = `0`
+- ForbiddenEntries = `[]`
+- Development = `true`
+- TotalWarnings = `2`：`UACardSelectionOptionUI.cs:216` 和 `UACardSelectionModalUI.cs:585` 的既有 `TMP_Text.enableWordWrapping` 过时 API 警告。
+- SourceAssetPaths = 2974；PackedContentPaths = 12；BuildFilePaths = 365。
+- 审计 TotalSizeBytes = 227,713,841；磁盘输出 365 文件，227,999,649 bytes。
+- 唯一 Windows 输出目录：`C:/Users/Inori/Unity/FYP/Build/CardContentVerification/Windows/`。
+
+## 差异与文件保护
+
+`c1198eb5..7f536972` 差异仅为：
+
+- `Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs`
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`
+- `Assets/Tests/EditMode/AttackResolutionTests.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- `docs/superpowers/plans/2026-10-06-double-block-animation-and-board-freeze.md`
+
+原有 `.superpowers/sdd/**` 共 219 文件，复制至 `Logs/DoubleBlockTask3-20261006T112303244Z/SddBaseline/`，最终逐文件 SHA-256 差异 0；原有 12 个 dirty 文件保留。新增本报告未覆盖基线文件。Git index 始终为空，没有暂存 SDD、XML、link 文件，也没有提交。
+
+| 保护对象 | 基线 | 最终状态 |
+| --- | --- | --- |
+| `TestResults-EditMode.xml` | 存在；SHA256 `79BA658EB623F5C9B5B326972BD94E526FC11A3FD71E49379E2C64AB4E335608` | 原哈希已恢复 |
+| `TestResults-PlayMode.xml` | 存在；SHA256 `12E5E87853B31FAC25456EF9D07A38202B0BAFB0F9FFE04FF85A0C5EE5648B20` | 原哈希已恢复 |
+| `Assets/AddressableAssetsData/link.xml` | 不存在 | 本轮构建生成后精确清理，最终不存在 |
+| `Assets/AddressableAssetsData/link.xml.meta` | 不存在 | 本轮构建生成后精确清理，最终不存在 |
+
+根目录 XML 原备份位于本轮 Logs 证据目录，新 XML 使用不同文件名保留。未使用 Git checkout/reset 覆盖用户文件。
+
+## 备份、部署与 SHA-256
+
+- Player 原文件备份：`D:/FYP-PlayerBackup-DoubleBlock-20261006T112930839Z/`。
+- Staging：`C:/Users/Inori/Unity/FYP/Logs/DoubleBlockTask3-20261006T112303244Z/PlayerStaging/`。
+- `CardContentVerification.exe` 映射为 `FYP.exe`，`CardContentVerification_Data` 映射为 `FYP_Data`。其他程序文件保留原名称。
+- 仅替换明确白名单：`D3D12`、`FYP_BurstDebugInformation_DoNotShip`、`FYP_Data`、`MonoBleedingEdge`、`FYP.exe`、`UnityCrashHandler64.exe`、`UnityPlayer.dll`、`WinPixEventRuntime.dll`。
+- 删除前逐一 Resolve-Path，确认是 `D:/FYP` 下该白名单精确路径；没有删除 `D:/FYP` 整个目录，没有移动／覆盖／删除 Cards 或 zip。
+- 原 Player 与备份均 365 文件，逐文件 Path/Bytes/SHA256 mismatch = 0。
+- Staging、deployed、启动后均 365 文件、227,999,649 bytes，逐文件 mismatch = 0。
+- 原 Player 与新 Player 比较：9 个旧记录与 9 个新记录不同，证明新代码和数据实际替换。
+- 部署后 `FYP_Data/Managed/FYP.UA.MatchCore.dll` SHA256：`D0971DDB30A9C4934EDB560719727A9D2BA9D2959286F08E01048F4A256BF2C5`。
+- 部署后 `FYP_Data/Managed/FYP.UA.Networking.dll` SHA256：`C4E23AD5C9372128C17F4114F5001CC3F875857EAF9F7555B42971C794A92556`。
+- `FYP.exe`（Unity 通用启动壳）SHA256：`C7E054EDF3CD28B374E29139288D6D3CB0077A75F677EBD0DEA5EBDD91C53607`，构建源、staging、deployed、原 backup 均一致。
+
+逐文件证据 CSV 均位于 `C:/Users/Inori/Unity/FYP/Logs/DoubleBlockTask3-20261006T112303244Z/`：`original-hashes.csv`、`backup-hashes.csv`、`staging-hashes.csv`、`deployed-hashes.csv`、`after-start-hashes.csv`。可审计部署脚本为同目录 `deploy-player.ps1`。
+
+| Cards／zip 指纹 | 任务前基线 | 部署前 | 部署后 | 启动后 |
+| --- | --- | --- | --- | --- |
+| Cards 文件数 | 244 | 244 | 244 | 244 |
+| Cards 总 bytes | 3,678,520,170 | 3,678,520,170 | 3,678,520,170 | 3,678,520,170 |
+| active-version.json SHA256 | `D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7` | 相同 | 相同 | 相同 |
+| FYP.zip 存在状态／SHA256 | 不存在／无 | 不存在／无 | 不存在／无 | 不存在／无 |
+
+## Player 与人工验收
+
+启动命令：`Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru`。启动后等待 8 秒并重复核对哈希及数据指纹，PID **35620**，HasExited = false，Responding = true；随后最终进程检查再次确认 `D:/FYP/FYP.exe` 有响应。Player 保持运行，未终止。
+
+三项人工验收尚未执行，需用户在 Player 中确认：
+
+1. Double Block 第一次阻挡完整约 3 秒：拦截时横置，结束后竖直留在前线。
+2. 普通存活阻挡：拦截时横置，结束后仍横置。
+3. 1 号位阻挡战败：2、3 号位在动画期间保持原位，动画结束后才补到 1、2 号位。
+
+同时确认 Trigger 与 Panel 顺序及现有规则结果。自动战斗测试通过不等同于已完成上述视觉验收。没有其他构建、授权、部署或文件保护阻塞。
+
+## 最终审查修复后的重新构建部署
+
+最终状态：**Complete with concerns**。当前 HEAD 为 `3d6776a9c717b6cf8fd88f28db279a41018f583b`（`fix: reconcile blocked front line on recovery`），分支仍为 `animation-branch`。本节追加保留上述首轮报告；最终运行版本已更新为本提交，不再是首轮 `7f536972`。
+
+### 最终提交与 Networking 证据
+
+只读核对 `git show HEAD`：最终修复仅修改 `UABattlePresenter.BeginRecovery` 与 `UABattlePresenterTests`。`git diff --exit-code HEAD --` 两文件退出 0，产品／测试代码工作区与提交一致。`c1198eb5..HEAD` 仍仅包含首轮报告列出的 7 个计划内文件；`git diff --check` 退出 0。开始、构建后、部署后 index 均 clean，仅原有 12 个 tracked SDD dirty 文件。
+
+按本轮要求复用已经产生的 fresh Networking GREEN，未重复完整测试：
+
+- 日志：`C:/Users/Inori/Unity/FYP/Logs/UnityTests-PlayMode-20261006T114355025Z.log`，记录 `Test run completed. Exiting with code 0 (Ok)`。
+- XML 原件：`C:/Users/Inori/AppData/Local/Temp/double-block-recovery-03c290c6257e46cfad66f2230526c712/Recovery-GREEN.xml`。
+- 只读解析确认 `Passed`、517 total、517 passed、0 failed，测试开始 `2026-10-06 11:44:18Z`，结束 `11:46:07Z`。
+- 新用例 `FYP.UA.Networking.Tests.UABattlePresenterTests.BeginRecoveryReconcilesBlockedFrontLineWithoutNewSnapshot` 为 Passed，与当前提交新增用例对应。
+- 测试在最终修复代码上执行、随后提交；提交后核对代码无变化。没有把提交时间晚于测试时间描述成重新运行测试。
+- XML SHA256：`861F92EF027035F1044B8522CF7E612574D11761D3C6245BA58F7A08662F6D4F`。
+- 永久证据副本：`C:/Users/Inori/Unity/FYP/Logs/DoubleBlockTask3-Final-20261006T1149Z/Networking-GREEN-517.xml`。
+
+### 本轮命令与退出码
+
+| 命令／操作 | Exit code | 结果 |
+| --- | ---: | --- |
+| `git rev-parse HEAD`、`git show --stat --oneline HEAD` | 0 | HEAD=3d6776a9 |
+| `git diff --exit-code HEAD --` 产品／回归测试两文件 | 0 | 代码对应已提交内容 |
+| GREEN XML 解析及日志检查 | 0 | 517/517，通过退出 0 |
+| XML/link 基线记录、SDD 与 XML 复制备份、Cards/zip 指纹检查 | 0 | 保护基线确认 |
+| `dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources` | 0 | fresh restore 成功 |
+| `dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore` | 0 | fresh build：0 warnings、0 errors |
+| Windows 输出精确解析和清理 | 0（实际文件操作） | 精确目录验证成功并已清理；诊断组合进程返回 1，原因是查找不存在的 Unity 进程，不是清理失败 |
+| 下述 Unity BuildAndVerifyWindows 命令 | 0 | 新 audit 符合要求 |
+| audit 检查／副本保留、生成 link 文件清理、XML 哈希检查 | 0 | 保护项回到基线 |
+| `& '.\Logs\DoubleBlockTask3-Final-20261006T1149Z\deploy-player.ps1'` | 1 | 原 Player 备份 365 文件核对成功，停止旧 PID 后首次 D3D12Core.dll 删除遇到访问拒绝 |
+| `& '.\Logs\DoubleBlockTask3-Final-20261006T1149Z\resume-deploy-player.ps1'` | 0 | 已核对原备份及 staging 后继续部署，全部哈希检查成功，新 Player 启动 |
+| `git diff --cached --exit-code`、`git diff --check c1198eb5..HEAD` | 0 | index clean，无 whitespace errors |
+| 最终 Cards/zip、XML/link、SDD、Player 与已部署哈希核对 | 0 | 无保护或部署差异，Player 有响应 |
+
+本轮 `dotnet restore/build`、Unity、外部 D 盘部署及进程停止／启动均使用 require_escalated。未修改产品代码或测试代码，未暂存文件，未创建新提交。
+
+Unity 实际参数：`-batchmode -nographics -projectPath C:/Users/Inori/Unity/FYP -executeMethod FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows -quit -logFile C:/Users/Inori/Unity/FYP/Logs/WindowsBuild-BlockFix-Final-3d6776a9-20261006T1149Z.log`，可执行文件 `D:/Unity/6000.3.9f1/Editor/Unity.exe`，通过 `Start-Process -Wait -PassThru -WindowStyle Hidden` 执行，UnityBuildExitCode=0。
+
+### 最终 Windows audit 与保护
+
+新审计生成 UTC 时间 `2026-10-06 11:52:04`，路径 `Build/CardContentVerification/Reports/windows-build-audit.json`；本轮证据副本在 `Logs/DoubleBlockTask3-Final-20261006T1149Z/windows-build-audit.json`。
+
+- BuildResult=`Succeeded`，TotalErrors=`0`，TotalWarnings=`0`，ForbiddenEntries=`[]`。
+- BuildFilePaths=365，审计 TotalSizeBytes=227,713,861。
+- 磁盘／staging／部署文件均 365 个，总 bytes=227,999,669。
+- 输出仅 `C:/Users/Inori/Unity/FYP/Build/CardContentVerification/Windows/`；清理前验证解析后的绝对路径精确相等并位于项目之内。
+- Unity 产生了新 audit 且正常退出；没有授权阻塞或以缺少 audit 的尝试记为成功。
+
+本轮保护基线：EditMode XML SHA256=`79BA658EB623F5C9B5B326972BD94E526FC11A3FD71E49379E2C64AB4E335608`，PlayMode XML SHA256=`12E5E87853B31FAC25456EF9D07A38202B0BAFB0F9FFE04FF85A0C5EE5648B20`；两项 link.xml* 基线不存在。最终两份 XML 哈希不变，构建生成的 link.xml 与 .meta 精确清理，最终不存在。
+
+本轮开始前 SDD 223 文件保存在 `Logs/DoubleBlockTask3-Final-20261006T1149Z/SddBaseline/`；追加本节前全部原文件 hash mismatch=0。追加后只允许本报告增加内容，其他原 SDD 文件保持原哈希，原报告正文保留。未覆盖、暂存或提交 XML/link/SDD。
+
+### 最终备份、部署与 Player
+
+新的 Player 备份：`D:/FYP-PlayerBackup-DoubleBlock-Final-20261006T115246458Z/`。此前备份仍保留。
+
+旧 Player PID 35620 路径先确认为 `D:/FYP/FYP.exe`，完成原部署->backup 核对后才执行 `Stop-Process -Id 35620 -Force`；未停止其他进程。首次删除 D3D12Core.dll 遇访问拒绝，检查确认旧 FYP 已退出、ACL 正常，保留备份和 staging；恢复脚本再次确认没有 FYP 进程、既有备份与 staging 哈希正确后重试成功。没有降低文件权限或扩大删除范围。
+
+仍只替换首轮报告的 8 项白名单根条目，每次删除前解析精确路径并确认在 `D:/FYP` 下，Cards 与 FYP.zip 从未移动、覆盖或删除。`CardContentVerification.exe/_Data` 按原映射部署为 `FYP.exe/FYP_Data`。
+
+- 原部署->backup：365 文件，0 mismatch。
+- staging->deployed：365 文件，0 mismatch。
+- staging->启动后：365 文件，0 mismatch。
+- 本轮新旧 Player 有 7 个文件记录不同；包含实际修复所在 `FYP_Data/Managed/FYP.UA.Presentation.dll`，SHA256=`4C3A8A3D1BC4F305B274B1E02467A9DB11DBBA7807271ECAC392A255D1EFAA56`。
+- 五份逐文件 CSV：本轮 Logs 目录内 `original-hashes.csv`、`backup-hashes.csv`、`staging-hashes.csv`、`deployed-hashes.csv`、`after-start-hashes.csv`。
+
+本轮任务前、部署前、部署后、启动后：Cards=244 文件、3,678,520,170 bytes；active-version.json SHA256 始终为 `D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7`；`D:/FYP/FYP.zip` 始终不存在，SHA256 无。无变化。
+
+最终启动命令仍为 `Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP' -PassThru`。新 Player PID **38268**，Path=`D:/FYP/FYP.exe`，HasExited=false，Responding=true；保持运行。启动后等待 8 秒并核对全部文件，随后再次进程检查有响应。
+
+最终担忧保持为此前两项既有 EditMode 文案审计失败和用户尚未执行三项人工视觉验收。本轮没有重复 EditMode，因此不声称这些失败已修复。首次 D3D12 文件锁导致的部署失败已通过保留备份的重试恢复，没有遗留授权、部署或数据保护阻塞。

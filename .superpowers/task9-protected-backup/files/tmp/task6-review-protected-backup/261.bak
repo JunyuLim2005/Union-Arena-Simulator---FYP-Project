@@ -1,0 +1,54 @@
+# Task 4 implementation report (DONE_WITH_CONCERNS)
+
+Commit: `d74c9e53 feat: integrate multiplayer sessions relay` (only the eight approved files).
+
+## TDD RED
+
+- Updated `ExpectedPackages()` to Multiplayer Services 2.4.1 and Transport 2.7.4, and added `WrongMultiplayerServicesVersionFailsClosed` before changing production files.
+- Full EditMode run on Unity 6000.3.9f1: process exit 1 / Unity test run exit 2; total 990, passed 988, failed 2, skipped 0. `WrongManifestOrResolvedPackageFailsClosed` failed because the verifier still required Transport 2.6.0 while the test expected 2.7.4. The new Multiplayer version test also failed. This was a valid verifier RED.
+- The first sandboxed Unity launch had a LicensingClient startup failure and produced no test result; it was not counted as RED. An escalated rerun produced the totals above.
+- `OnlinePlatformAdapterImplementsContract` exists in the final EditMode suite, but this hand-off contains no recorded run showing that test fail before the adapter draft was written. Its RED is unverified; the verifier RED above must not be presented as adapter behavior RED.
+
+## Package resolution and compilation
+
+- Unity resolved the edited manifest itself and generated `packages-lock.json`: Multiplayer Services 2.4.1, Transport 2.7.4, Authentication 3.8.0, Core 1.18.0.
+- UPM initially rejected the package downloads with `unable to verify the first certificate`. The download host certificate was issued by the Norton Web/Mail Shield root already trusted by Windows. Supplying that public root through process-local `NODE_EXTRA_CA_CERTS` allowed Unity's package manager to resolve packages with TLS verification enabled. `UPM_CACERT` was ignored by this UPM version. Temporary certificate and downloaded package archives in this report directory must not be staged.
+- Existing Multiplayer Play Mode 1.3.3 then failed to compile: its Scenarios Editor asmdef defines `MULTIPLAY_API_AVAILABLE` for any MPS version from 1.0.0-pre.1, while MPS 2.4.1 no longer has the referenced Multiplay Authoring API.
+- The proposed `DISABLE_DEDICATED_SERVER_EXPERIMENTAL` project define disabled Scenarios but also disabled Configurations Editor, while WorkflowUI still imports Configurations unconditionally. The define was reverted; `ProjectSettings/ProjectSettings.asset` is unchanged.
+- Public registry archive inspection: stable MPPM 1.4.0, 1.5.0, 1.6.0 and 1.6.2 retain the broad version define; 1.6.3 changes it to `[1.0.0-pre.1,2.0)`, so MPS 2.4.1 excludes old Multiplay Authoring source. The user approved the 1.6.3 pin; manifest, lock and verifier agree.
+- The separate old `com.unity.services.multiplay` 1.3.1 package contains the missing Authoring Core/Editor assemblies and depends on Core >=1.12.5, Wire >=1.4.0 and Newtonsoft >=3.0.2 among others. Adding an unused legacy service is outside the requested design.
+
+## Public API audit and decisions
+
+- MPS 2.4.1 public `ISessionInfo` exposes `Created`, `AvailableSlots`, `MaxPlayers`, and public properties; public `ISession` exposes session/player events and properties but not `Created`. Public `IReadOnlyPlayer` exposes `Joined`, `Id`, and `Properties`, sufficient for stable player-name ordering.
+- Public `ISession.Network` exposes no Relay QoS region. The visible region must remain `自动（QoS）`.
+- `InitializationOptions.SetEnvironmentName` is in the public `Unity.Services.Core.Environments` assembly. The Online asmdef needs that reference in addition to Core, Authentication and Multiplayer.
+- Existing `UALanConnectionService.AttachHost/AttachClient` set `ownsNetworkLifecycle = false`; its `Dispose()` shuts down `NetworkManager` only when that flag is true. Thus the Online room wrapper may attach to NGO and detach its handlers while Sessions remains the sole network lifecycle owner.
+- MPS maps some underlying Lobby errors to `SessionError.Unknown`; adapter error mapping must use stable fallback codes and messages without forwarding exception text.
+
+## Implementation and GREEN
+
+- Added `UgsOnlinePlatformAdapter` and its Unity `.meta`. It initializes Core in the configured environment, signs in anonymously, creates public two-player Sessions through `WithRelayNetwork()`, queries matching waiting rooms, joins by ID, reconnects using `ua-online-v1`, updates host lock/status, and leaves through `DeleteAsync()` for host or `LeaveAsync()` for client.
+- Session/player properties use public visibility and the specified String1/String2/String3 indexes. Player names come from public player properties in `Joined` then `Id` order. Event handlers are removed before leave. Room count is the SDK's `MaxPlayers - AvailableSlots`; displayed region is `自动（QoS）`. Error logs contain only operation, exception type and service code; surfaced errors have stable codes and Chinese messages.
+- Unity 6000.3.9f1 full EditMode result `TestResults-EditMode.xml`: total 991, passed 991, failed 0, skipped 0. The corresponding `UnityTests-EditMode-20261021T084302117Z.log` says `Test run completed. Exiting with code 0 (Ok)`.
+- Unity 6000.3.9f1 standard `-Platform PlayMode -AssemblyNames FYP.UA.Networking.Tests` result `TestResults-PlayMode.xml`: total 845, passed 845, failed 0, skipped 0. The corresponding `UnityTests-PlayMode-20261021T084512654Z.log` says `Test run completed. Exiting with code 0 (Ok)`.
+- `dotnet build FYP.UA.Online.csproj` completed with 0 warnings and 0 errors in the hand-off. Package lock resolves MPPM 1.6.3, MPS 2.4.1, Transport 2.7.4, Authentication 3.8.0 and Core 1.18.0.
+- Allowed diff and package lock were reviewed. `ProjectSettings/ProjectSettings.asset` is clean; LAN `FYP.UA.Networking.asmdef` still references only MatchCore, Collections, NGO and Transport. No legacy Multiplay package, PackageCache edit, TLS bypass or project-persisted certificate setting was added.
+
+## Integration concern outside Task 4 scope
+
+`UAOnlineSession.EnterRoomAsync` checks `membership.Room.CanJoin` after a successful join. The required truthful SDK count (`MaxPlayers - AvailableSlots`) becomes 2 in a full two-player room, causing that post-join check to report RoomFull and leave. The controller assigned this correction to Task 5: a successful membership should revalidate compatibility/status/identity without testing whether a third player could join.
+
+## Concerns
+
+- No independent adapter-contract RED run was preserved, so adapter TDD evidence is incomplete. The final contract reflection test and suites pass.
+- Tests do not prove a real two-client UGS/Relay session against a configured Unity project; that needs an end-to-end environment check.
+
+## Review resolution: retryable Leave/Delete cleanup
+
+Commit: `98c22872 fix: preserve retryable online session cleanup` (adapter and existing verifier tests only).
+
+- Added `FailedOnlineLeaveKeepsSessionForOneCleanRetry` first, using a deterministic `ISession` proxy whose first client `LeaveAsync` fails and second succeeds. Full EditMode RED: 992 total, 991 passed, 1 failed, skipped 0; Unity test runner exited with code 2, and the script exited 1. The sole failure was `Expected: True, But was: False` at the post-failure `HasActiveSession` assertion. This is a valid behavior RED for the review finding.
+- `UgsOnlinePlatformAdapter.LeaveAsync` now unsubscribes its three player events once, retains the same session and metadata if SDK cleanup fails, and clears them only after successful SDK Leave/Delete. The second call retries that same session; stable service code/Chinese message mapping remains in place.
+- Focused EditMode GREEN: 1/1, Unity exit 0. Complete EditMode GREEN: 992/992, Unity exit 0. Standard Networking PlayMode GREEN: 845/845, Unity exit 0. `ProjectSettings/ProjectSettings.asset` remained clean; only the adapter and existing verifier test file changed for this resolution.
+- Remaining Minor: successful reconnect replaces the adapter's active session and removes its callbacks from the old SDK handler, but does not explicitly close that previous SDK handler. This needs a separate SDK lifecycle audit; no protocol or reconnect behavior was changed here. The Task 5 post-join count issue above also remains outside this fix.

@@ -1,0 +1,297 @@
+# Collapsible panels Task 3 implementation report
+
+## Scope
+
+- Requirement source: `.superpowers/sdd/collapsible-panels-task-3-brief.md` only.
+- Branch: `animation-branch`; starting HEAD: `e2041b54`.
+- Followed TDD and ponytail: existing requests, modals, selection state, and `UACollapsiblePanel` are reused; no coordinator or dependency was added.
+- Only the six authorized existing C# files are included in the implementation commit. This report is not staged.
+- No Scene, Builder, Inspector wiring, Task 2 contract, or unrelated user file was edited by this task. Test commands generate logs and Unity result artifacts through their normal workflow.
+
+## Implementation
+
+1. `UABattleUiContracts.cs`: both requests expose `OperationId` through a trailing optional constructor parameter. Card requests fall back to `SessionId`; option requests use a deterministic length-prefixed fingerprint of their option tokens and text. Existing call sites remain source compatible.
+2. `UACardSelectionModalUI.cs`: authoritative operations bind the serialized `collapsiblePanel`, retain selected option objects and order, callbacks, and interaction-disabled state during a same-ID refresh, and update visible candidate information in place. The animation root and matching candidate Visual objects are reused. New IDs reset selection and expand. Close clears delegates before ending the panel operation. Ordinary read-only Viewer opens do not begin a collapse operation.
+3. `UAOptionSelectionModalUI.cs`: authoritative same-ID refreshes retain the selected index, callbacks, and interaction flag; tabs are reused and visible text/progress is refreshed. New IDs reset tabs/index and expand. Close clears delegates before `EndOperation`.
+4. `UAEffectSessionPresenter.cs`: the shared `BuildOperationId` returns `effect:{Id}:{Step}:{StepId}`. Card and option requests use it; Raid body/position/retire steps append `:raid-body`, `:raid-position`, and `:raid-retire`. Inline operations use the same identity and retain `selectedTokens` across same-operation snapshots; leaving inline ends the operation, and match reset calls `ResetForLifecycle`.
+5. Presenter callback versions and awaiting-snapshot flags now change only when the corresponding operation changes. This lets the original delegates retained by a modal remain valid after a display refresh and prevents pending operations from becoming enabled again. Option confirmation validates against the current authoritative candidates.
+6. Return-to-deck capture continues to use the existing view adapter, animation root, and candidate objects. No planner/controller or top-before-bottom sequencing code was changed.
+
+## Files
+
+- `Assets/Script/Network/Presentation/UABattleUiContracts.cs`
+- `Assets/Script/Battle/UA/UACardSelectionModalUI.cs`
+- `Assets/Script/Battle/UA/UAOptionSelectionModalUI.cs`
+- `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+
+## TDD evidence and commands
+
+Unity tests were launched sequentially, never with two Editors running together. A first sandbox launch stalled at `Licensing is not yet initialized`; that specific process was stopped and its shell session ended. All executable test runs below used the approved escalated environment so the local Unity licensing service was accessible.
+
+The focused launcher used the following command shape, with `FILTER` and `NAME` replaced by the exact values listed below:
+
+```powershell
+$taskArgs = @('-batchmode','-nographics',
+  '-projectPath','C:\Users\Inori\Unity\FYP',
+  '-runTests','-testPlatform','PlayMode',
+  '-assemblyNames','FYP.UA.Networking.Tests',
+  '-testFilter','FILTER',
+  '-testResults','C:\Users\Inori\Unity\FYP\Logs\NAME.xml',
+  '-logFile','C:\Users\Inori\Unity\FYP\Logs\NAME.log')
+$taskProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+  -ArgumentList $taskArgs -PassThru -Wait -WindowStyle Hidden
+$taskProcess.ExitCode
+```
+
+### RED: operation contracts and modal/inline selection state
+
+Filter:
+
+```text
+SelectionOperationContracts|CollapsedCardRefresh|CollapsedOptionRefresh|CollapsedInlineSnapshot|EffectRequestsShareStableOperationIds|ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot
+```
+
+- First run: `NAME = task3-red`; Unity exit `2`; XML total `7`, passed `2`, failed `5`. It identified missing collapse fields and missing `OperationId` contracts.
+- The fixtures were then adjusted to let the existing UI run even before the serialized fields existed, with state assertions evaluated first. No production implementation had been written.
+- Behavioral RED: `NAME = task3-red-behavior`; Unity exit `2`; XML total `7`, passed `2`, failed `5`.
+
+Observed failures:
+
+```text
+CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction
+Expected: "2 / 3"; But was: "0 / 3"
+
+CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction
+Expected: "Updated second"; But was: "First"
+
+CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle
+Expected: ["b", "a"]; actual selectedTokens had 0 elements
+
+SelectionOperationContractsHaveStableFallbacksAndExplicitIds
+EffectRequestsShareStableOperationIdsIncludingRaidSubsteps
+Requests must expose stable operation identity; expected not null, actual null
+```
+
+Logs/results: `Logs/task3-red-behavior.log`, `Logs/task3-red-behavior.xml`.
+
+### First focused GREEN
+
+After minimal implementation, `NAME = task3-green` used:
+
+```text
+SelectionOperationContracts|CollapsedCardRefresh|CollapsedOptionRefresh|CollapsedInlineSnapshot|EffectRequestsShareStableOperationIds|ReturnPlannerResolvesEverySourceByOrdinalOrBoardSlot|CardEffectUsesImageSelectionViewAndSubmitsOnlyOnce|Viewer.*Close|AuthoritativeSelectionReplacesViewer
+```
+
+Output: Unity exit `0`; XML total `14`, passed `14`, failed `0`.
+
+### RED: Presenter retained delegates and pending state
+
+Self-review identified the need to directly prove Presenter behavior in addition to modal-local state. The Presenter per-refresh version/pending-state statements were restored to their original behavior while the new parameterized test was introduced.
+
+Filter: `SameOperationPresentationRefreshPreservesCallbackAndPendingState`.
+
+- `NAME = task3-presenter-red`: total `4`, passed `1`, failed `3`. Inspection found that the option case captured the view's forwarding method rather than its original callback.
+- The test was corrected to capture `ChooseCallback` directly.
+- Confirmed RED: `NAME = task3-presenter-red-confirmed`; Unity exit `2`; total `4`, passed `0`, failed `4`.
+
+Observed failures:
+
+```text
+SameOperationPresentationRefreshPreservesCallbackAndPendingState(False,False)
+SameOperationPresentationRefreshPreservesCallbackAndPendingState(True,False)
+Original operation callback: expected command Count 1; actual Count 0
+
+SameOperationPresentationRefreshPreservesCallbackAndPendingState(False,True)
+SameOperationPresentationRefreshPreservesCallbackAndPendingState(True,True)
+Pending interaction: expected False; actual True
+```
+
+Then the operation-scoped Presenter version/pending-state fix was reinstated.
+
+### Final focused GREEN
+
+`NAME = task3-focused-final`; filter:
+
+```text
+SelectionOperationContracts|CollapsedCardRefresh|CollapsedOptionRefresh|CollapsedInlineSnapshot|SameOperationPresentationRefresh|EffectRequestsShareStableOperationIds|CardEffect|Option|Raid|OrderedSelection|ReturnPlanner|Viewer.*Close|AuthoritativeSelectionReplacesViewer
+```
+
+Output: Unity exit `0`; XML total `89`, passed `89`, failed `0`.
+
+Includes card/option/inline collapse behavior, stable request IDs and Raid substeps, retained original callbacks, disabled pending operations, ordered selection, return-to-deck source objects, planner order, and adjacent Viewer regressions.
+
+### Complete Networking verification
+
+Exactly one complete Networking suite was launched after focused GREEN:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Output: command exit `0`; `Unity PlayMode tests passed: 716`.
+`TestResults-PlayMode.xml`: total `716`, passed `716`, failed `0`.
+Full log: `Logs/UnityTests-PlayMode-20261016T193617732Z.log`.
+
+## Self-review
+
+- Checked all six authorized diffs against the brief.
+- Same-operation card refresh does not clear `selectedOptions`; matching option objects are reused so both selection order and animation Visual identity survive.
+- Same-operation option refresh does not call `ClearTabs`, reset the selected index, replace delegates, or force interaction to true.
+- Close nulls delegates before `EndOperation`; new-operation and lifecycle resets are separate from collapse/expand.
+- Presenter versions are operation-scoped; callbacks still validate current server state. Existing match/reset/version guards remain in place.
+- Inline snapshots retain ordered tokens only while ID/Step/StepId remains the same, and progress updates as tokens are selected.
+- Existing Raid flow decisions and return animation planning/execution are reused.
+- No new library, runtime coordinator, test helper file, or Scene/Builder change.
+- Final `git diff --cached --check`: exit `0`, no output. `git diff --cached --name-only` contained exactly the six authorized files. The staged diff was reread before commit, including all added behavior tests.
+
+## Follow-up / attention points
+
+- The new serialized collapse fields intentionally remain unwired in Scene/Builder assets in this task; integration must supply the existing `UACollapsiblePanel` instances in the later wiring task.
+- Dedicated read-only Inspector wiring remains out of scope as required.
+- Same-operation candidates that disappear are hidden while their existing option objects/selections remain retained until the operation closes or changes. The Presenter validates submitted tokens against the latest authoritative candidates.
+- Unity compilation/test logs contain existing unused-event warnings and scene/audio warnings; the final suite result determines success, not log silence.
+- The report is intentionally not included in the six-file implementation commit.
+
+## Commit
+
+DONE: `824c2b19a5c106c8c52487a786331cca33908766` — `feat: collapse effect selection panels`.
+
+Commit output:
+
+```text
+[animation-branch 824c2b19] feat: collapse effect selection panels
+6 files changed, 418 insertions(+), 40 deletions(-)
+```
+
+Post-commit verification: the commit lists exactly the six authorized files; the index is empty; those six worktree paths have no remaining changes. The report is not in the commit. Complete Networking was run once before commit, with `716/716` passing; the final code after that run differs only by removal of one accidental blank line in the animation test.
+
+### Staging interruption
+
+The first `git add` encountered an existing zero-byte `.git/index.lock`. A read-only elevated check found no active Git process and a lock timestamp approximately ten minutes old. Before the parent's stop instruction arrived, the empty lock had been preserved as `Logs/task3-stale-index-20261017.lock` and exactly the six authorized files had been staged. No commit had occurred. The parent then independently verified no Git process, no active index lock, the exact six-file index, the expected branch and starting HEAD, and explicitly authorized continuing from that state without moving/creating locks or unstaging files. On resume, no lock-file operation or restaging was performed; only checks, the six-file commit, and this requested report update were performed. The preserved empty lock file is outside the commit and left for the parent to handle.
+
+## Review follow-up: reset same-ID operations on Recovery
+
+### Finding and minimal fix
+
+Independent review identified a lifecycle defect: `ApplyRecoverySnapshot` could treat an authoritative recovery snapshot with unchanged Id/Step/StepId as an ordinary same-operation refresh. This preserved inline selections/collapse state and card/option callback versions and awaiting flags. The call chain was checked against `UABattlePresenter.BeginRecovery`: it disables interaction but does not perform an unconditional effect lifecycle reset.
+
+The fix reuses `ResetForNewMatch()` immediately before `ApplySnapshot()` in `UAEffectSessionPresenter.ApplyRecoverySnapshot`. This replaces the narrower pending-Raid special case. The existing reset ends inline collapse state, clears tokens and presentation fingerprints/operation IDs, invalidates old callback versions, clears awaiting flags, closes card/option views, and resets the Raid wizard before the recovered operation is presented. Normal `ApplySnapshot` behavior is unchanged.
+
+The parent explicitly expanded this follow-up to include the directly related `UABattlePresenter.cs` recovery boundary after the first full run exposed duplicate presentation. Three C# files are changed:
+
+- `Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs`
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+
+### TDD RED
+
+Before changing production code, added five behavior cases:
+
+- A real `UABattlePresenter.BeginRecovery` / `ApplyRecoverySnapshot` sequence with the identical snapshot, an inline 2/3 ordered selection, and a collapsed panel. Recovery must clear the old tokens, show the same authoritative operation expanded at 0/3, and allow a fresh `c,b,a` order to submit normally.
+- Card/option view cases, each with and without a pending submission. Recovery must clear old awaiting flags, reopen the operation, reject both old confirmation and cancellation delegates after interaction resumes, and let the new operation submit once.
+
+Exact RED command (approved escalated environment for Unity licensing):
+
+```powershell
+$taskArgs = @('-batchmode','-nographics',
+  '-projectPath','C:\Users\Inori\Unity\FYP',
+  '-runTests','-testPlatform','PlayMode',
+  '-assemblyNames','FYP.UA.Networking.Tests',
+  '-testFilter','RecoverySnapshotRestartsSameInlineOperation|RecoverySnapshotRestartsSameModalOperation',
+  '-testResults','C:\Users\Inori\Unity\FYP\Logs\task3-recovery-red.xml',
+  '-logFile','C:\Users\Inori\Unity\FYP\Logs\task3-recovery-red.log')
+$taskProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+  -ArgumentList $taskArgs -PassThru -Wait -WindowStyle Hidden
+$taskProcess.ExitCode
+```
+
+Result: Unity process exit `2` (printed by the PowerShell launcher, whose own exit was `0`); total `5`, passed `0`, failed `5`. Expected failures:
+
+```text
+RecoverySnapshotRestartsSameInlineOperationExpandedWithoutOldSelection
+Expected: <empty>; But was: < "b", "a" >
+
+RecoverySnapshotRestartsSameModalOperationAndInvalidatesOldCallbacks(False,False)
+RecoverySnapshotRestartsSameModalOperationAndInvalidatesOldCallbacks(True,False)
+Callbacks captured before recovery must remain invalid after interaction resumes.
+Expected command Count 0; actual Count 1
+
+RecoverySnapshotRestartsSameModalOperationAndInvalidatesOldCallbacks(False,True)
+RecoverySnapshotRestartsSameModalOperationAndInvalidatesOldCallbacks(True,True)
+Expected awaiting flag False; actual True
+```
+
+### Focused GREEN and regression coverage
+
+After the minimal production fix, exact GREEN command:
+
+```powershell
+$taskArgs = @('-batchmode','-nographics',
+  '-projectPath','C:\Users\Inori\Unity\FYP',
+  '-runTests','-testPlatform','PlayMode',
+  '-assemblyNames','FYP.UA.Networking.Tests',
+  '-testFilter','RecoverySnapshotRestartsSameInlineOperation|RecoverySnapshotRestartsSameModalOperation|RaidRecoverySnapshot|SameOperationPresentationRefresh|CollapsedCardRefresh|CollapsedOptionRefresh|CollapsedInlineSnapshot|RaidWizard|AttackEnd|OrderedSelectionKeepsCandidateVisualsUntilNextSnapshot',
+  '-testResults','C:\Users\Inori\Unity\FYP\Logs\task3-recovery-green.xml',
+  '-logFile','C:\Users\Inori\Unity\FYP\Logs\task3-recovery-green.log')
+$taskProcess = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' `
+  -ArgumentList $taskArgs -PassThru -Wait -WindowStyle Hidden
+$taskProcess.ExitCode
+```
+
+Result: Unity process exit `0`, launcher exit `0`; total `43`, passed `43`, failed `0`, result `Passed`.
+
+This includes the five new cases, existing Raid recovery retry/wizard behavior, normal same-operation selection/collapse preservation, retained callback and pending-state refresh behavior, AttackEnd behavior, and ordered-selection Visual retention.
+
+### Full-suite verification and self-review
+
+Because the reused lifecycle reset also manages Raid, AttackEnd and animation-related presentation state, a complete Networking suite was run after the first focused GREEN:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+First complete result: command exit `1` (Unity process exit `2` recorded by the Editor log); total `721`, passed `713`, failed `8`, duration `304.3262446` seconds. Log: `Logs/UnityTests-PlayMode-20261016T195135191Z.log`.
+
+These existing failures are preserved as additional RED evidence, with their assertions unchanged:
+
+```text
+BeginRecoveryRestoresRetirement: Expected 1; But was 2
+BindingRaidRejectionRetriesOnlyUnchangedAwaitingRaid: Expected 2; But was 3
+RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce: Expected 1; But was 2
+RecoveryCancelsEntryWithoutOpeningOldPanel: Expected 1; But was 2
+RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel: Expected 1; But was 2
+RecoverySnapshotCancelsEntryWithoutOpeningOldPanel: Expected 1; But was 2
+RecoverySnapshotRestoresRetirement: Expected 1; But was 2
+DirectRecoverySnapshotCancelsDeferredTriggerCallback: Expected 1; But was 2
+```
+
+Root cause: `UABattlePresenter.ApplySnapshot(snapshot, recovery: true)` first called the ordinary effect `ApplySnapshot`, then called effect `ApplyRecoverySnapshot` later in the same method. Resetting and reapplying after the first call displayed a newly recovered operation twice. The parent approved the smallest boundary correction: guard only the earlier ordinary effect call with `if (!recovery)`, retaining the existing later Recovery call and all other Presenter behavior. The effect Recovery path can then always reset safely and present exactly once, including identical operation IDs, without a timing or state heuristic.
+
+The final focused filter merges the original 43 related cases (including all five new tests) and all eight existing full-suite failures:
+
+```text
+RecoverySnapshotRestartsSameInlineOperation|RecoverySnapshotRestartsSameModalOperation|RaidRecoverySnapshot|SameOperationPresentationRefresh|CollapsedCardRefresh|CollapsedOptionRefresh|CollapsedInlineSnapshot|RaidWizard|AttackEnd|OrderedSelectionKeepsCandidateVisualsUntilNextSnapshot|BeginRecoveryRestoresRetirement|BindingRaidRejectionRetriesOnlyUnchangedAwaitingRaid|RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce|RecoveryCancelsEntryWithoutOpeningOldPanel|RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel|RecoverySnapshotCancelsEntryWithoutOpeningOldPanel|RecoverySnapshotRestoresRetirement|DirectRecoverySnapshotCancelsDeferredTriggerCallback
+```
+
+Command: the exact focused launcher above with that filter, `-testResults C:\Users\Inori\Unity\FYP\Logs\task3-recovery-boundary-green.xml` and `-logFile C:\Users\Inori\Unity\FYP\Logs\task3-recovery-boundary-green.log`. Final focused result: Unity process exit `0`, launcher exit `0`; total `51`, passed `51`, failed `0`, result `Passed`. This is the original 43 cases plus the eight existing full-suite failures, with no weakened assertions.
+
+The required final complete Networking run was launched after that GREEN with the same complete-suite command above. Log: `Logs/UnityTests-PlayMode-20261016T200035840Z.log`. Final complete result: command exit `0`; `Unity PlayMode tests passed: 721`. XML total `721`, passed `721`, failed `0`, result `Passed`, duration `302.4014092` seconds.
+
+Self-review: no new lifecycle coordinator, dependencies, Scene/Builder changes, or Inspector wiring. The existing complete reset is used only by the Recovery entry point; ordinary same-operation snapshots continue preserving local state. Existing Raid retry semantics are covered by the focused suite. `git diff --check -- Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs` returned exit `0` with no output before the first full run. Final `git diff --check -- Assets/Script/Network/Presentation/UAEffectSessionPresenter.cs Assets/Script/Network/Presentation/UABattlePresenter.cs Assets/Tests/PlayMode/UABattlePresenterTests.cs` also returned exit `0` with no output after the passing full run.
+
+Follow-up staging was attempted only after the final `51/51` focused and `721/721` full GREEN, but Git reported an existing `.git/index.lock`; `git add` failed and the index remained empty. The parent independently verified no Git process and a zero-byte stale lock, deleted exactly that lock, and instructed this agent to continue. No lock file has been moved, created, or removed by this agent in this follow-up. Before retrying, the index was checked empty. Exactly the three authorized paths were staged; `git diff --cached --check` returned `0` with no output and `git diff --cached --name-only` listed only those three files. The staged production diff and added tests were reviewed before commit.
+
+### Follow-up completion
+
+DONE: `17c4c4abf6820d16a00a6852a3ec7099764688ca` — `fix: reset collapsible effect panels on recovery`.
+
+```text
+[animation-branch 17c4c4ab] fix: reset collapsible effect panels on recovery
+3 files changed, 106 insertions(+), 11 deletions(-)
+```
+
+Post-commit checks confirm exactly the three authorized files are in this commit, the index is empty, and those three worktree paths have no remaining changes. This report is not included in the commit.
+
+Concerns: no outstanding defect found in this follow-up. Recovery intentionally invalidates pre-recovery callbacks and restarts the authoritative operation expanded, even when the operation ID is unchanged. Ordinary same-operation refresh preservation, Raid recovery retry, and existing single-presentation animation recovery behavior all pass. Scene/Builder/Inspector wiring remains the separate later task already noted above.

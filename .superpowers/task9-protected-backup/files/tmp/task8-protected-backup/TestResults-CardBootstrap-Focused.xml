@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.3110769">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="530" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.311077" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1335" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="242" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.299539" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26136" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1336" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="242" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.297105" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1337" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="242" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.295089" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1338" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="242" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.293016" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1339" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="242" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.290841" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1092" name="CardContentBootstrapSceneBuilderTests" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.285470" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1095" name="BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests.BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder" methodname="BuilderRunsTwiceWithoutChangingBattleSceneAndWritesExactOrder" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" seed="2140085187" result="Passed" start-time="2026-08-25 17:00:46Z" end-time="2026-08-25 17:00:47Z" duration="1.270231" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Card Content Bootstrap scene and Build Settings built.
+Card Content Bootstrap scene and Build Settings built.
+Card Content Bootstrap scene and Build Settings built.
+Card Content Bootstrap scene and Build Settings built.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

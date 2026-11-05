@@ -1,0 +1,116 @@
+### Task 5: Runtime 组合、房间状态与线上重连
+
+**Files:**
+- Create: `Assets/Script/UAOnlineBootstrapRuntimeOwner.cs`
+- Modify: `Assets/Script/Network/Online/UAOnlineSession.cs`
+- Modify: `Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs`
+- Modify: `Assets/Script/Network/Transport/UALanConnectionService.cs`
+- Modify: `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`
+- Modify: `Assets/Tests/PlayMode/UAReconnectTests.cs`
+
+**Interfaces:**
+- Consumes: `UACardDatabase`、`UADeckFileStore`、`EvaRedDeckLoader`、`NetworkManager` 与 Tasks 2–4。
+- Produces: 场景 owner；UGS reconnect 后复用现有 token/snapshot 协议。
+
+**Controller resolutions：**
+- 新建 `UAOnlineBootstrapRuntimeOwner.cs` 必须连同 Unity 自动生成的 `.meta` 一并追踪。
+- Task 4 已证明成功 Join 后真实 `PlayerCount` 会是 2/2；因此 Join 前必须用当前公开列表项执行完整 `CanJoin`（相容、WaitingForPlayer、未满），SDK 成功返回 membership 后只复核 room id、相容性与仍非关闭/比赛中状态，不得再以“未满”否定已经占据第二席的自己。增加 2/2 membership 成功 Join 回归；不得让第三位绕过 SDK 容量控制。
+- `UAOnlineLobbyUI` 要到 Task 6 才创建。Task 5 owner 先完成 session/network/deck/reconnect/Leave-before-Dispose 组合并暴露 UI 所需 session；Task 6 再加入 typed UI serialized field 与事件绑定。不得为编译提前创建空 UI 类或用不安全的 `MonoBehaviour` 占位。
+
+- [ ] **Step 1: 写状态同步和重连失败测试**
+
+```csharp
+[Test]
+public async Task HostPhaseLocksPublicSessionBeforeMatch()
+{
+    var platform = new FakeOnlinePlatform();
+    var bridge = new FakeBootstrapSession();
+    using var online = CreateOnlineSession(platform, _ => bridge);
+    await online.InitializeAsync("Host");
+    await online.CreateRoomAsync("Room", ValidDeck());
+    bridge.RaisePhase(UARoomPhase.ValidatingDecks);
+    await platform.WaitForUpdateAsync();
+    Assert.That(platform.LastUpdate,
+        Is.EqualTo((UAOnlineRoomStatus.ValidatingDecks, true)));
+}
+
+[Test]
+public async Task ClientDisconnectReconnectsSessionThenReattachesNgo()
+{
+    var platform = new FakeOnlinePlatform();
+    var bridge = new FakeBootstrapSession();
+    using var online = CreateOnlineSession(platform, _ => bridge);
+    await online.InitializeAsync("Client");
+    await online.JoinRoomAsync("room", ValidDeck());
+    Assert.That(online.TryBeginReconnect(), Is.True);
+    await platform.WaitForReconnectAsync();
+    Assert.That(platform.ReconnectCalls, Is.EqualTo(1));
+    Assert.That(bridge.AttachClientCalls, Is.EqualTo(2));
+}
+
+[Test]
+public async Task HostLossReturnsClientToBrowsingWithoutMigration()
+{
+    var platform = new FakeOnlinePlatform
+    {
+        ReconnectException = new UAOnlineException(
+            UAOnlineErrorCode.HostLeft, "房主已断线，对局已结束")
+    };
+    using var online = CreateJoinedOnlineSession(platform);
+    online.TryBeginReconnect();
+    await online.WaitForIdleAsync();
+    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+    Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+}
+```
+
+- [ ] **Step 2: 运行 RED**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: `TryBeginReconnect` 行为测试失败。
+
+- [ ] **Step 3: 连接外部异步重连**
+
+`TryBeginReconnect()` 只有 InRoom、Client、无进行中 reconnect 时返回 true，并启动内部捕获异常的流程：Reconnecting → platform reconnect → `RoomSession.AttachClient()` → InRoom；失败则 cleanup、发 `HostLeft/ConnectionFailed` 中文错误并回 Browsing。
+
+owner 建立 connection service 后：
+
+```csharp
+connectionService.SetExternalReconnectHandler(
+    () => onlineSession != null && onlineSession.TryBeginReconnect());
+```
+
+Coordinator 继续持有旧 `clientReconnectToken` 与最后 revision；NGO 再连接后现有 `RequestSnapshot` 恢复私有 Snapshot/EffectSession。
+
+- [ ] **Step 4: 实作 Runtime Owner**
+
+owner 序列化 `NetworkManager`、`UAOnlineLobbyUI`、`UACardDatabase` 和 restriction snapshot，复用 `UANetworkBootstrapRuntimeOwner` 的牌组读取/验证规则。compatibility 使用：
+
+```csharp
+string contentVersion = new FYP.CardContent.ActiveContentStore()
+    .Load()?.ContentVersion ?? "builtin-ua-cards-v1";
+new UAOnlineCompatibility(
+    Application.version,
+    UANetworkRoomSession.RoomProtocolVersion,
+    "ua-restrictions-jp-v1",
+    contentVersion)
+```
+
+`ua-restrictions-jp-v1` 随 restriction snapshot 内容变更时必须显式升级；内建卡表使用 `builtin-ua-cards-v1`，下载内容使用已安装 `ActiveContentVersion.ContentVersion`。不能用时间或随机值。返回主菜单必须先 await `LeaveAsync()` 再载入场景；owner/transport 不直接 shutdown Online NGO。
+
+显示名称若为空，由 owner 在本次运行建立一次 `玩家-` 加四位数字的名称，并传给 `InitializeAsync`；只有 Browsing 状态允许修改。房间中的双方名称来自 `PlayerNamesChanged`，不从 NGO ClientId 推导。
+
+- [ ] **Step 5: 运行 GREEN**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: Online tests、`UAReconnectTests` 与 `RealNgoHostDropDuringMatchEndsClientWithoutMigration` PASS。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'Assets/Script/UAOnlineBootstrapRuntimeOwner.cs' 'Assets/Script/Network/Online/UAOnlineSession.cs' 'Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs' 'Assets/Script/Network/Transport/UALanConnectionService.cs' 'Assets/Tests/PlayMode/UAOnlineSessionTests.cs' 'Assets/Tests/PlayMode/UAReconnectTests.cs'
+git commit -m "feat: connect online rooms to shared match flow"
+```
+

@@ -1,0 +1,75 @@
+# Draw 动画 Task 1 报告
+
+**最终状态：DONE**  
+**提交：** `4cd2eabf` — `feat: plan authoritative draw animation cues`  
+**TDD 结果：** 已观察到有效 RED；GREEN 为 Networking PlayMode 473/473 通过。
+
+## 实现内容
+
+- 新增纯快照 `UADrawAnimationPlanner`：根据前后快照、牌库数量变化和新增手牌推导 Draw cues；按玩家座位和手牌 Slot 排序。
+- 仅把确实来自隐藏牌库的新增手牌作为抽卡：排除前一快照中已在手牌、Life、RevealedLife、FrontLine、EnergyLine、Outside 或 Removed 的卡，并跳过 Mulligan、无效/相同/跨对局快照。
+- 扩展 `UACombatAnimationCueType.Draw`，并添加 `DestinationKey` 与 `RevealDestinationFace`；新构造参数位于末尾，保持原有调用兼容。
+- 增加四类 Planner 测试，覆盖本地明牌、对手多张暗牌及 Slot 顺序、Mulligan/其他区域回手排除，以及首快照/相同/跨对局快照。
+
+## 历史阻塞记录
+
+前两次 RED 尝试均在 Unity 编译前被 Licensing Client 阻塞，没有观察到有效 RED，因此当时没有编写生产代码。
+
+第一次尝试日志：`Logs/UnityTests-PlayMode-20261005T142428706Z.log`。
+
+```text
+[Licensing::Module] Error: Timed-out after 60.00s, waiting for Licensing to initialize
+[Licensing::Module] Error: Licensing initialization failed after 74.83s
+[Licensing::Module] Timed-out after 60.01s, waiting for channel: "LicenseClient-Inori"
+[Licensing::Module] The re-connection attempt was UN-successful.
+[Licensing::Module] Error: 'com.unity.editor.headless' was not found.
+```
+
+第二次尝试时，Unity Hub 和 Licensing Client 进程看似已运行，但通道仍拒绝连接。日志：`Logs/UnityTests-PlayMode-20261005T143306230Z.log`。
+
+```text
+[Licensing::IpcConnector] Connection to channel LicenseClient-Inori refused
+[Licensing::Module] Timed-out after 60.01s, waiting for channel: "LicenseClient-Inori"
+[Licensing::Module] Error: Licensing initialization failed after 74.82s
+[Licensing::Module] Error: The connection with the Unity Licensing Client has been lost. Attempting to reconnect.
+```
+
+根因确认是 sandbox 启动的 Unity Licensing Client 无权读取 `C:/Users/Inori/AppData/Local/Unity/config/production.json`，不是许可证未激活。通过已批准的沙箱外命令运行后，测试才能正常启动。
+
+## RED 证据
+
+PowerShell 默认执行策略先拒绝了脚本调用（`PSSecurityException: running scripts is disabled on this system`）。随后使用进程级 `ExecutionPolicy Bypass` 执行同一项目测试脚本：
+
+```powershell
+C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -Command "& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'"
+```
+
+RED 日志：`Logs/UnityTests-PlayMode-20261005T144708062Z.log`。编译器按预期报告新 Planner/cue API 尚不存在：
+
+```text
+UACombatAnimationTests.cs(27,40): error CS0103: The name 'UADrawAnimationPlanner' does not exist in the current context
+UACombatAnimationTests.cs(30,71): error CS0117: 'UACombatAnimationCueType' does not contain a definition for 'Draw'
+UACombatAnimationTests.cs(33,29): error CS1061: 'UACombatAnimationCue' does not contain a definition for 'DestinationKey'
+UACombatAnimationTests.cs(34,29): error CS1061: 'UACombatAnimationCue' does not contain a definition for 'RevealDestinationFace'
+Scripts have compiler errors.
+```
+
+观察到这组有效 RED 后才编写生产实现。
+
+## GREEN 证据
+
+使用相同命令运行完整 Networking PlayMode 测试，通过：
+
+```text
+Unity PlayMode tests passed: 473
+```
+
+`TestResults-PlayMode.xml` 记录 `total=473`、`passed=473`、`failed=0`、`inconclusive=0`、`skipped=0`。GREEN 日志：`Logs/UnityTests-PlayMode-20261005T144959764Z.log`。
+
+## 自检与提交
+
+- 针对两个修改的跟踪源码文件运行 `git diff --check`，通过；输出只有 Git 的换行格式提示。
+- 检查暂存 diff 和提交内容，只有四个 Task 1 文件：Planner、Unity 生成的 `.meta`、Cue 定义文件和测试文件。
+- 提交为 `4cd2eabf`（`feat: plan authoritative draw animation cues`）；统计为 4 个文件、210 行新增、2 行删除。
+- `.superpowers/sdd` scratch、`TestResults-PlayMode.xml`、`Assets/AddressableAssetsData/link.xml*` 和其他无关文件没有暂存或提交。测试运行器更新的 `TestResults-PlayMode.xml` 保持未暂存。
+- 本次仅修订报告，没有更改产品或测试代码；因此无需重跑产品测试。现有 GREEN 证据仍为上述 473/473 通过结果。

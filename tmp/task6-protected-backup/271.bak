@@ -1,0 +1,123 @@
+### Task 7: 场景、主菜单、Build 顺序与 verifier
+
+**Files:**
+- Create: `Assets/Scenes/UA/UA Online Lobby.unity`
+- Create: `Assets/Scenes/UA/UA Online Lobby.unity.meta`
+- Modify: `Assets/Script/Editor/UANetworkSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/UAMainMenuSceneBuilder.cs`
+- Modify: `Assets/Script/UI/UAMainMenuUI.cs`
+- Modify: `Assets/Scenes/UA/UA Main Menu.unity`
+- Modify: `Assets/CardContent/Editor/CardContentBuildSceneOrder.cs`
+- Modify: `Assets/Script/Editor/UANetworkBuildVerifier.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- Modify: `Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs`
+- Modify: `Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs`
+- Modify: `Assets/Tests/EditMode/UAEnglishUiAuditTests.cs`
+- Modify (test-name contract correction only): `Assets/Tests/PlayMode/UAOnlineModelsTests.cs`
+- Modify (test-name contract correction only): `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`
+- Modify (font fallback reference only): `Assets/TextMesh Pro/Fonts/SimHei SDF.asset`
+- Modify (six-scene expectation only): `Assets/Tests/PlayMode/UANetworkBootstrapTests.cs`
+- Modify (exact generated six-scene order only): `ProjectSettings/EditorBuildSettings.asset`
+
+**Interfaces:**
+- Consumes: scene builder 的现有视觉 helper。
+- Produces: Online 场景、菜单按钮、确定六场景顺序与静态验证。
+
+- [ ] **Step 1: 先改 exact-order 与结构测试**
+
+统一期望：
+
+```csharp
+new[]
+{
+    "Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity",
+    "Assets/Scenes/UA/UA Main Menu.unity",
+    "Assets/Scenes/UA/UA Network Bootstrap.unity",
+    "Assets/Scenes/UA/UA Online Lobby.unity",
+    "Assets/Scenes/UA/UA Battle Zone.unity",
+    "Assets/Scenes/UA/UA Deck Builder Scene.unity"
+}
+```
+
+新增断言：Online 场景各一个 `NetworkManager`、`UnityTransport`、owner、UI、Canvas、EventSystem；无 IP/Port；Main Menu 恰有一个 Online Battle Button；Online/LAN 的背景、字体、按钮 ColorBlock 与 panel sprite 相同。
+
+- [ ] **Step 2: 运行 RED**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: exact-order、Online scene 或 Main Menu Online button 测试 FAIL。
+
+- [ ] **Step 3: 实作常量、入口和可重复 builder**
+
+```csharp
+public const string OnlineLobbyScenePath =
+    "Assets/Scenes/UA/UA Online Lobby.unity";
+```
+
+放在 LAN Bootstrap 后、Battle 前。`UAMainMenuUI` 新增 `onlineBattleButton` 与 `onlineLobbySceneName = "UA Online Lobby"`，click 使用既有安全加载 helper。
+
+`UANetworkSceneBuilder` 新增 `BuildOnlineLobby()` 与 `BuildOnlineLobbyTwiceAndValidate()`；复用现有视觉 helper 建 Browse/Waiting panels、row template、NetworkManager + UnityTransport、owner 与全部引用。第二次生成后比较 scene bytes，并检查 missing script/duplicate component。
+
+Task 6 已固定 `UAOnlineLobbyUI` serialized 字段：
+`browsingPanel` / `inRoomPanel`、`playerNameInput` / `roomNameInput`、
+`deckDropdown`、`createButton` / `refreshButton` / `backButton` /
+`readyButton` / `leaveButton`、`roomListRoot`、`rowTemplate`、
+`emptyListText` / `statusText` / `roomNameText` / `regionText` /
+`playerNamesText` / `readyStatusText`。`UAOnlineBootstrapRuntimeOwner` 也已有
+serialized `lobbyUI`。builder 必须接齐这些引用；`rowTemplate` 要作为
+`roomListRoot` 之外的独立 inactive template，避免被当作已渲染房间。
+
+既有 Bootstrap 主字体 `SimHei SDF` 是 static 且缺少本大厅中文 glyph。
+为同时保持 Online/LAN 相同的主字体并让玩家文案可读，允许只在
+`SimHei SDF.asset` 加入现有 `NotoSansJP-VariableFont_wght SDF` 的 fallback
+引用。不得修改 Noto font asset、生成 atlas，或把 Online 场景主字体
+改成与 LAN 不同的字体。
+
+`UANetworkBootstrapTests` 既有 PlayMode 回归仍写死五场景顺序，允许只在
+对应 expected array 中插入 Online Lobby。`CardContentPlayerBuildVerifier`
+直接读取 checked-in `EditorBuildSettings.asset`，因此必须提交 builder 生成的
+精确六场景顺序；该 settings 文件不得包含其他生成性变化。
+
+- [ ] **Step 4: 扩充 verifier 失败关闭规则**
+
+验证六场景顺序、Online 组件数量、serialized refs、套件版本、公开模型不含 `byte[]`/token/Relay/IP/port 字段。required tests 加入：
+
+```text
+NameValidationRejectsEmptyRichTextAndControls
+RoomIsJoinableOnlyWhileCompatibleWaitingAndNotFull
+JoinRevalidatesAndCleansPartialMembershipOnAttachFailure
+MembershipOperationsSerializeAndLeaveIsIdempotent
+AcceptedDeckRefreshesReconnectGrantAfterLateHandlerAttach
+ClientDisconnectReconnectsSessionThenReattachesNgo
+OnlineLobbyContainsNoIpOrPortControls
+```
+
+Task 1/5 已有等价行为测试，但两个方法名与上述 verifier 契约
+不一致：`RoomIsJoinableOnlyWhileWaiting` 与
+`ReconnectUsesStoredRoomAndSameBridge`。本任务允许在上述两个 PlayMode
+测试文件中做最小名称/断言整合，让精确 required-test 名称真正对应
+既有的「相容 + WaitingForPlayer + 未满」与「reconnect session 后重附 NGO」
+证据；不得修改产品逻辑或新增与本契约无关的测试。
+
+- [ ] **Step 5: 生成并运行 GREEN**
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobbyTwiceAndValidate'
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: builders 可重复；scene order、菜单、Online 场景、UI audit 与 verifier 全 PASS。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'Assets/Scenes/UA/UA Online Lobby.unity' 'Assets/Scenes/UA/UA Online Lobby.unity.meta' 'Assets/Script/Editor/UANetworkSceneBuilder.cs' 'Assets/Script/Editor/UAMainMenuSceneBuilder.cs' 'Assets/Script/UI/UAMainMenuUI.cs' 'Assets/Scenes/UA/UA Main Menu.unity' 'Assets/CardContent/Editor/CardContentBuildSceneOrder.cs' 'Assets/Script/Editor/UANetworkBuildVerifier.cs' 'Assets/Script/Editor/Tests/UANetworkSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs' 'Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs' 'Assets/CardContent/Tests/EditMode/CardContentBootstrapSceneBuilderTests.cs' 'Assets/Tests/EditMode/UAEnglishUiAuditTests.cs' 'Assets/Tests/PlayMode/UAOnlineModelsTests.cs' 'Assets/Tests/PlayMode/UAOnlineSessionTests.cs' 'Assets/TextMesh Pro/Fonts/SimHei SDF.asset' 'Assets/Tests/PlayMode/UANetworkBootstrapTests.cs' 'ProjectSettings/EditorBuildSettings.asset'
+git commit -m "feat: add online lobby scene and menu entry"
+```
+

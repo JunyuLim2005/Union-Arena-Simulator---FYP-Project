@@ -1,0 +1,62 @@
+# Settings Task 4 report
+
+Status: Task 4 complete and committed. Full EditMode, Networking PlayMode, and authoritative Main Menu builder GREEN. Exact entry bytes preserved for all protected files; post-commit worktree status matches entry.
+Base: `f1a1a571f05df5e9a90f511cfe962b0d69f0bbf7`. Work remained in-place on `codex/public-network`.
+
+## Scope and implementation
+
+Added `UAMainMenuUI.SettingsSceneName = "UA Settings"`, routed the existing Settings button through the existing injected scene-loader delegate, and removed only the obsolete coming-soon method. The serialized `statusText` field and its existing builder binding remain intact. Updated both navigation tests to invoke Settings; the scene test also asserts the exact public scene-name constant. Added all six specified Settings fixed-copy cases to the shared English/sentence-case contract. No CJK or sentence-case exemption was added; Task 3's acronym allowlist was retained without changes.
+
+The existing Main Menu builder already creates and binds the Settings button and writes the shared seven-scene build order, so it required no source change. It continues to validate exactly five original buttons. No branch/worktree change, dependency, new UI element, or unrelated runtime change was introduced.
+
+## RED/GREEN evidence
+
+Repository wrappers hard-code and overwrite root TestResults XML. Equivalent Unity CLI arguments were run with task-local result/log paths instead, without using root XML or TEMP. Unity executable: `D:\Unity\6000.3.9f1\Editor\Unity.exe`; common arguments: `-batchmode -nographics -projectPath "C:\Users\Inori\Unity\FYP"`.
+
+All paths in this section are under `.superpowers/sdd/settings-task-4`.
+
+1. The tests were changed first. For the RED run only, destination assertions used literal `"UA Settings"`, since referencing a not-yet-existing constant would yield a compilation error rather than prove the missing navigation behavior. No runtime code was changed until the complete behavioral RED XML was read.
+2. Initial sandbox launch `red-editmode.log` stalled at licensing initialization. Its exact PID 36240 and executable were verified before elevated termination. An overlapping first elevated startup exited 1 without XML (`red-editmode-elevated.log`); neither startup is test evidence.
+3. Full behavioral RED retry: `-runTests -testPlatform EditMode -testResults "...\red-editmode-elevated-retry.xml" -logFile "...\red-editmode-elevated-retry.log"`. Root Unity exit 2, total 1071, passed 1069, failed 2, skipped 0. The only failures are `SettingsLoadsSettingsScene` (expected `UA Settings`, observed null) and `MainMenuButtonsUseInjectedNavigationAndQuitDelegates` (expected `UA Settings`, observed previous `UA Deck Builder Scene`). All six Settings-copy cases already passed against Task 3's scene.
+4. Applied the minimal runtime change; final tests now use `SettingsSceneName` and assert its exact value.
+5. Authoritative builder: `-executeMethod FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate -quit -logFile "...\main-menu-builder-direct.log"`. Log records two successful Main Menu builds and explicit `Application will terminate with return code 0`. A preceding launcher stalled before creating Unity/log and its exact verified wrapper PID 34636 was stopped. Direct GUI executable invocation did not populate PowerShell LASTEXITCODE (null in direct observer JSON); success is established by the explicit complete Unity log, not that null observer value.
+6. Full GREEN: `-runTests -testPlatform EditMode -testResults "...\green-editmode.xml" -logFile "...\green-editmode.log"`. Root Unity exit 0, total/passed 1071, failed/skipped 0. Complete XML and `green-editmode-exit.json` inspected.
+7. Networking PlayMode: `-runTests -testPlatform PlayMode -assemblyNames FYP.UA.Networking.Tests -testResults "...\networking-playmode.xml" -logFile "...\networking-playmode.log"`. Root Unity exit 0, total/passed 937, failed/skipped 0. Complete XML and `networking-playmode-exit.json` inspected. The documented pre-existing teardown failure did not recur in this run.
+
+## Generated-scene review
+
+Rebuilding Main Menu recreates its objects with new local file IDs and YAML document ordering. A read-only semantic comparison (`CompareMainMenuScene.ps1`, `main-menu-semantic-comparison.json`) maps each GameObject/component to its exact hierarchy/type/script identity and normalizes only local references/document order. All 88 generated documents match the pre-task scene, with zero semantic differences. Thus there is no intentional Main Menu YAML change to commit. The builder's runtime behavior is supplied by the changed script, and its existing status/button bindings remain correct.
+
+The build settings retain all seven enabled scenes, with Settings immediately after Main Menu; no build-settings change is needed.
+
+## Preservation
+
+Before any Unity invocation, captured exact bytes for all 12 pre-existing dirty/untracked files into task-local `protected-backups`, with SHA256 values and paths in `protected-manifest.json`. This includes the current AddressableAssetSettings bytes (`8EC9683E57B45C945FA7948428AA343EBE18C1D60F9413414C3333B49D333759`), ProjectSettings, all four root XMLs, five brainstorm artifacts, and `.superpowers/sdd/progress.md`. The earlier Task 3 Addressables incident does not authorize reverting this task's entry bytes.
+
+Captured entry status in `pre-status.txt`, SHA256 hashes for all 2089 clean tracked files in `pre-clean-hashes.json`, and exact clean backups for existing scenes/project settings/TMP assets that Unity may rewrite. Protected restores use these exact task-entry backups only, never HEAD. The first sandbox protected restore encountered a Windows mapped-file sharing error; the subsequent elevated restore succeeded and verified 12/12 hashes. After full GREEN, Addressables drift was again restored from the same exact backup; all 12 hashes matched before PlayMode.
+
+Final preservation confirms 12/12 protected hashes match entry (`final-after-cleanup-protected.json`). Four proven pre-task-clean scenes (Battle, Main Menu, Network Bootstrap, Online Lobby) were restored from exact entry backups after generated-byte snapshots were captured. Online Lobby encountered one transient mapped-file copy error; an immediate elevated retry succeeded. `final-incidental-restorations.json` records all four generated/entry/final hashes. `final-clean-hashes.json` confirms all 2086 non-task clean tracked files match their exact entry SHA256. Existing Deck/Card Bootstrap/Settings scenes, build settings and fonts therefore remain byte-identical to entry. Root XML, brainstorm artifacts and progress.md remain untouched in final state.
+
+## Self-review
+
+Reviewed every source/test diff against the brief. The change reuses the existing loader/wiring guard, preserves all other navigation and quit behavior, retains serialized status, removes obsolete coming-soon code, and adds exactly the requested six copy cases. Tests cover both generated scene wiring and all injected menu delegates; the existing builder test proves the exact original five button names. Full EditMode passes with no test failures or skips. No unrelated code or asset change is intended for staging.
+
+## Concerns
+
+Validation is headless. The pre-existing Networking teardown failure documented in Task 3 did not recur: this fresh run passed all 937 tests. Unity licensing/startup and transient Windows mapped-file restore issues were resolved and documented above. No unresolved Task 4 implementation, preservation, or validation concern was identified in self-review.
+
+
+## Final staged scope and commit
+
+Committed `7becf0512280da07bd82272b4b56c09130a4c8d1` (`feat: open settings from main menu`). Exact scope: three files, 15 insertions, 15 deletions:
+
+- `Assets/Script/UI/UAMainMenuUI.cs`
+- `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- `Assets/Tests/EditMode/UAEnglishUiAuditTests.cs`
+
+No builder-source change was necessary; no generated Main Menu scene semantic change existed, so scene YAML was excluded. No protected artifact, report, progress file, other scene, font, build setting, or unrelated asset was staged.
+
+Initial staging found a zero-byte `.git/index.lock` last written at 02:14:14Z. Elevated read-only inspection confirmed no active git/git-lfs/remote writer, and the coordinator confirmed no other task was writing Git and explicitly authorized removing only that exact stale lock. Its guarded removal resolved staging. Exact staged names were compared to the three-file allowlist before commit. Staged whitespace and committed `git show --format= --check HEAD` passed; post-commit index is empty.
+
+Post-commit preservation recheck confirms all 12 protected hashes still match entry (`post-commit-protected.json`). Final complete Git status exactly matches `pre-status.txt`, including the pre-existing dirty/untracked artifacts; no Task 4 working changes remain. The final self-review found no remaining scope, test, navigation, audit, or preservation concern.
+

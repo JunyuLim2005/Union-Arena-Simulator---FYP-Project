@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="37" result="Passed" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.1437449">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="539" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.143745" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1348" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.128994" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="3888" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1349" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.126426" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1350" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.122820" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1351" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.120227" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1352" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.117699" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1135" name="CardContentBootstrapperTests" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.055797" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1139" name="ConfirmMobileData_retries_the_waiting_operation_with_consent" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.ConfirmMobileData_retries_the_waiting_operation_with_consent" methodname="ConfirmMobileData_retries_the_waiting_operation_with_consent" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="1146850180" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.025760" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1140" name="OnDestroy_cancels_the_current_operation" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.OnDestroy_cancels_the_current_operation" methodname="OnDestroy_cancels_the_current_operation" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="1369919919" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.003981" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1138" name="Retry_serializes_generations_and_disposes_each_operation_source_once" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.Retry_serializes_generations_and_disposes_each_operation_source_once" methodname="Retry_serializes_generations_and_disposes_each_operation_source_once" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="389943974" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.003783" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1137" name="Retry_waits_for_cancelled_generation_convergence_and_suppresses_its_late_progress_and_result" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.Retry_waits_for_cancelled_generation_convergence_and_suppresses_its_late_progress_and_result" methodname="Retry_waits_for_cancelled_generation_convergence_and_suppresses_its_late_progress_and_result" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="1203743246" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.005854" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1136" name="StorageInitializationFailureIsReported" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.StorageInitializationFailureIsReported" methodname="StorageInitializationFailureIsReported" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="910898221" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002808" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1096" name="CardContentCoordinatorTests" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.053425" total="32" passed="32" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1129" name="EnsureReadyAsync_activates_an_empty_manifest_without_download_progress" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_activates_an_empty_manifest_without_download_progress" methodname="EnsureReadyAsync_activates_an_empty_manifest_without_download_progress" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1717166659" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002417" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1115" name="EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.003146" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1113" name="EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded(False)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded(False)" methodname="EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="421718352" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001649" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1114" name="EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded(True)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded(True)" methodname="EnsureReadyAsync_activation_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1132438114" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000807" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1108" name="EnsureReadyAsync_aggregates_bundle_byte_progress_monotonically" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_aggregates_bundle_byte_progress_monotonically" methodname="EnsureReadyAsync_aggregates_bundle_byte_progress_monotonically" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1323240128" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.006177" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1122" name="EnsureReadyAsync_clears_an_orphaned_manifest_snapshot_before_first_install_failure" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_clears_an_orphaned_manifest_snapshot_before_first_install_failure" methodname="EnsureReadyAsync_clears_an_orphaned_manifest_snapshot_before_first_install_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="799525735" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001611" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1123" name="EnsureReadyAsync_clears_identity_mismatched_snapshot_before_fallback" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_clears_identity_mismatched_snapshot_before_fallback" methodname="EnsureReadyAsync_clears_identity_mismatched_snapshot_before_fallback" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1893035483" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001197" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1124" name="EnsureReadyAsync_counts_only_missing_bundles_in_aggregate_download_progress" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_counts_only_missing_bundles_in_aggregate_download_progress" methodname="EnsureReadyAsync_counts_only_missing_bundles_in_aggregate_download_progress" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1950563029" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001890" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1105" name="EnsureReadyAsync_follows_the_installation_state_table" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.008340" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1097" name="EnsureReadyAsync_follows_the_installation_state_table(first install succeeds)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(first install succeeds)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="2075336516" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002989" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1098" name="EnsureReadyAsync_follows_the_installation_state_table(first install manifest fails)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(first install manifest fails)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="166256464" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000596" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1099" name="EnsureReadyAsync_follows_the_installation_state_table(old install manifest fails)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(old install manifest fails)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="638999033" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000552" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1100" name="EnsureReadyAsync_follows_the_installation_state_table(old install upgrades)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(old install upgrades)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="826610323" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000545" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1101" name="EnsureReadyAsync_follows_the_installation_state_table(old install third bundle fails)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(old install third bundle fails)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1779254874" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000703" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1102" name="EnsureReadyAsync_follows_the_installation_state_table(already current)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(already current)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="680192672" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000565" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1103" name="EnsureReadyAsync_follows_the_installation_state_table(carrier data awaits consent)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(carrier data awaits consent)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="534010877" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000525" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1104" name="EnsureReadyAsync_follows_the_installation_state_table(space is insufficient)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_follows_the_installation_state_table(space is insufficient)" methodname="EnsureReadyAsync_follows_the_installation_state_table" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="2025516775" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000531" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1109" name="EnsureReadyAsync_honours_cancellation_before_any_network_work" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_honours_cancellation_before_any_network_work" methodname="EnsureReadyAsync_honours_cancellation_before_any_network_work" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1129294719" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001262" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1121" name="EnsureReadyAsync_reports_retryable_failure_when_invalid_records_cannot_be_cleared" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_reports_retryable_failure_when_invalid_records_cannot_be_cleared" methodname="EnsureReadyAsync_reports_retryable_failure_when_invalid_records_cannot_be_cleared" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1955871708" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001154" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1127" name="EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002806" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1125" name="EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up(3,InsufficientSpace)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up(3,InsufficientSpace)" methodname="EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="368498017" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001642" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1126" name="EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up(4,Ready)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up(4,Ready)" methodname="EnsureReadyAsync_rounds_the_ten_percent_disk_headroom_up" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1445600263" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000582" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1118" name="EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002359" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1116" name="EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure(False)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure(False)" methodname="EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1254034263" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001232" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1117" name="EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure(True)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure(True)" methodname="EnsureReadyAsync_save_failure_clears_the_record_and_reports_retryable_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1552110262" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000568" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1134" name="EnsureReadyAsync_snapshot_clear_failure_never_claims_an_invalid_record_was_cleared" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_snapshot_clear_failure_never_claims_an_invalid_record_was_cleared" methodname="EnsureReadyAsync_snapshot_clear_failure_never_claims_an_invalid_record_was_cleared" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1035834605" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001429" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1133" name="EnsureReadyAsync_snapshot_save_failure_clears_both_active_records_and_reports_retryable_failure" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_snapshot_save_failure_clears_both_active_records_and_reports_retryable_failure" methodname="EnsureReadyAsync_snapshot_save_failure_clears_both_active_records_and_reports_retryable_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1420537731" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001494" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1112" name="EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.003496" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1110" name="EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded(False)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded(False)" methodname="EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="345293387" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001883" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1111" name="EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded(True)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded(True)" methodname="EnsureReadyAsync_stage_failure_uses_old_version_only_when_the_old_catalog_loaded" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="203441269" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000856" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1132" name="EnsureReadyAsync_stage_or_activation_cancellation_is_retryable" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_or_activation_cancellation_is_retryable" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.002874" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1130" name="EnsureReadyAsync_stage_or_activation_cancellation_is_retryable(True)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_or_activation_cancellation_is_retryable(True)" methodname="EnsureReadyAsync_stage_or_activation_cancellation_is_retryable" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1170376263" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001409" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1131" name="EnsureReadyAsync_stage_or_activation_cancellation_is_retryable(False)" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_stage_or_activation_cancellation_is_retryable(False)" methodname="EnsureReadyAsync_stage_or_activation_cancellation_is_retryable" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1123066653" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.000765" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1128" name="EnsureReadyAsync_treats_overflowing_space_requirements_as_insufficient" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_treats_overflowing_space_requirements_as_insufficient" methodname="EnsureReadyAsync_treats_overflowing_space_requirements_as_insufficient" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="695283791" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001299" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1106" name="EnsureReadyAsync_when_active_catalog_cannot_load_never_uses_its_record_as_the_old_fallback" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_when_active_catalog_cannot_load_never_uses_its_record_as_the_old_fallback" methodname="EnsureReadyAsync_when_active_catalog_cannot_load_never_uses_its_record_as_the_old_fallback" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1010333905" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001673" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1119" name="EnsureReadyAsync_when_an_update_lacks_space_keeps_the_complete_old_version_ready" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_when_an_update_lacks_space_keeps_the_complete_old_version_ready" methodname="EnsureReadyAsync_when_an_update_lacks_space_keeps_the_complete_old_version_ready" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1087465836" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001438" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1107" name="EnsureReadyAsync_when_same_version_has_an_evicted_bundle_clears_the_incomplete_record_before_failure" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_when_same_version_has_an_evicted_bundle_clears_the_incomplete_record_before_failure" methodname="EnsureReadyAsync_when_same_version_has_an_evicted_bundle_clears_the_incomplete_record_before_failure" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="343234536" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001608" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1120" name="EnsureReadyAsync_without_a_valid_manifest_snapshot_does_not_offer_the_old_version_as_fallback" fullname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests.EnsureReadyAsync_without_a_valid_manifest_snapshot_does_not_offer_the_old_version_as_fallback" methodname="EnsureReadyAsync_without_a_valid_manifest_snapshot_does_not_offer_the_old_version_as_fallback" classname="FYP.CardContent.Tests.EditMode.CardContentCoordinatorTests" runstate="Runnable" seed="1860086064" result="Passed" start-time="2026-08-26 08:51:54Z" end-time="2026-08-26 08:51:54Z" duration="0.001828" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

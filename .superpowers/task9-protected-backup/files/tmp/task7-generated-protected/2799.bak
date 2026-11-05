@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.136097">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="611" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.136097" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1717" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.121954" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25864" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1718" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.119041" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1719" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.116300" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1720" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.113872" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1721" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.110997" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1361" name="AttackResolutionTests" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="64" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.104277" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1376" name="NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" methodname="NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1445593172" result="Passed" start-time="2026-09-04 11:13:17Z" end-time="2026-09-04 11:13:17Z" duration="0.080673" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

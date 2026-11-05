@@ -1,0 +1,392 @@
+# Review package: 4cd2eabf..73d957f5
+
+## Commits
+73d957f5 feat: animate draw cues through combat queue
+
+## Files changed
+ .../Presentation/UACombatAnimationController.cs    |  94 ++++++++++++++++-
+ Assets/Tests/PlayMode/UACombatAnimationTests.cs    | 113 +++++++++++++++++++++
+ 2 files changed, 205 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index 33fb7335..49633dd7 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -223,36 +223,40 @@ internal sealed class UACombatPreparedSequence
+     {
+         Cues = cues.ToArray();
+     }
+ 
+     internal IReadOnlyList<UACombatPreparedCue> Cues { get; }
+ 
+     internal Action Completion { get; set; }
+ 
+     internal Action Cancellation { get; set; }
+ 
++    internal Action<UACombatAnimationCue> CueCompletion { get; set; }
++
+     internal bool Contains(UACombatAnimationCueType type) =>
+         Cues.Any(item => item.Cue.Type == type);
+ 
+     internal Action TakeCompletion()
+     {
+         Action completion = Completion;
+         Completion = null;
+         Cancellation = null;
++        CueCompletion = null;
+         return completion;
+     }
+ 
+     internal Action TakeCancellation()
+     {
+         Action cancellation = Cancellation;
+         Cancellation = null;
+         Completion = null;
++        CueCompletion = null;
+         return cancellation;
+     }
+ }
+ 
+ internal sealed class UACombatPreparedCue
+ {
+     internal UACombatPreparedCue(
+         UACombatAnimationCue cue,
+         IEnumerable<UACombatVisualProxy> proxies)
+     {
+@@ -291,20 +295,25 @@ public sealed class UACombatAnimationController : MonoBehaviour
+     private const float BlockChargeDuration = 0.7f;
+     private const float BlockInterceptDuration = 0.7f;
+     private const float BlockImpactDuration = 0.7f;
+     private const float BlockResultDuration = 0.6f;
+     private const float BlockReturnDuration = 0.3f;
+     private const float BlockTotalDuration = BlockChargeDuration +
+         BlockInterceptDuration + BlockImpactDuration + BlockResultDuration +
+         BlockReturnDuration;
+     private const float LifeFlipDuration = 0.6f;
+     private const float LifeMoveDuration = 1.2f;
++    private const float DrawLiftDuration = 0.35f;
++    private const float DrawFlightDuration = 0.60f;
++    private const float DrawSettleDuration = 0.55f;
++    private const float DrawTotalDuration = DrawLiftDuration +
++        DrawFlightDuration + DrawSettleDuration;
+ 
+     private readonly Queue<UACombatPreparedSequence> queue = new();
+     private readonly HashSet<GameObject> liveProxies = new();
+     private readonly HashSet<GameObject> transients = new();
+     private RectTransform overlay;
+     private bool overlayUsesFallback;
+     private Coroutine runner;
+     private UACombatPreparedSequence current;
+     private int localPlayerSeat;
+     private Transform playerRevealedLife;
+@@ -350,54 +359,57 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 else if (visual != null)
+                 {
+                     Debug.LogWarning($"[UACombatAnimation] Could not create " +
+                         $"proxy for {cue.Type} key '{key}'.");
+                 }
+             }
+ 
+             if (proxies.Count > 0 ||
+                 cue.Type == UACombatAnimationCueType.Attack ||
+                 cue.Type == UACombatAnimationCueType.Block ||
+-                cue.Type == UACombatAnimationCueType.LifeDamage)
++                cue.Type == UACombatAnimationCueType.LifeDamage ||
++                cue.Type == UACombatAnimationCueType.Draw)
+             {
+                 prepared.Add(new UACombatPreparedCue(cue, proxies));
+             }
+         }
+ 
+         EnsureOverlay();
+         return prepared.Count == 0
+             ? null
+             : new UACombatPreparedSequence(prepared);
+     }
+ 
+     internal void Enqueue(UACombatPreparedSequence sequence,
+-        Action onCompleted = null, Action onCancelled = null)
++        Action onCompleted = null, Action onCancelled = null,
++        Action<UACombatAnimationCue> onCueCompleted = null)
+     {
+         if (runner != null)
+             overlay?.SetAsLastSibling();
+         if (sequence == null || sequence.Cues.Count == 0)
+         {
+             Debug.LogWarning("[UACombatAnimation] Enqueue skipped: no " +
+                 "prepared cues.");
+             onCompleted?.Invoke();
+             return;
+         }
+         if (!isActiveAndEnabled)
+         {
+             Debug.LogWarning("[UACombatAnimation] Enqueue cancelled: " +
+                 "controller is inactive.");
+             DestroySequence(sequence);
+             onCancelled?.Invoke();
+             return;
+         }
+         sequence.Completion = onCompleted;
+         sequence.Cancellation = onCancelled;
++        sequence.CueCompletion = onCueCompleted;
+         overlay?.SetAsLastSibling();
+         queue.Enqueue(sequence);
+         Debug.Log($"[UACombatAnimation] Enqueued {sequence.Cues.Count} " +
+             $"cue(s); running={runner != null}.");
+         if (runner == null)
+             runner = StartCoroutine(PlayQueue());
+     }
+ 
+     internal void CancelAll()
+     {
+@@ -450,33 +462,111 @@ public sealed class UACombatAnimationController : MonoBehaviour
+                 {
+                     case UACombatAnimationCueType.Attack:
+                         yield return PlayAttack(cue);
+                         break;
+                     case UACombatAnimationCueType.Block:
+                         yield return PlayBlock(cue);
+                         break;
+                     case UACombatAnimationCueType.LifeDamage:
+                         yield return PlayLifeDamage(cue);
+                         break;
++                    case UACombatAnimationCueType.Draw:
++                        yield return PlayDraw(cue);
++                        break;
+                 }
++                current.CueCompletion?.Invoke(cue.Cue);
+             }
+ 
+             Action completion = current.TakeCompletion();
+             DestroySequence(current);
+             current = null;
+             Debug.Log("[UACombatAnimation] Sequence completed.");
+             completion?.Invoke();
+         }
+ 
+         runner = null;
+     }
+ 
++    private IEnumerator PlayDraw(UACombatPreparedCue prepared)
++    {
++        UACombatVisualProxy deck = prepared.Proxies.FirstOrDefault(proxy =>
++            proxy.Key == "deck-back:" + prepared.Cue.AttackingPlayer.Value);
++        UACombatVisualProxy target = prepared.Proxies.FirstOrDefault(proxy =>
++            string.Equals(proxy.Key, prepared.Cue.DestinationKey,
++                StringComparison.Ordinal));
++        var color = new Color(0.35f, 0.86f, 1f, 1f);
++        if (deck?.Rect == null || target?.Rect == null)
++        {
++            StartCoroutine(Flash(Vector2.zero, color));
++            StartCoroutine(Popup("DRAW!", Vector2.zero, color,
++                DrawTotalDuration));
++            yield return Animate(DrawTotalDuration, _ => { });
++            yield break;
++        }
++
++        deck.Rect.gameObject.SetActive(true);
++        target.Rect.gameObject.SetActive(false);
++        Vector2 start = deck.Rect.anchoredPosition;
++        Vector2 destination = target.Rect.anchoredPosition;
++        Vector3 startScale = deck.Rect.localScale;
++        Vector3 destinationScale = target.Rect.localScale;
++        Sprite back = deck.Image.sprite;
++        Sprite face = target.Image.sprite;
++        float direction = prepared.Cue.AttackingPlayer.Value == localPlayerSeat
++            ? 1f : -1f;
++        Vector2 lifted = start + Vector2.up * (55f * direction);
++
++        yield return Animate(DrawLiftDuration, t =>
++        {
++            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                start, lifted, EaseOut(t));
++            deck.Rect.localScale = Vector3.LerpUnclamped(
++                startScale, startScale * 1.12f, EaseOut(t));
++        });
++
++        bool faceApplied = false;
++        yield return Animate(DrawFlightDuration, t =>
++        {
++            Vector2 linear = Vector2.LerpUnclamped(lifted, destination,
++                EaseOut(t));
++            deck.Rect.anchoredPosition = linear + Vector2.up *
++                (direction * Mathf.Sin(t * Mathf.PI) * 105f);
++            if (prepared.Cue.RevealDestinationFace)
++            {
++                if (!faceApplied && t >= 0.5f)
++                {
++                    deck.Image.sprite = face;
++                    faceApplied = true;
++                }
++                float width = Mathf.Max(0.05f, Mathf.Abs(1f - 2f * t));
++                deck.Rect.localScale = new Vector3(
++                    startScale.x * 1.12f * width,
++                    startScale.y * 1.12f,
++                    startScale.z);
++            }
++            else
++            {
++                deck.Image.sprite = back;
++            }
++        });
++
++        yield return Animate(DrawSettleDuration, t =>
++        {
++            deck.Rect.anchoredPosition = Vector2.LerpUnclamped(
++                deck.Rect.anchoredPosition, destination, EaseOut(t));
++            deck.Rect.localScale = Vector3.LerpUnclamped(
++                startScale * 1.06f, destinationScale, EaseOut(t));
++            deck.Group.alpha = 1f - Mathf.Max(0f, (t - 0.72f) / 0.28f);
++        });
++        deck.Rect.gameObject.SetActive(false);
++    }
++
+     private IEnumerator PlayAttack(UACombatPreparedCue prepared)
+     {
+         UACombatVisualProxy proxy = prepared.Proxies.FirstOrDefault();
+         if (proxy?.Rect == null)
+         {
+             Vector2 fallbackPosition = Vector2.zero;
+             StartCoroutine(Flash(fallbackPosition,
+                 new Color(1f, 0.82f, 0.32f, 1f)));
+             StartCoroutine(Popup("ATTACK!", fallbackPosition,
+                 new Color(1f, 0.82f, 0.32f, 1f), AttackDuration));
+diff --git a/Assets/Tests/PlayMode/UACombatAnimationTests.cs b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+index ae77fe68..40cdbc37 100644
+--- a/Assets/Tests/PlayMode/UACombatAnimationTests.cs
++++ b/Assets/Tests/PlayMode/UACombatAnimationTests.cs
+@@ -7,20 +7,133 @@ using FYP.UA.MatchCore;
+ using NUnit.Framework;
+ using TMPro;
+ using UnityEngine;
+ using UnityEngine.TestTools;
+ using UnityEngine.UI;
+ 
+ namespace FYP.UA.Networking.Tests
+ {
+     public sealed class UACombatAnimationTests
+     {
++        [UnityTest]
++        public IEnumerator LocalDrawRevealsFaceAndCompletesAfterOneAndHalfSeconds() =>
++            PlayDrawSequence(true, null, 1);
++
++        [UnityTest]
++        public IEnumerator OpponentDrawKeepsDeckBackThroughoutFlight() =>
++            PlayDrawSequence(false, null, 1);
++
++        [UnityTest]
++        public IEnumerator TwoDrawsNotifyEachDestinationInOrder() =>
++            PlayDrawSequence(true, null, 2);
++
++        [UnityTest]
++        public IEnumerator MissingDeckDrawShowsTimedFallback() =>
++            PlayDrawSequence(true, "deck", 1);
++
++        [UnityTest]
++        public IEnumerator MissingDestinationDrawShowsTimedFallback() =>
++            PlayDrawSequence(true, "destination", 1);
++
++        [UnityTest]
++        public IEnumerator MissingBothDrawVisualsShowsTimedFallback() =>
++            PlayDrawSequence(true, "both", 1);
++
++        private static IEnumerator PlayDrawSequence(bool reveal, string missing,
++            int count)
++        {
++            var canvas = new GameObject("draw-canvas", typeof(RectTransform),
++                typeof(Canvas));
++            var owner = new GameObject("draw-controller", typeof(RectTransform));
++            var deck = new GameObject("deck", typeof(RectTransform), typeof(Image));
++            var target = new GameObject("hand", typeof(RectTransform), typeof(Image));
++            var texture = new Texture2D(2, 2);
++            Sprite back = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero);
++            Sprite face = Sprite.Create(texture, new Rect(0, 0, 1, 1), Vector2.zero);
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                deck.transform.SetParent(canvas.transform, false);
++                target.transform.SetParent(canvas.transform, false);
++                deck.GetComponent<Image>().sprite = back;
++                target.GetComponent<Image>().sprite = face;
++                ((RectTransform)target.transform).anchoredPosition = new Vector2(200, -100);
++                var controller = owner.AddComponent<UACombatAnimationController>();
++                controller.Configure(0, null, null);
++                int seat = reveal ? 0 : 1;
++                string deckKey = "deck-back:" + seat;
++                var keys = Enumerable.Range(0, count).Select(index =>
++                    "instance:drawn" + (index == 0 ? "" : index.ToString())).ToArray();
++                // Destination first deliberately verifies lookup by key, not proxy order.
++                var cues = keys.Select(key => new UACombatAnimationCue(
++                    UACombatAnimationCueType.Draw, new PlayerId(seat),
++                    new PlayerId(1 - seat), new[] { key, deckKey },
++                    destinationKey: key, revealDestinationFace: reveal)).ToArray();
++                var prepared = controller.Prepare(cues, key =>
++                    key == deckKey
++                        ? (missing == "deck" || missing == "both" ? null : deck)
++                        : (missing == "destination" || missing == "both" ? null : target));
++                Assert.That(prepared, Is.Not.Null, "Draw must retain fallback cues.");
++                var completedKeys = new List<string>();
++                var completionTimes = new List<float>();
++                bool completed = false;
++                float startedAt = Time.realtimeSinceStartup;
++                Action<UACombatAnimationCue> onCueCompleted = cue =>
++                {
++                    completedKeys.Add(cue.DestinationKey);
++                    completionTimes.Add(Time.realtimeSinceStartup - startedAt);
++                };
++                controller.Enqueue(prepared, () => completed = true,
++                    onCueCompleted: onCueCompleted);
++                Assert.That(controller.IsPlaying, Is.True);
++                yield return new WaitForSecondsRealtime(0.8f);
++                Assert.That(completed, Is.False, "Draw cannot complete before one second.");
++                if (missing != null)
++                {
++                    Assert.That(canvas.GetComponentsInChildren<TextMeshProUGUI>(true)
++                        .Any(label => label.text == "DRAW!"), Is.True);
++                }
++                else
++                {
++                    Image moving = prepared.Cues[0].Proxies.Single(proxy =>
++                        proxy.Key == deckKey).Image;
++                    Assert.That(moving.sprite, Is.SameAs(reveal ? face : back));
++                    Assert.That(moving.gameObject.activeSelf, Is.True);
++                }
++                float timeout = startedAt + count * 2.2f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < timeout)
++                {
++                    if (!reveal && missing == null)
++                        foreach (var proxy in prepared.Cues.SelectMany(cue => cue.Proxies)
++                            .Where(proxy => proxy.Key == deckKey))
++                            Assert.That(proxy.Image.sprite, Is.SameAs(back));
++                    yield return null;
++                }
++                Assert.That(completed, Is.True);
++                Assert.That(Time.realtimeSinceStartup - startedAt,
++                    Is.InRange(count * 1.35f, count * 2.2f));
++                Assert.That(completedKeys, Is.EqualTo(keys));
++                for (int index = 0; index < count; index++)
++                    Assert.That(completionTimes[index],
++                        Is.InRange((index + 1) * 1.35f, (index + 1) * 2.2f));
++                Assert.That(controller.LiveProxyCount, Is.Zero);
++            }
++            finally
++            {
++                UnityEngine.Object.DestroyImmediate(owner);
++                UnityEngine.Object.DestroyImmediate(canvas);
++                UnityEngine.Object.DestroyImmediate(back);
++                UnityEngine.Object.DestroyImmediate(face);
++                UnityEngine.Object.DestroyImmediate(texture);
++            }
++        }
++
+         [Test]
+         public void LocalDeckDecreaseAndNewHandCardProducesFaceUpDrawCue()
+         {
+             CardSnapshot existing = HandCard("old", null, 0, 0);
+             CardSnapshot drawn = HandCard("drawn", null, 0, 1);
+             PlayerSnapshot before = DrawSnapshot(1,
+                 DrawPlayer(0, 20, existing), DrawPlayer(1, 20));
+             PlayerSnapshot after = DrawSnapshot(2,
+                 DrawPlayer(0, 19, existing, drawn), DrawPlayer(1, 20));
+ 

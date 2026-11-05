@@ -1,0 +1,92 @@
+### Task 4: Main Menu Navigation and English UI Contract
+
+**Files:**
+- Modify: `Assets/Script/UI/UAMainMenuUI.cs`
+- Modify: `Assets/Script/Editor/UAMainMenuSceneBuilder.cs`
+- Modify: `Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs`
+- Modify: `Assets/Tests/EditMode/UAEnglishUiAuditTests.cs`
+- Modify: `Assets/Scenes/UA/UA Main Menu.unity` through its builder only.
+
+**Interfaces:**
+- Consumes: `UA Settings` scene name and path from Task 3.
+- Produces: `UAMainMenuUI.SettingsSceneName = "UA Settings"` and real Settings button navigation.
+
+- [ ] **Step 1: Replace the coming-soon test with a failing navigation test**
+
+Rename `SettingsStaysOnMenuAndShowsComingSoon` to `SettingsLoadsSettingsScene`. Inject a scene loader, click the Settings button, and assert:
+
+```csharp
+Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
+Assert.That(UAMainMenuUI.SettingsSceneName, Is.EqualTo("UA Settings"));
+```
+
+Also update `MainMenuButtonsUseInjectedNavigationAndQuitDelegates` to click Settings and assert the same destination before Exit.
+
+- [ ] **Step 2: Run EditMode tests and verify the old behavior fails**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+```
+
+Expected: Settings navigation assertion fails because the button still calls the coming-soon status method.
+
+- [ ] **Step 3: Wire Main Menu Settings directly to the new Scene**
+
+In `UAMainMenuUI` add:
+
+```csharp
+public const string SettingsSceneName = "UA Settings";
+```
+
+Replace:
+
+```csharp
+settingsButton.onClick.AddListener(ShowSettingsStatus);
+```
+
+with:
+
+```csharp
+settingsButton.onClick.AddListener(() => loadScene(SettingsSceneName));
+```
+
+Delete `ShowSettingsStatus`. Keep `statusText` and its Scene binding because it remains the Main Menu status surface and removing it would create unrelated Scene churn. `UAMainMenuSceneBuilder` needs no new UI element; rebuilding it serializes the existing button with the updated runtime behavior and writes the already-updated shared build order.
+
+- [ ] **Step 4: Add Settings copy to the English audit contract**
+
+Add these `FixedSceneOwnedCopyExistsInSentenceCase` cases:
+
+```csharp
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Settings")]
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "BGM volume")]
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "SFX volume")]
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Display mode")]
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Keep display changes?")]
+[TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Keep changes")]
+```
+
+Do not exempt any Settings path or string from the existing CJK and sentence-case scans.
+
+- [ ] **Step 5: Rebuild Main Menu, run tests, and commit**
+
+Run:
+
+```powershell
+& '.\Tools\RunUnityEditor.ps1' -ExecuteMethod 'FYP.UA.Editor.UAMainMenuSceneBuilder.BuildTwiceAndValidate'
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: zero failures; generated Main Menu still has exactly the original five buttons, with Settings navigating to `UA Settings`.
+
+Commit only Task 4 files and the builder-generated Main Menu Scene if its YAML changed:
+
+```powershell
+git add -- 'Assets/Script/UI/UAMainMenuUI.cs' 'Assets/Script/Editor/UAMainMenuSceneBuilder.cs' 'Assets/Script/Editor/Tests/UAMainMenuSceneBuilderTests.cs' 'Assets/Tests/EditMode/UAEnglishUiAuditTests.cs' 'Assets/Scenes/UA/UA Main Menu.unity'
+git commit -m "feat: open settings from main menu"
+```
+
+---
+

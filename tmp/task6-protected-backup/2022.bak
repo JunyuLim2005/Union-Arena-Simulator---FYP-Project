@@ -1,0 +1,58 @@
+$ErrorActionPreference = 'Stop'
+$taskRoot = 'C:\Users\Inori\Unity\FYP\.superpowers\sdd\settings-task-5'
+function Get-CanonicalScene([string]$Path) {
+ $raw = [IO.File]::ReadAllText($Path).Replace("`r`n","`n")
+ $docs = @{}
+ foreach ($match in [regex]::Matches($raw, '(?ms)^--- !u!(\d+) &(-?\d+)\n(.*?)(?=^--- !u!|\z)')) {
+  $docs[$match.Groups[2].Value] = @{Type=$match.Groups[1].Value; Body=$match.Groups[3].Value}
+ }
+ $goTransforms = @{}
+ foreach ($id in @($docs.Keys)) {
+  $doc = $docs[$id]
+  if ($doc.Type -in @('4','224')) {
+   $goId = [regex]::Match($doc.Body, 'm_GameObject: \{fileID: (-?\d+)\}').Groups[1].Value
+   $goTransforms[$goId] = $id
+  }
+ }
+ function Get-ObjectPath([string]$GoId) {
+  $name = [regex]::Match($docs[$GoId].Body, '(?m)^  m_Name: (.*)$').Groups[1].Value
+  $transformId = $goTransforms[$GoId]
+  $fatherId = [regex]::Match($docs[$transformId].Body, 'm_Father: \{fileID: (-?\d+)\}').Groups[1].Value
+  if ($fatherId -ne '0') {
+   $parentGoId = [regex]::Match($docs[$fatherId].Body, 'm_GameObject: \{fileID: (-?\d+)\}').Groups[1].Value
+   return (Get-ObjectPath $parentGoId) + '/' + $name
+  }
+  return $name
+ }
+ $labels = @{}
+ foreach ($id in @($docs.Keys)) {
+  $doc = $docs[$id]
+  if ($doc.Type -eq '1') { $labels[$id] = 'GameObject:' + (Get-ObjectPath $id) }
+  elseif ($doc.Body -match 'm_GameObject: \{fileID: (-?\d+)\}') {
+   $goId = $Matches[1]
+   $scriptGuid = [regex]::Match($doc.Body, 'm_Script: \{fileID: \d+, guid: ([a-f0-9]+)').Groups[1].Value
+   $labels[$id] = $doc.Type + ':' + (Get-ObjectPath $goId) + ':' + $scriptGuid
+  }
+  else { $labels[$id] = 'Global:' + $doc.Type }
+ }
+ if (@($labels.Values | Select-Object -Unique).Count -ne $labels.Count) { throw 'Canonical labels are not unique' }
+ $canonical = @{}
+ foreach ($id in @($docs.Keys)) {
+  $canonical[$labels[$id]] = [regex]::Replace($docs[$id].Body, 'fileID: (-?\d+)(?=\})', {
+   param($match)
+   $refId = $match.Groups[1].Value
+   if ($labels.ContainsKey($refId)) { return 'fileID: ' + $labels[$refId] }
+   return $match.Value
+  }).TrimEnd()
+ }
+ return $canonical
+}
+$original = Get-CanonicalScene (Join-Path $taskRoot 'clean-backups/Assets/Scenes/UA/UA Main Menu.unity')
+$current = Get-CanonicalScene 'C:\Users\Inori\Unity\FYP\Assets\Scenes\UA\UA Main Menu.unity'
+$differences = @()
+foreach ($key in @(@($original.Keys) + @($current.Keys) | Select-Object -Unique)) {
+ if ($original[$key] -cne $current[$key]) { $differences += $key }
+}
+[pscustomobject]@{OriginalDocuments=$original.Count; GeneratedDocuments=$current.Count; DifferentDocuments=$differences.Count; Differences=$differences} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $taskRoot 'main-menu-semantic-comparison.json')
+if ($differences.Count -gt 0) { $differences; throw 'Semantic scene differences found' }
+'All ' + $original.Count + ' scene documents match after canonicalizing local IDs and YAML document order.'

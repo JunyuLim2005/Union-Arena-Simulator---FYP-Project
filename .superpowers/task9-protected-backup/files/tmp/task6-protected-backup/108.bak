@@ -1,0 +1,175 @@
+# Task 2 实现报告
+
+Status: Complete
+
+起始提交：`01bfc647`（Task 1 已批准）；分支：`animation-branch`。
+提交：`7f536972 fix: preserve block animation staging`，仅包含下列四个文件。
+
+## 实现与文件
+
+- `Assets/Script/Network/Presentation/UACombatAnimationController.cs`：Block 拦截阶段通过 `Quaternion.SlerpUnclamped` 从捕获的起始方向旋转 90°；碰撞与结果阶段保持横置，战败 blocker 不再被原有退场倾斜覆盖。返回阶段读取 `SourceRect.rotation`，仅存活 blocker 插值到权威方向，因此普通阻挡保持横置、首次 Double Block 返回竖直。原有五段时长与约 3 秒总时长未改变。
+- `Assets/Script/Network/Presentation/UABattlePresenter.cs`：`ReconcileZone`/`ReconcileCard` 增加内部可选锁位参数，只对 Block sequence 生命周期内双方 FrontLine 已有槽位 parent 生效。`ReconcileDeferredFrontLines` 从最新已接受快照重排双方前线并清空、重建 4 槽 BP badge；匹配 sequence 的正常完成与取消回调在恢复 Panel 前执行。新增的停用清理在清空 sequence 前仅重新对齐前线；Panel 清理/恢复顺序保持原有语义。锁位期间 badge 使用卡牌实际 parent，避免数值提前显示在新槽位。
+- `Assets/Tests/PlayMode/UACombatAnimationTests.cs`：新增三条旋转 UnityTest，严格使用简报的 1.55 秒/2.95 秒采样、8° 容差、现有代理 Rect 与 CancelAll 清理断言，无测试专用生产 API。
+- `Assets/Tests/PlayMode/UABattlePresenterTests.cs`：新增正常完成、CancelAll、Presenter disable/reenable、BP badge 跟随卡牌四条 UnityTest。四槽前线 A/B/C -> A Outside + B/C 权威 0/1；立即保持旧 1/2、完成/取消后回到 0/1，正常完成期限 5 秒。badge 使用 2000/3000 检查旧槽与完成后的新槽。
+
+Parent 在第一轮 GREEN 后明确要求补充停用恢复和 badge 视觉锁位，追加的第二轮 RED/GREEN 记录如下。没有改变战斗领域规则、网络结构、Task 1 身份链路或动画总时长。
+
+## 测试命令与授权环境
+
+全部四轮实际测试使用同一完整程序集命令：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+首次沙箱尝试的日志停在 `[Licensing::Module] Licensing is not yet initialized.`，未产生 XML，不能算 RED 或通过。确认 PID 31580 对应本次启动的 `D:\Unity\6000.3.9f1\Editor\Unity.exe` 后只停止该进程，按简报授权通过 `require_escalated` 重跑。日志保留：`Logs/UnityTests-PlayMode-20261006T110425044Z.log`。
+
+## 第一轮 RED
+
+日志：`Logs/UnityTests-PlayMode-20261006T110535512Z.log`。
+命令退出码：1；XML：514 total / 510 passed / 4 failed，duration 102.8939951 秒。
+
+```text
+UABattlePresenterTests.BlockedFrontLineReflowsOnlyAfterAnimation: Failed
+UABattlePresenterTests.CancelledBlockImmediatelyReconcilesFrontLine: Failed
+  Expected: same as < < <empty> >, < <empty>, <empty>, <empty>, <empty> > >
+  But was:  < < <empty> >, < <empty>, <empty>, <empty>, <empty> > >
+  at CheckBlockedFrontLineReflow ... UABattlePresenterTests.cs:1181
+
+UACombatAnimationTests.BlockerIsRestedDuringInterceptAndImpact: Failed
+UACombatAnimationTests.OrdinarySurvivingBlockerRemainsRestedBeforeCompletion: Failed
+  Expected: less than 8.0f
+  But was:  90.0f
+  at CheckBlockerRotation ... UACombatAnimationTests.cs:935
+
+UACombatAnimationTests.ReactivatedDoubleBlockerReturnsUprightBeforeCompletion: Passed
+```
+
+两条 parent 测试均在立即旧 slot1 断言失败，证明 ApplySnapshot 提前补位。两条旋转失败均相差 90°，证明代理未横置。Double Block 返回竖直测试在原实现中已通过，因为旧代理全程竖直；如实保留为后续返回方向回归守卫，没有声称其 RED。
+
+## 第一轮 GREEN
+
+日志：`Logs/UnityTests-PlayMode-20261006T110854052Z.log`。
+命令退出码：0；XML：514 total / 514 passed / 0 failed，duration 104.8784774 秒。
+
+```text
+Unity PlayMode tests passed: 514
+```
+
+## 第二轮 RED：自审补充
+
+日志：`Logs/UnityTests-PlayMode-20261006T111142439Z.log`。
+新增两条测试后、追加修复前运行相同完整命令，退出码：1；XML：516 total / 514 passed / 2 failed，duration 104.8520912 秒。
+
+```text
+UABattlePresenterTests.BlockedFrontLineBadgesReflowWithTheirCards: Failed
+  Expected string length 1 but was 4. Strings differ at index 0.
+  Expected: "-"
+  But was:  "2000"
+  at AssertBadge ... UABattlePresenterTests.cs:6845
+  at CheckBlockedFrontLineReflow ... UABattlePresenterTests.cs:1194
+
+UABattlePresenterTests.DisabledPresenterReconcilesBlockedFrontLineOnReenable: Failed
+  Expected: same as < < <empty> > >
+  But was:  < < <empty> >, < <empty>, <empty>, <empty>, <empty> > >
+  at CheckBlockedFrontLineReflow ... UABattlePresenterTests.cs:1223
+```
+
+badge 在空出的 slot0 提前显示 B 的 2000；Presenter 停用/启用后 B 仍在旧槽位。两项均为功能缺失的 RED，无编译或 fixture 错误。
+
+## 最终 GREEN
+
+日志：`Logs/UnityTests-PlayMode-20261006T111430824Z.log`。
+追加最小修复后运行相同完整命令，退出码：0；XML：516 total / 516 passed / 0 failed，duration 107.8799701 秒。
+
+```text
+Unity PlayMode tests passed: 516
+BlockedFrontLineBadgesReflowWithTheirCards: Passed
+BlockedFrontLineReflowsOnlyAfterAnimation: Passed
+CancelledBlockImmediatelyReconcilesFrontLine: Passed
+DisabledPresenterReconcilesBlockedFrontLineOnReenable: Passed
+BlockerIsRestedDuringInterceptAndImpact: Passed
+OrdinarySurvivingBlockerRemainsRestedBeforeCompletion: Passed
+ReactivatedDoubleBlockerReturnsUprightBeforeCompletion: Passed
+```
+
+四轮 XML 证据保存在临时目录 `C:/Users/Inori/AppData/Local/Temp/double-block-task2-6eba18309b5242dba0909c468d563e19/` 中的 `Task2-RED.xml`、`Task2-GREEN.xml`、`Task2-RED2.xml`、`Task2-GREEN2.xml`；日志原文件保留在工作区 Logs（不提交）。
+
+## 自审与清理
+
+- 检查全部四文件 diff，时长常量未改；其他 Zone 未锁位；重排方法仅处理 FrontLine，未重绘手牌、生命区、Outside、Removed 或 Panel。最终完整 Networking 包括既有 Panel 延迟/取消/恢复测试，全部通过。
+- 匹配 Block sequence 才触发完成/取消补位；新对局与 recovery 继续使用原有全量快照清理路径，无额外状态模型。
+- 自审定位的 disable/reenable 与 badge 错位均先验证 RED 后修复并验证 GREEN，没有遗留为未处理 concern。
+- `git diff --check -- <四个指定文件>` 和 `git diff --cached --check` 通过；全工作区 `git diff --check` 曾报告既有 `.superpowers/sdd/task-2-brief.md:334: new blank line at EOF`，该受保护文件未修改。
+- 提交前检查暂存列表恰好四个允许文件，提交不包含报告、测试 XML、Addressables linker、ProjectSettings 或临时测试场景。
+- `TestResults-PlayMode.xml` 已从任务前字节备份恢复，并核对 SHA256 一致。任务前没有 `Assets/AddressableAssetsData/link.xml*`，最终也没有。测试创建的 InitTestScene 已由测试框架清理，ProjectSettings 最终无差异。
+- 原有 `.superpowers/sdd/**` 工作区变更保留；唯一新增报告为本文件，不暂存。未触碰 `D:/FYP/Cards` 或 `D:/FYP/FYP.zip`。
+
+## 问题与担忧
+
+没有已知未解决的 Task 2 问题。Unity Licensing 在沙箱内初始化阻塞，因此验证必须使用已授权 host 环境；没有伪称沙箱尝试通过。根目录测试结果已按保护要求恢复，复查本次最终测试应使用保留日志或临时 GREEN2 XML。暂存与提交需要 .git 写权限，标准 git add 被沙箱拒绝后使用已授权 require_escalated 完成；未发生自动审批拒绝。
+
+## 整分支审查补修：恢复入口取消后的前线对齐
+
+本节追加于 2026-10-06。最终整分支审查发现恢复入口的遗漏，先前自审未覆盖“调用 BeginRecovery 后不再收到新快照”的情况。已核对反馈成立：BeginRecovery 先清空 deferredBlockSequence，再调用 CancelAll，取消回调无法匹配 sequence；因此等待恢复或连接安全终止后，剩余前线卡牌与 BP badge 会一直留在旧槽。此遗漏现已修复。
+
+补修提交：`3d6776a9 fix: reconcile blocked front line on recovery`。
+
+### 修改文件与行为
+
+- 测试文件：`Assets/Tests/PlayMode/UABattlePresenterTests.cs`。新增 `BeginRecoveryReconcilesBlockedFrontLineWithoutNewSnapshot`，复用 A/B/C -> A Outside、B/C 权威槽位 0/1 的行为场景。B/C 使用不同 BP 2000/3000；先确认卡牌在旧 1/2、BP 在旧 1/2、动画仍播放，再调用 BeginRecovery，不应用任何新快照，仅等待一帧，检查动画停止、B/C 回到 0/1、BP 同步回流且空槽复位为 `-`。
+- 同一测试绑定真实输入适配器与效果展示器、现有选项视图记录器，并提供被 Block 延后的攻击结束选择：恢复后输入关闭、选项视图交互关闭且未打开、攻击结束对话框未创建、请求效果选项不会发送命令。上述交互与 Panel 断言在 RED 中已执行通过，最终 GREEN 中同样通过。
+- 实现文件：`Assets/Script/Network/Presentation/UABattlePresenter.cs`。仅在 BeginRecovery 设置恢复状态后、清空延后 sequence 之前增加两行：非空 deferredBlockSequence 时调用既有 ReconcileDeferredFrontLines。后续 Draw/Trigger 清理、CancelAll、Panel 清理及交互禁用顺序均保持原样，不重绘其他区域，无第二套状态模型。
+
+### 失败验证
+
+先只修改测试，旧生产代码保持不动，运行完整命令：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+使用本会话已授权的主机 Unity Licensing 环境，实际产生 XML。日志：`Logs/UnityTests-PlayMode-20261006T114059234Z.log`。
+退出码：1；517 总数 / 516 通过 / 1 失败；耗时 109.421825 秒。
+
+```text
+FYP.UA.Networking.Tests.UABattlePresenterTests.BeginRecoveryReconcilesBlockedFrontLineWithoutNewSnapshot
+  Expected: same as < < <empty> > >
+  But was:  < < <empty> >, < <empty>, <empty>, <empty>, <empty> > >
+  at CheckBlockedFrontLineReflow ... UABattlePresenterTests.cs:1273
+```
+
+唯一失败在最终 `B.parent == slot0` 断言，实际仍为旧 slot1；不是编译或测试设置错误。旧槽卡牌/BP、播放中动画、恢复后的动画取消、交互禁用、Panel 未打开和无命令发送等前置断言已通过，证明失败原因正是恢复入口漏掉对齐。
+
+### 通过验证
+
+添加两行最小实现后，重新运行同一完整命令：
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+日志：`Logs/UnityTests-PlayMode-20261006T114355025Z.log`。
+退出码：0；517 总数 / 517 通过 / 0 失败；耗时 109.1799495 秒。
+
+```text
+Unity PlayMode tests passed: 517
+BeginRecoveryReconcilesBlockedFrontLineWithoutNewSnapshot: Passed
+BlockedFrontLineBadgesReflowWithTheirCards: Passed
+BlockedFrontLineReflowsOnlyAfterAnimation: Passed
+CancelledBlockImmediatelyReconcilesFrontLine: Passed
+DisabledPresenterReconcilesBlockedFrontLineOnReenable: Passed
+NewMatchCancelsBlockWithoutReopeningOldAttackEnd: Passed
+RecoveryCancelsBlockWithoutReopeningOldAttackEnd: Passed
+RecoveryCancelsDrawRestoresCardAndLatestPanelExactlyOnce: Passed
+```
+
+失败/通过 XML 保存在临时目录 `C:/Users/Inori/AppData/Local/Temp/double-block-recovery-03c290c6257e46cfad66f2230526c712/` 的 `Recovery-RED.xml` 与 `Recovery-GREEN.xml`，日志保留在工作区 Logs，均未提交。
+
+### 自审、保护与担忧
+
+已检查两文件完整 diff；生产代码恰好增加两行，仅调用现有前线对齐。两文件 `git diff --check` 和暂存 `git diff --cached --check` 均通过。提交前暂存列表恰好为 UABattlePresenter.cs 与 UABattlePresenterTests.cs；报告仅追加本节，未暂存或覆盖其他 `.superpowers/sdd/**` 文件。
+
+根目录 `TestResults-PlayMode.xml` 已从本轮开始前的备份恢复，原值与恢复后的 SHA256 均为 `12E5E87853B31FAC25456EF9D07A38202B0BAFB0F9FFE04FF85A0C5EE5648B20`。任务前后均无 Addressables `link.xml*` 文件；最终状态没有测试 XML、ProjectSettings、临时测试场景或其他计划外文件差异。战斗规则、Trigger/Panel 实现、动画时长、构建部署及外部 `D:/FYP` 均未修改。
+
+本轮反馈已经解决，无已知剩余担忧。完整测试实际生成了 XML；未把许可初始化或未生成 XML 的尝试当作结果。

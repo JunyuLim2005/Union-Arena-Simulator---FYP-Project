@@ -1,0 +1,47 @@
+# Task 1 report: Online Lobby joining feedback
+
+## Implementation
+
+- Added a shared room-entry overlay state for `Creating` and `Joining`, including the `Joining room` title, the target-room message, and the existing animated progress dots.
+- Saved the clicked room name before calling `JoinRoomAsync`; cleared it when the session leaves `Joining`.
+- Locked Back while creating or joining, using the same shared state predicate and existing control state logic.
+- Added PlayMode coverage for a paused successful join, repeat-click/single-flight behavior, control locking and unlock, failure recovery, and the preserved error message. Updated the existing Joining Back assertion.
+
+## Files
+
+- `Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs`
+- `Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs`
+
+## TDD runs
+
+RED command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+- First sandboxed attempt was blocked by Unity Licensing IPC and did not produce a result. The runner deletes `TestResults-PlayMode.xml` before launching Unity; this removed the pre-existing dirty result file.
+- Re-ran the same command with sandbox escalation so Unity could access Licensing IPC. Actual exit code: `2`.
+- `TestResults-PlayMode.xml`: 956 total, 953 passed, 3 failed. The expected failures were the updated Joining Back assertion (`Expected: False; But was: True`) and both new tests failing at the missing `creatingRoomTitleText` field during fixture setup. This confirmed the requested behavior was not yet implemented.
+- Unity log: `Logs/UnityTests-PlayMode-20261028T075514696Z.log`.
+
+GREEN command:
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+- Ran with sandbox escalation for Unity Licensing IPC. Actual exit code: `0`; runner output: `Unity PlayMode tests passed: 956`.
+- `TestResults-PlayMode.xml`: 956 total, 956 passed, 0 failed, result `Passed`.
+- Unity log: `Logs/UnityTests-PlayMode-20261028T080204656Z.log`.
+
+## Self-review
+
+- The implementation uses one `IsRoomEntryState` predicate for the shared overlay, progress animation, and Back lock; existing browsing controls retain their current predicates.
+- The clicked room name is captured before the asynchronous session call and cleared on the next non-Joining state, including failure recovery.
+- `git diff --check` passed for the two authorized source files. The current generated test XML remains unstaged.
+- Only the two authorized source files are included in commit `794e206a`.
+
+## Concerns
+
+- Preservation incident: the required runner removes the result file before starting Unity. Its first sandboxed invocation deleted the pre-existing dirty `TestResults-PlayMode.xml`, then stalled on Licensing IPC. The prior dirty XML content was not recoverable. Per controller direction, it was not restored from HEAD; the successful RED/GREEN runs generated a new unstaged XML result.

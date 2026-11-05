@@ -1,0 +1,12 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-10-18-active-card-catalog-loading.md
+
+Pre-flight: Task 1 produces `IActiveCatalogLocationResolver`; Tasks 2 and 3 consume the same signatures — consistent.
+Pre-flight: Task 2 produces resolver-aware loader constructors; Task 3 consumes them when creating runtime dependencies — consistent.
+Ruling: Execute in the requested existing `animation-branch` rather than a new worktree — user explicitly requested this branch and unrelated dirty files will be excluded from exact-path commits — cost if wrong: branch history contains these isolated commits alongside ongoing work.
+Task 1: complete (commit 6c285084, tests: FYP.CardContent.EditModeTests → 283 passed, 0 failed).
+Task 2: complete (commit e370d62a, tests: FYP.CardContent.EditModeTests → 285 passed, 0 failed).
+Task 3: complete (commit 8c96008b, tests: FYP.CardContent.EditModeTests → 286 passed; CardContentRuntimeOwnerTests → 5 passed).
+Task 3: Ruling: full CardContent PlayMode suite has 11 pre-existing failures (9 English-vs-Chinese presentation assertions and 2 temporary AssetBundle cache tests); use the passing RuntimeOwner fixture as the task gate and address presentation failures in Task 4 — cost if wrong: unrelated cache-test instability remains visible in the final full-suite report.
+Task 4: complete (commit d67bd140, tests: FYP.CardContent.EditModeTests → 289 passed; CardDownloadViewTests → 10 passed, 2 pre-existing next-scene expectation failures).
+Task 4: Ruling: keep `CardDownloadView.NextSceneName` as `UA Main Menu`; the two failing tests expect `UA Network Bootstrap`, but changing navigation is outside the active-catalog repair and could alter game startup flow — cost if wrong: those two pre-existing PlayMode tests remain red until the intended scene flow is decided.
+Task 4: Ruling: set the dirty working-tree Addressables `Remote.LoadPath` to the immutable `STEIN_GATE` release so new built-in catalogs pass the guard; do not stage the settings file because it also contains the user's large uncommitted group update — cost if wrong: the settings fix remains uncommitted until the content changes are committed together.

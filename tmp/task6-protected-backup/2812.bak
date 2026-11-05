@@ -1,0 +1,756 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="116" result="Passed" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.6202016">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="611" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.620202" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1717" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.599343" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="8348" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1718" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.596153" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1719" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.593431" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1720" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.590848" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1721" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="318" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.588235" total="116" passed="116" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1361" name="AttackResolutionTests" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="64" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.379384" total="64" passed="64" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1381" name="ActivationSessionCannotResolveADifferentCurrentSource" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ActivationSessionCannotResolveADifferentCurrentSource" methodname="ActivationSessionCannotResolveADifferentCurrentSource" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2037864769" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.075901" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1363" name="AttackEndDiscoveryScansBothPlayersFrontAndEnergyLines" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackEndDiscoveryScansBothPlayersFrontAndEnergyLines" methodname="AttackEndDiscoveryScansBothPlayersFrontAndEnergyLines" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="445930050" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002393" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1362" name="AttackEndQueueCloneAndCommitDeepCopySources" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackEndQueueCloneAndCommitDeepCopySources" methodname="AttackEndQueueCloneAndCommitDeepCopySources" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="66089583" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003867" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1388" name="AttackEndQueueWithDuplicateSourcesRejectsAnotherAttackAsInvalidState" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackEndQueueWithDuplicateSourcesRejectsAnotherAttackAsInvalidState" methodname="AttackEndQueueWithDuplicateSourcesRejectsAnotherAttackAsInvalidState" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1915314810" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001307" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1387" name="AttackEndQueueWithMismatchedPlayersRejectsAnotherAttackAsInvalidState" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackEndQueueWithMismatchedPlayersRejectsAnotherAttackAsInvalidState" methodname="AttackEndQueueWithMismatchedPlayersRejectsAnotherAttackAsInvalidState" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="723673463" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000781" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1389" name="AttackEndQueueWithUnknownCurrentSourceRejectsAnotherAttackAsInvalidState" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackEndQueueWithUnknownCurrentSourceRejectsAnotherAttackAsInvalidState" methodname="AttackEndQueueWithUnknownCurrentSourceRejectsAnotherAttackAsInvalidState" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1086046201" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000820" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1429" name="AttackPhaseCannotAdvanceWhileBlockDecisionIsPending" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackPhaseCannotAdvanceWhileBlockDecisionIsPending" methodname="AttackPhaseCannotAdvanceWhileBlockDecisionIsPending" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1765282486" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005417" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1401" name="AttackTimeSessionRejectsLifeAndBlockCommands" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.AttackTimeSessionRejectsLifeAndBlockCommands" methodname="AttackTimeSessionRejectsLifeAndBlockCommands" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1305942366" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004867" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1406" name="BeginningBlockSelectionDoesNotEmitBlockDeclared" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.BeginningBlockSelectionDoesNotEmitBlockDeclared" methodname="BeginningBlockSelectionDoesNotEmitBlockDeclared" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="447606296" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005180" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1409" name="BlockDecisionRejectsStaleAndDuplicateCommandsWithoutMutation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.BlockDecisionRejectsStaleAndDuplicateCommandsWithoutMutation" methodname="BlockDecisionRejectsStaleAndDuplicateCommandsWithoutMutation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="570210398" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.007680" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1407" name="BlockDecisionRejectsWrongPlayerWithoutMutation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.BlockDecisionRejectsWrongPlayerWithoutMutation" methodname="BlockDecisionRejectsWrongPlayerWithoutMutation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1779676691" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004435" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1382" name="CardEnteringAfterAttackEndBeginsIsAbsentFromFrozenQueue" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.CardEnteringAfterAttackEndBeginsIsAbsentFromFrozenQueue" methodname="CardEnteringAfterAttackEndBeginsIsAbsentFromFrozenQueue" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1433511699" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002090" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1424" name="DamageKeywordReplacesDirectOneDamageAndAttackerSelectsAllLifeCards" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DamageKeywordReplacesDirectOneDamageAndAttackerSelectsAllLifeCards" methodname="DamageKeywordReplacesDirectOneDamageAndAttackerSelectsAllLifeCards" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="151953038" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005614" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1399" name="DeclareAttackRestsActiveFrontLineCharacterAndOpensLifeSelection" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DeclareAttackRestsActiveFrontLineCharacterAndOpensLifeSelection" methodname="DeclareAttackRestsActiveFrontLineCharacterAndOpensLifeSelection" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="953236230" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001694" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1400" name="DeclareAttackRestsBeforeWhenAttackingAndPausesForItsSession" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DeclareAttackRestsBeforeWhenAttackingAndPausesForItsSession" methodname="DeclareAttackRestsBeforeWhenAttackingAndPausesForItsSession" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="914169611" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000935" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1405" name="DeclareBlockIsRejectedUntilDefenderAnswersYes" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DeclareBlockIsRejectedUntilDefenderAnswersYes" methodname="DeclareBlockIsRejectedUntilDefenderAnswersYes" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1140315817" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005218" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1367" name="DefenderSourcesWaitUntilAttackerSourcesFinish" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DefenderSourcesWaitUntilAttackerSourcesFinish" methodname="DefenderSourcesWaitUntilAttackerSourcesFinish" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1699669420" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001139" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1428" name="DoubleBlockReactivatesOnlyAfterItsFirstBlockOfTheTurn" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.DoubleBlockReactivatesOnlyAfterItsFirstBlockOfTheTurn" methodname="DoubleBlockReactivatesOnlyAfterItsFirstBlockOfTheTurn" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="192643807" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005314" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1411" name="EqualBpSendsBlockerOutsideAndNeverSendsAttackerOutside" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.EqualBpSendsBlockerOutsideAndNeverSendsAttackerOutside" methodname="EqualBpSendsBlockerOutsideAndNeverSendsAttackerOutside" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="483856044" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005075" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1380" name="FrozenRaidTopRemainsEligibleWhenOnlyAttachmentsChange" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FrozenRaidTopRemainsEligibleWhenOnlyAttachmentsChange" methodname="FrozenRaidTopRemainsEligibleWhenOnlyAttachmentsChange" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="496895243" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003749" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1379" name="FrozenRaidTopThatRebuildsOnSameGenerationBaseIsSkipped" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FrozenRaidTopThatRebuildsOnSameGenerationBaseIsSkipped" methodname="FrozenRaidTopThatRebuildsOnSameGenerationBaseIsSkipped" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="797295371" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.043092" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1378" name="FrozenRaidTopThatSplitsAndReentersIsSkipped" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FrozenRaidTopThatSplitsAndReentersIsSkipped" methodname="FrozenRaidTopThatSplitsAndReentersIsSkipped" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="300867496" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004421" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1377" name="FrozenSourceThatLeavesAndReentersDuringNestedEffectIsSkipped" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FrozenSourceThatLeavesAndReentersDuringNestedEffectIsSkipped" methodname="FrozenSourceThatLeavesAndReentersDuringNestedEffectIsSkipped" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="163347703" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003515" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1375" name="FrozenSourceThatLeftBothLinesIsSkipped" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FrozenSourceThatLeftBothLinesIsSkipped" methodname="FrozenSourceThatLeftBothLinesIsSkipped" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="574666118" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001850" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1374" name="FutureDefenderEligibilityIsNotCheckedBeforeItsTurn" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.FutureDefenderEligibilityIsNotCheckedBeforeItsTurn" methodname="FutureDefenderEligibilityIsNotCheckedBeforeItsTurn" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2076816328" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005670" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1423" name="ImpactAdjustmentRevealsOnlyFinalReservationTogether" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ImpactAdjustmentRevealsOnlyFinalReservationTogether" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.011243" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1421" name="ImpactAdjustmentRevealsOnlyFinalReservationTogether(3,1)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ImpactAdjustmentRevealsOnlyFinalReservationTogether(3,1)" methodname="ImpactAdjustmentRevealsOnlyFinalReservationTogether" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2912079" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.006724" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1422" name="ImpactAdjustmentRevealsOnlyFinalReservationTogether(1,2)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ImpactAdjustmentRevealsOnlyFinalReservationTogether(1,2)" methodname="ImpactAdjustmentRevealsOnlyFinalReservationTogether" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="529764934" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001622" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1403" name="InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision" methodname="InitialLifeSelectionReservesWithoutRevealThenWaitsForDecision" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1034806268" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003398" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1384" name="LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation" methodname="LethalAttackDoesNotOpenAttackEndQueueOrPermitMutation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="990767260" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002515" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1425" name="LifeDamageOwnerViewRedactsEveryHiddenLifeIdentity" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LifeDamageOwnerViewRedactsEveryHiddenLifeIdentity" methodname="LifeDamageOwnerViewRedactsEveryHiddenLifeIdentity" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1500937723" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004392" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1426" name="LifeDamageRejectsRawIdentityThenOpaqueTokensRevealNormally" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LifeDamageRejectsRawIdentityThenOpaqueTokensRevealNormally" methodname="LifeDamageRejectsRawIdentityThenOpaqueTokensRevealNormally" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="852730960" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.007100" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1427" name="LifeSelectionEventsDoNotEchoTokensOrHiddenMappings" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LifeSelectionEventsDoNotEchoTokensOrHiddenMappings" methodname="LifeSelectionEventsDoNotEchoTokensOrHiddenMappings" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="589348755" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002026" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1415" name="LostBattleOrWonBattleWithoutImpactDiscardsReservation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LostBattleOrWonBattleWithoutImpactDiscardsReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003050" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1413" name="LostBattleOrWonBattleWithoutImpactDiscardsReservation(False,0)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LostBattleOrWonBattleWithoutImpactDiscardsReservation(False,0)" methodname="LostBattleOrWonBattleWithoutImpactDiscardsReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="693584507" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001373" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1414" name="LostBattleOrWonBattleWithoutImpactDiscardsReservation(True,0)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LostBattleOrWonBattleWithoutImpactDiscardsReservation(True,0)" methodname="LostBattleOrWonBattleWithoutImpactDiscardsReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="613604860" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000757" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1412" name="LowerBpAttackerDoesNotSidelineEitherCharacter" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.LowerBpAttackerDoesNotSidelineEitherCharacter" methodname="LowerBpAttackerDoesNotSidelineEitherCharacter" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="4657250" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004712" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1372" name="NestedEffectCompletionOrCancellationResumesAttackEndQueue" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NestedEffectCompletionOrCancellationResumesAttackEndQueue" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.009407" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1370" name="NestedEffectCompletionOrCancellationResumesAttackEndQueue(False)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NestedEffectCompletionOrCancellationResumesAttackEndQueue(False)" methodname="NestedEffectCompletionOrCancellationResumesAttackEndQueue" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="672352181" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004460" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1371" name="NestedEffectCompletionOrCancellationResumesAttackEndQueue(True)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NestedEffectCompletionOrCancellationResumesAttackEndQueue(True)" methodname="NestedEffectCompletionOrCancellationResumesAttackEndQueue" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1103166926" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002665" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1376" name="NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" methodname="NestedEffectRemovesInvalidSameOwnerSourceBeforeNextStep" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1828056489" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.021477" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1410" name="NoAndCancelBlockingShareUnblockedResolution" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NoAndCancelBlockingShareUnblockedResolution" methodname="NoAndCancelBlockingShareUnblockedResolution" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1567532079" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.027317" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1364" name="NoAttackEndSourcesReturnsToActionableAttackPhase" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NoAttackEndSourcesReturnsToActionableAttackPhase" methodname="NoAttackEndSourcesReturnsToActionableAttackPhase" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="905914320" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001863" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1404" name="NoEligibleActiveBlockerAutomaticallyResolvesNoBlock" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NoEligibleActiveBlockerAutomaticallyResolvesNoBlock" methodname="NoEligibleActiveBlockerAutomaticallyResolvesNoBlock" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2108120570" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002766" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1369" name="NoSkipsAttackEndSource" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NoSkipsAttackEndSource" methodname="NoSkipsAttackEndSource" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2098633829" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001001" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1416" name="NullifiedImpactDiscardsReservationWithoutReveal" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.NullifiedImpactDiscardsReservationWithoutReveal" methodname="NullifiedImpactDiscardsReservationWithoutReveal" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="336941677" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001214" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1390" name="PendingAttackCloneCopiesReservationWithoutSharingItsList" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.PendingAttackCloneCopiesReservationWithoutSharingItsList" methodname="PendingAttackCloneCopiesReservationWithoutSharingItsList" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="253643808" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001122" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1383" name="QueueCompletionPermitsSecondDeclareAttack" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.QueueCompletionPermitsSecondDeclareAttack" methodname="QueueCompletionPermitsSecondDeclareAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="397817409" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000817" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1430" name="ReactivatedAttackerGetsFreshLifeSelectionSessionId" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ReactivatedAttackerGetsFreshLifeSelectionSessionId" methodname="ReactivatedAttackerGetsFreshLifeSelectionSessionId" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1453899705" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001897" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1385" name="RejectedActivationRollsBackThenRetryActivatesExactlyOnce" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.RejectedActivationRollsBackThenRetryActivatesExactlyOnce" methodname="RejectedActivationRollsBackThenRetryActivatesExactlyOnce" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="428729381" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004907" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1391" name="ReservationSnapshotContainsOnlyOpaqueLifeBackTokens" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ReservationSnapshotContainsOnlyOpaqueLifeBackTokens" methodname="ReservationSnapshotContainsOnlyOpaqueLifeBackTokens" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="321509271" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.008860" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1393" name="ReservedLifeAndCountsMustRemainCanonical" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ReservedLifeAndCountsMustRemainCanonical" methodname="ReservedLifeAndCountsMustRemainCanonical" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="209764251" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002890" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1392" name="ReservedLifeRejectsInvalidIdsAndCanBeCleared" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ReservedLifeRejectsInvalidIdsAndCanBeCleared" methodname="ReservedLifeRejectsInvalidIdsAndCanBeCleared" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="209955155" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001035" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1366" name="SameOwnerCanSelectSecondSourceForActivation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.SameOwnerCanSelectSecondSourceForActivation" methodname="SameOwnerCanSelectSecondSourceForActivation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="306313956" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001832" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1365" name="SameOwnerChoosesSourceBeforeActivationConfirmation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.SameOwnerChoosesSourceBeforeActivationConfirmation" methodname="SameOwnerChoosesSourceBeforeActivationConfirmation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1581436149" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000936" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1408" name="SelectingBlockerRejectsRestedCharacterWithoutMutation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.SelectingBlockerRejectsRestedCharacterWithoutMutation" methodname="SelectingBlockerRejectsRestedCharacterWithoutMutation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="440478320" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004876" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1373" name="SourceThatLosesAttackEndEligibilityBeforeItsTurnIsSkipped" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.SourceThatLosesAttackEndEligibilityBeforeItsTurnIsSkipped" methodname="SourceThatLosesAttackEndEligibilityBeforeItsTurnIsSkipped" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1745539447" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002733" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1398" name="StableAttackSubstepsRequirePendingAttack" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.StableAttackSubstepsRequirePendingAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004647" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1394" name="StableAttackSubstepsRequirePendingAttack(SelectingInitialLife)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.StableAttackSubstepsRequirePendingAttack(SelectingInitialLife)" methodname="StableAttackSubstepsRequirePendingAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1660317087" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001157" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1395" name="StableAttackSubstepsRequirePendingAttack(AwaitingBlockDecision)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.StableAttackSubstepsRequirePendingAttack(AwaitingBlockDecision)" methodname="StableAttackSubstepsRequirePendingAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1871600245" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000721" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1396" name="StableAttackSubstepsRequirePendingAttack(SelectingBlocker)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.StableAttackSubstepsRequirePendingAttack(SelectingBlocker)" methodname="StableAttackSubstepsRequirePendingAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1702830883" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000665" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1397" name="StableAttackSubstepsRequirePendingAttack(AdjustingImpactLife)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.StableAttackSubstepsRequirePendingAttack(AdjustingImpactLife)" methodname="StableAttackSubstepsRequirePendingAttack" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="61727849" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000753" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1386" name="ValidAttackEndQueueBlocksAnotherAttackAsPendingDecision" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.ValidAttackEndQueueBlocksAnotherAttackAsPendingDecision" methodname="ValidAttackEndQueueBlocksAnotherAttackAsPendingDecision" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1648333919" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001360" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1402" name="WhenAttackingHookRemovingAttackerFinishesWithoutLifeSession" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.WhenAttackingHookRemovingAttackerFinishesWithoutLifeSession" methodname="WhenAttackingHookRemovingAttackerFinishesWithoutLifeSession" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1805322180" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000832" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1420" name="WonBattleReconcilesImpactAgainstInitialReservation" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.WonBattleReconcilesImpactAgainstInitialReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004121" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1417" name="WonBattleReconcilesImpactAgainstInitialReservation(3,1,AdjustingImpactLife,2)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.WonBattleReconcilesImpactAgainstInitialReservation(3,1,AdjustingImpactLife,2)" methodname="WonBattleReconcilesImpactAgainstInitialReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="1498919267" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001209" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1418" name="WonBattleReconcilesImpactAgainstInitialReservation(1,1,TriggerCheck,0)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.WonBattleReconcilesImpactAgainstInitialReservation(1,1,TriggerCheck,0)" methodname="WonBattleReconcilesImpactAgainstInitialReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="2140434488" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000882" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1419" name="WonBattleReconcilesImpactAgainstInitialReservation(1,2,AdjustingImpactLife,1)" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.WonBattleReconcilesImpactAgainstInitialReservation(1,2,AdjustingImpactLife,1)" methodname="WonBattleReconcilesImpactAgainstInitialReservation" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="248861052" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000874" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1368" name="YesActivatesAttackEndSourceExactlyOnce" fullname="FYP.UA.MatchCore.Tests.AttackResolutionTests.YesActivatesAttackEndSourceExactlyOnce" methodname="YesActivatesAttackEndSourceExactlyOnce" classname="FYP.UA.MatchCore.Tests.AttackResolutionTests" runstate="Runnable" seed="591569919" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000892" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1541" name="MatchCommandProcessorTests" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.101691" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1542" name="AcceptedCommandCommitsOnceAndDuplicateDoesNotApplyAgain" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AcceptedCommandCommitsOnceAndDuplicateDoesNotApplyAgain" methodname="AcceptedCommandCommitsOnceAndDuplicateDoesNotApplyAgain" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1543669542" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.006703" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1543" name="AcceptedCommandEmitsDeterministicallyOrderedCommitEvents" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AcceptedCommandEmitsDeterministicallyOrderedCommitEvents" methodname="AcceptedCommandEmitsDeterministicallyOrderedCommitEvents" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="59610327" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.009556" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1545" name="AcceptedExtraDrawCommitsPaymentAndDrawOnlyOnce" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AcceptedExtraDrawCommitsPaymentAndDrawOnlyOnce" methodname="AcceptedExtraDrawCommitsPaymentAndDrawOnlyOnce" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="661658821" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005421" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1559" name="AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003101" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1557" name="AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(False,PendingDecision)" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(False,PendingDecision)" methodname="AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="822269125" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001406" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1558" name="AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(True,PendingEffectSession)" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending(True,PendingEffectSession)" methodname="AdvancePhaseRejectsWhileAttackEndQueueOrSystemSessionPending" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1368529566" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000616" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1556" name="CanonicalWriterChangesWhenAttackEndQueueProgressChanges" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.CanonicalWriterChangesWhenAttackEndQueueProgressChanges" methodname="CanonicalWriterChangesWhenAttackEndQueueProgressChanges" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1150271512" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003806" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1555" name="CanonicalWriterIncludesEveryLayerResidencyGeneration" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.CanonicalWriterIncludesEveryLayerResidencyGeneration" methodname="CanonicalWriterIncludesEveryLayerResidencyGeneration" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1796343377" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.006851" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1549" name="DecisionCommandForDifferentPendingKindIsRejectedAtomically" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.DecisionCommandForDifferentPendingKindIsRejectedAtomically" methodname="DecisionCommandForDifferentPendingKindIsRejectedAtomically" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="27557316" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004211" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1546" name="DeclinedExtraDrawCommitsThroughProcessorWithoutPayment" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.DeclinedExtraDrawCommitsThroughProcessorWithoutPayment" methodname="DeclinedExtraDrawCommitsThroughProcessorWithoutPayment" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1945699496" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001622" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1553" name="FutureRevisionLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.FutureRevisionLeavesCanonicalStateByteEquivalent" methodname="FutureRevisionLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1176784896" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003912" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1561" name="MatchingSessionCommandCommitsSelectionAndActionIdOnce" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.MatchingSessionCommandCommitsSelectionAndActionIdOnce" methodname="MatchingSessionCommandCommitsSelectionAndActionIdOnce" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="314069329" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003927" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1551" name="MatchMismatchLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.MatchMismatchLeavesCanonicalStateByteEquivalent" methodname="MatchMismatchLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1098124145" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003916" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1562" name="MutateThenThrowRuleErrorLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.MutateThenThrowRuleErrorLeavesCanonicalStateByteEquivalent" methodname="MutateThenThrowRuleErrorLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1811255775" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005236" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1544" name="OrderedMulligansUseAuthenticatedPlayersAndCommitOnceEach" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.OrderedMulligansUseAuthenticatedPlayersAndCommitOnceEach" methodname="OrderedMulligansUseAuthenticatedPlayersAndCommitOnceEach" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="2012314175" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.010246" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1560" name="PendingSessionMismatchLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.PendingSessionMismatchLeavesCanonicalStateByteEquivalent" methodname="PendingSessionMismatchLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="2126643935" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003994" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1548" name="RejectedExtraDrawLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.RejectedExtraDrawLeavesCanonicalStateByteEquivalent" methodname="RejectedExtraDrawLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1370415138" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004756" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1554" name="RuleRejectionLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.RuleRejectionLeavesCanonicalStateByteEquivalent" methodname="RuleRejectionLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="831197706" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004370" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1552" name="StaleRevisionLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.StaleRevisionLeavesCanonicalStateByteEquivalent" methodname="StaleRevisionLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1100062022" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004388" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1547" name="WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent" methodname="WrongPlayerExtraDrawLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1877801390" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003881" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1550" name="WrongPlayerLeavesCanonicalStateByteEquivalent" fullname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests.WrongPlayerLeavesCanonicalStateByteEquivalent" methodname="WrongPlayerLeavesCanonicalStateByteEquivalent" classname="FYP.UA.MatchCore.Tests.MatchCommandProcessorTests" runstate="Runnable" seed="1436203775" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.004021" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1600" name="PlayerSnapshotPrivacyTests" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.094818" total="32" passed="32" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1611" name="BackTokenIsStableInZoneAndRotatesAfterUnobservedZoneExit" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.BackTokenIsStableInZoneAndRotatesAfterUnobservedZoneExit" methodname="BackTokenIsStableInZoneAndRotatesAfterUnobservedZoneExit" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="490609483" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001417" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1603" name="BothViewersSeeOnlyTheirOwnHandIdentities" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.BothViewersSeeOnlyTheirOwnHandIdentities" methodname="BothViewersSeeOnlyTheirOwnHandIdentities" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1823778394" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001476" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1604" name="DeckOrderAndFaceDownLifeIdentityAreNeverSerialized" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.DeckOrderAndFaceDownLifeIdentityAreNeverSerialized" methodname="DeckOrderAndFaceDownLifeIdentityAreNeverSerialized" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="833085414" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001771" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1608" name="GenericDeckCandidateIsRedactedEvenForSessionOwner" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.GenericDeckCandidateIsRedactedEvenForSessionOwner" methodname="GenericDeckCandidateIsRedactedEvenForSessionOwner" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1968044156" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002069" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1607" name="GenericLifeCandidateIsRedactedEvenForSessionOwner" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.GenericLifeCandidateIsRedactedEvenForSessionOwner" methodname="GenericLifeCandidateIsRedactedEvenForSessionOwner" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="212862519" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001316" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1609" name="GenericPublicCandidateKeepsPresenterIdentity" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.GenericPublicCandidateKeepsPresenterIdentity" methodname="GenericPublicCandidateKeepsPresenterIdentity" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1783811425" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001969" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1615" name="HistoricalForgetEventIndexDoesNotChangeWhenPeerIsPublic" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.HistoricalForgetEventIndexDoesNotChangeWhenPeerIsPublic" methodname="HistoricalForgetEventIndexDoesNotChangeWhenPeerIsPublic" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="147090212" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.005924" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1601" name="OpponentHiddenZonesContainCountsAndTokensButNoDefinitionIds" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.OpponentHiddenZonesContainCountsAndTokensButNoDefinitionIds" methodname="OpponentHiddenZonesContainCountsAndTokensButNoDefinitionIds" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="536315218" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001132" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1617" name="OwnerOnlyRevealForgetsOnlyForOwnerViewer" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.OwnerOnlyRevealForgetsOnlyForOwnerViewer" methodname="OwnerOnlyRevealForgetsOnlyForOwnerViewer" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1066221377" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002636" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1610" name="OwnerSessionStillRedactsItsFaceDownLifeSource" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.OwnerSessionStillRedactsItsFaceDownLifeSource" methodname="OwnerSessionStillRedactsItsFaceDownLifeSource" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="670094659" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002078" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1602" name="PlayerSnapshotCarriesAuthoritativeGeneratedEnergyTotal" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PlayerSnapshotCarriesAuthoritativeGeneratedEnergyTotal" methodname="PlayerSnapshotCarriesAuthoritativeGeneratedEnergyTotal" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="799596022" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003250" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1622" name="PrivacyScannerDetectsAnArtificialOpponentHandLeak" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerDetectsAnArtificialOpponentHandLeak" methodname="PrivacyScannerDetectsAnArtificialOpponentHandLeak" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="489881757" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002197" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1623" name="PrivacyScannerRejectsArtificialHiddenCandidateTextLeak" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerRejectsArtificialHiddenCandidateTextLeak" methodname="PrivacyScannerRejectsArtificialHiddenCandidateTextLeak" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1850202213" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001232" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1631" name="PrivacyScannerRejectsBackTokenThatDiffersFromAuthority" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerRejectsBackTokenThatDiffersFromAuthority" methodname="PrivacyScannerRejectsBackTokenThatDiffersFromAuthority" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="528853840" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000852" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1630" name="PrivacyScannerRejectsNestedIdentityInHiddenZone" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerRejectsNestedIdentityInHiddenZone" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003711" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1628" name="PrivacyScannerRejectsNestedIdentityInHiddenZone(Hand)" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerRejectsNestedIdentityInHiddenZone(Hand)" methodname="PrivacyScannerRejectsNestedIdentityInHiddenZone" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1247076276" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001585" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1629" name="PrivacyScannerRejectsNestedIdentityInHiddenZone(Life)" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerRejectsNestedIdentityInHiddenZone(Life)" methodname="PrivacyScannerRejectsNestedIdentityInHiddenZone" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1164821026" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.000693" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1626" name="PrivacyScannerReturnsViolationForSessionOwnerMismatch" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerReturnsViolationForSessionOwnerMismatch" methodname="PrivacyScannerReturnsViolationForSessionOwnerMismatch" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="2065235069" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001618" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1624" name="PrivacyScannerReturnsViolationWhenOnlyDtoHasSession" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerReturnsViolationWhenOnlyDtoHasSession" methodname="PrivacyScannerReturnsViolationWhenOnlyDtoHasSession" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1791827870" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001872" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1625" name="PrivacyScannerReturnsViolationWhenOnlyStateHasSession" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerReturnsViolationWhenOnlyStateHasSession" methodname="PrivacyScannerReturnsViolationWhenOnlyStateHasSession" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="267197820" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001139" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1632" name="PrivacyScannerValidatesEveryForgetEventField" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerValidatesEveryForgetEventField" methodname="PrivacyScannerValidatesEveryForgetEventField" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1131217876" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002396" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1627" name="PrivacyScannerValidatesSessionCandidateCountAndMetadata" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivacyScannerValidatesSessionCandidateCountAndMetadata" methodname="PrivacyScannerValidatesSessionCandidateCountAndMetadata" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="281043007" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001608" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1606" name="PrivateEffectSessionIsIncludedOnlyForItsOwner" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PrivateEffectSessionIsIncludedOnlyForItsOwner" methodname="PrivateEffectSessionIsIncludedOnlyForItsOwner" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="703056921" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001265" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1616" name="PublicCardAtNextRevisionWaitsToForgetUntilItReturnsHidden" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PublicCardAtNextRevisionWaitsToForgetUntilItReturnsHidden" methodname="PublicCardAtNextRevisionWaitsToForgetUntilItReturnsHidden" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1517448501" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.001734" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1633" name="PublicDtoSurfaceRejectsSystemObject" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PublicDtoSurfaceRejectsSystemObject" methodname="PublicDtoSurfaceRejectsSystemObject" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1689068948" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002353" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1612" name="PublicRevealHasScopeAndExpiresWithForgetEvent" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.PublicRevealHasScopeAndExpiresWithForgetEvent" methodname="PublicRevealHasScopeAndExpiresWithForgetEvent" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1918506638" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002512" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1605" name="RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" methodname="RaidLayersStayPublicWhileAttachmentsAreOwnerPrivate" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="435203757" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.002605" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1614" name="RebuildingSameRevisionProducesSameOrderedForgetEvents" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.RebuildingSameRevisionProducesSameOrderedForgetEvents" methodname="RebuildingSameRevisionProducesSameOrderedForgetEvents" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1102909048" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:20Z" duration="0.003045" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1619" name="ReconnectSnapshotForgetsAfterMultipleMissedRevisions" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.ReconnectSnapshotForgetsAfterMultipleMissedRevisions" methodname="ReconnectSnapshotForgetsAfterMultipleMissedRevisions" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1814342633" result="Passed" start-time="2026-09-04 11:14:20Z" end-time="2026-09-04 11:14:21Z" duration="0.002970" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1613" name="RevealRevocationSurvivesCloneAndHiddenZoneRotation" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.RevealRevocationSurvivesCloneAndHiddenZoneRotation" methodname="RevealRevocationSurvivesCloneAndHiddenZoneRotation" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1524877000" result="Passed" start-time="2026-09-04 11:14:21Z" end-time="2026-09-04 11:14:21Z" duration="0.001608" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1618" name="SnapshotBuildOrderDoesNotMutateCanonicalMatchState" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.SnapshotBuildOrderDoesNotMutateCanonicalMatchState" methodname="SnapshotBuildOrderDoesNotMutateCanonicalMatchState" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="2005346728" result="Passed" start-time="2026-09-04 11:14:21Z" end-time="2026-09-04 11:14:21Z" duration="0.009434" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1620" name="SnapshotCarriesCanonicalPresenterState" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.SnapshotCarriesCanonicalPresenterState" methodname="SnapshotCarriesCanonicalPresenterState" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="1014900538" result="Passed" start-time="2026-09-04 11:14:21Z" end-time="2026-09-04 11:14:21Z" duration="0.002067" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1621" name="SnapshotDtoGraphContainsNoHostStateDictionaryOrRawHiddenId" fullname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests.SnapshotDtoGraphContainsNoHostStateDictionaryOrRawHiddenId" methodname="SnapshotDtoGraphContainsNoHostStateDictionaryOrRawHiddenId" classname="FYP.UA.MatchCore.Tests.PlayerSnapshotPrivacyTests" runstate="Runnable" seed="161624371" result="Passed" start-time="2026-09-04 11:14:21Z" end-time="2026-09-04 11:14:21Z" duration="0.011420" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

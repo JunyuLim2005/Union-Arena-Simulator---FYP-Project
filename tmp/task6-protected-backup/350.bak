@@ -1,0 +1,469 @@
+# Review package: ca3ee6fb011dcc3ef3128487e9f61790f52e2322..HEAD
+
+## Commits
+15330506 feat: select a later match phase
+
+## Files changed
+ .../Script/Network/Domain/Commands/MatchCommand.cs |  14 ++-
+ .../Network/Domain/Engine/MatchCommandProcessor.cs |   9 +-
+ .../Script/Network/Domain/Engine/UAPhaseEngine.cs  | 116 ++++++++++++++++-----
+ .../Tests/EditMode/MatchCommandProcessorTests.cs   |  19 ++++
+ Assets/Tests/EditMode/PhaseProgressionTests.cs     | 108 +++++++++++++++++++
+ 5 files changed, 240 insertions(+), 26 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Domain/Commands/MatchCommand.cs b/Assets/Script/Network/Domain/Commands/MatchCommand.cs
+index 76c53cff..c846b0fc 100644
+--- a/Assets/Script/Network/Domain/Commands/MatchCommand.cs
++++ b/Assets/Script/Network/Domain/Commands/MatchCommand.cs
+@@ -21,21 +21,22 @@ namespace FYP.UA.MatchCore
+         PassBlock,
+         SelectLifeCards,
+         OrderLifeTriggers,
+         ResolveTriggerTarget,
+         ResolveRaidTrigger,
+         ActivateMain,
+         ChooseOption,
+         ChooseCards,
+         OrderCards,
+         CancelOptionalChoice,
+-        BeginBlockSelection
++        BeginBlockSelection,
++        SelectPhase
+     }
+ 
+     public abstract class MatchCommand
+     {
+         protected MatchCommand(MatchCommandType commandType)
+         {
+             CommandType = commandType;
+         }
+ 
+         public MatchCommandType CommandType { get; }
+@@ -46,20 +47,31 @@ namespace FYP.UA.MatchCore
+     }
+ 
+     public sealed class AdvancePhaseCommand : MatchCommand
+     {
+         public AdvancePhaseCommand()
+             : base(MatchCommandType.AdvancePhase)
+         {
+         }
+     }
+ 
++    public sealed class SelectPhaseCommand : MatchCommand
++    {
++        public SelectPhaseCommand(UAPhase targetPhase)
++            : base(MatchCommandType.SelectPhase)
++        {
++            TargetPhase = targetPhase;
++        }
++
++        public UAPhase TargetPhase { get; }
++    }
++
+     public sealed class DecideMulliganCommand : MatchCommand
+     {
+         public DecideMulliganCommand(bool redraw)
+             : base(MatchCommandType.DecideMulligan)
+         {
+             Redraw = redraw;
+         }
+ 
+         public bool Redraw { get; }
+ 
+diff --git a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+index 7728194a..20e541d3 100644
+--- a/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
++++ b/Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+@@ -184,20 +184,27 @@ namespace FYP.UA.MatchCore
+             MatchCommand command)
+         {
+             if (command is AdvancePhaseCommand)
+             {
+                 PhaseAdvanceResult result = UAPhaseEngine.Advance(
+                     state,
+                     actor);
+                 return DispatchResult.From(result.Accepted, result.Reason);
+             }
+ 
++            if (command is SelectPhaseCommand selectPhase)
++            {
++                PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                    state, actor, selectPhase.TargetPhase);
++                return DispatchResult.From(result.Accepted, result.Reason);
++            }
++
+             if (command is DecideMulliganCommand mulligan)
+             {
+                 SetupResult result = MatchSetupEngine.DecideMulligan(
+                     state,
+                     actor,
+                     mulligan.Redraw);
+                 return DispatchResult.From(result.Accepted, result.Reason);
+             }
+ 
+             if (command is DecideExtraDrawCommand extraDraw)
+@@ -508,21 +515,21 @@ namespace FYP.UA.MatchCore
+                 new MatchEvent(
+                     after.Revision,
+                     0,
+                     MatchEventType.CommandApplied,
+                     command.CommandType.ToString())
+             };
+ 
+             MatchEventType eventType = MatchEventType.CommandApplied;
+             string payload = string.Empty;
+             bool hasSpecificEvent = true;
+-            if (command is AdvancePhaseCommand)
++            if (command is AdvancePhaseCommand || command is SelectPhaseCommand)
+             {
+                 eventType = MatchEventType.PhaseAdvanced;
+                 payload = $"{before.Phase}>{after.Phase}";
+             }
+             else if (command is DecideMulliganCommand mulligan)
+             {
+                 eventType = MatchEventType.MulliganDecided;
+                 payload = mulligan.Redraw ? "redraw=1" : "redraw=0";
+             }
+             else if (command is DecideExtraDrawCommand extraDraw)
+diff --git a/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs b/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
+index bd714e7e..0b4af904 100644
+--- a/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
++++ b/Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
+@@ -46,45 +46,24 @@ namespace FYP.UA.MatchCore
+ 
+         public static PhaseAdvanceResult Advance(
+             MatchState state,
+             PlayerId actor)
+         {
+             if (state == null)
+             {
+                 throw new ArgumentNullException(nameof(state));
+             }
+ 
+-            if (actor != state.ActivePlayer)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
+-            }
+-
+-            if (state.Outcome != MatchOutcome.InProgress)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
+-            }
+-
+-            if (state.PendingDecision != null)
+-            {
+-                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
+-            }
+-
+-            if (state.PendingEffectSession != null)
+-            {
+-                return PhaseAdvanceResult.Reject(
+-                    RejectReason.PendingEffectSession);
+-            }
+-
+-            if (state.PendingAttackEndQueue != null)
++            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
++            if (rejection != null)
+             {
+-                return PhaseAdvanceResult.Reject(
+-                    RejectReason.PendingDecision);
++                return rejection;
+             }
+ 
+             switch (state.Phase)
+             {
+                 case UAPhase.Start:
+                 case UAPhase.Draw:
+                     return PhaseAdvanceResult.Reject(
+                         RejectReason.InvalidState);
+                 case UAPhase.Move:
+                     state.Phase = UAPhase.Main;
+@@ -110,20 +89,109 @@ namespace FYP.UA.MatchCore
+                     RunEndPhase(state);
+                     break;
+                 default:
+                     throw new InvalidOperationException(
+                         $"Unknown UA phase: {state.Phase}.");
+             }
+ 
+             return PhaseAdvanceResult.Accept();
+         }
+ 
++        public static PhaseAdvanceResult AdvanceTo(
++            MatchState state,
++            PlayerId actor,
++            UAPhase target)
++        {
++            if (state == null)
++            {
++                throw new ArgumentNullException(nameof(state));
++            }
++
++            PhaseAdvanceResult rejection = ValidateAdvanceRequest(state, actor);
++            if (rejection != null)
++            {
++                return rejection;
++            }
++
++            int currentOrder = ForwardOrder(state.Phase);
++            int targetOrder = ForwardOrder(target);
++            if (currentOrder < 0 || targetOrder <= currentOrder)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
++            }
++
++            while (state.Phase != target)
++            {
++                PhaseAdvanceResult step = Advance(state, actor);
++                if (!step.Accepted)
++                {
++                    return step;
++                }
++
++                if (HasRequiredInput(state))
++                {
++                    return PhaseAdvanceResult.Accept();
++                }
++            }
++
++            return target == UAPhase.End
++                ? Advance(state, actor)
++                : PhaseAdvanceResult.Accept();
++        }
++
++        private static PhaseAdvanceResult ValidateAdvanceRequest(
++            MatchState state,
++            PlayerId actor)
++        {
++            if (actor != state.ActivePlayer)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.WrongPlayer);
++            }
++
++            if (state.Outcome != MatchOutcome.InProgress)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.InvalidState);
++            }
++
++            if (state.PendingDecision != null)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
++            }
++
++            if (state.PendingEffectSession != null)
++            {
++                return PhaseAdvanceResult.Reject(
++                    RejectReason.PendingEffectSession);
++            }
++
++            if (state.PendingAttackEndQueue != null)
++            {
++                return PhaseAdvanceResult.Reject(RejectReason.PendingDecision);
++            }
++
++            return null;
++        }
++
++        private static int ForwardOrder(UAPhase phase) => phase switch
++        {
++            UAPhase.Move => 0,
++            UAPhase.Main => 1,
++            UAPhase.Attack => 2,
++            UAPhase.End => 3,
++            _ => -1
++        };
++
++        private static bool HasRequiredInput(MatchState state) =>
++            state.PendingDecision != null ||
++            state.PendingEffectSession != null ||
++            state.PendingAttackEndQueue != null;
++
+         public static PhaseAdvanceResult DecideExtraDraw(
+             MatchState state,
+             PlayerId player,
+             bool draw)
+         {
+             if (state == null)
+             {
+                 throw new ArgumentNullException(nameof(state));
+             }
+ 
+diff --git a/Assets/Tests/EditMode/MatchCommandProcessorTests.cs b/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
+index 596e6078..612f85cd 100644
+--- a/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
++++ b/Assets/Tests/EditMode/MatchCommandProcessorTests.cs
+@@ -8,20 +8,39 @@ using System.Text;
+ using FYP.UA.MatchCore.Tests.Fixtures;
+ using NUnit.Framework;
+ 
+ namespace FYP.UA.MatchCore.Tests
+ {
+     public sealed class MatchCommandProcessorTests
+     {
+         private readonly MatchCommandProcessor processor =
+             new MatchCommandProcessor();
+ 
++        [Test]
++        public void SelectPhaseCommandCommitsWholeJumpAsOneRevision()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            long beforeRevision = state.Revision;
++
++            CommandResult result = processor.Process(state, new PlayerId(0),
++                new MatchCommandEnvelope(state.MatchId, "select-attack",
++                    state.Revision, new SelectPhaseCommand(UAPhase.Attack)));
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
++            Assert.That(state.Revision, Is.EqualTo(beforeRevision + 1));
++            Assert.That(result.Events.Single(item =>
++                item.EventType == MatchEventType.PhaseAdvanced).Payload,
++                Is.EqualTo("Move>Attack"));
++        }
++
+         [TestCase(null)]
+         [TestCase("")]
+         [TestCase("owner=0;items=")]
+         [TestCase("owner=-1;items=Hand:0:Top:0")]
+         [TestCase("owner=0;items=Hand:-1:Top:0")]
+         [TestCase("owner=0;items=Hand:0:Top:-1")]
+         [TestCase("owner=0;items=Hand:0:Top:0,Hand:0:Bottom:0")]
+         [TestCase("owner=0;items=Hand:0:Top:0,Outside:0:Top:0")]
+         [TestCase("owner=0;items=Life:0:Top:0")]
+         [TestCase("owner=0;items=Hand:0:Middle:0")]
+diff --git a/Assets/Tests/EditMode/PhaseProgressionTests.cs b/Assets/Tests/EditMode/PhaseProgressionTests.cs
+index 700699be..15aa6efc 100644
+--- a/Assets/Tests/EditMode/PhaseProgressionTests.cs
++++ b/Assets/Tests/EditMode/PhaseProgressionTests.cs
+@@ -126,20 +126,128 @@ namespace FYP.UA.MatchCore.Tests
+ 
+             Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
+             Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
+             Assert.That(second.TurnsStarted, Is.EqualTo(1));
+             Assert.That(second.Hand, Has.Count.EqualTo(secondHandBeforeStart + 1));
+             Assert.That(second.MaximumActionPoints, Is.EqualTo(2));
+             Assert.That(second.AvailableActionPoints, Is.EqualTo(2));
+             Assert.That(state.PendingDecision.Kind, Is.EqualTo(DecisionKind.ExtraDraw));
+         }
+ 
++        [TestCase(UAPhase.Main)]
++        [TestCase(UAPhase.Attack)]
++        public void SelectPhaseAdvancesFromMoveToRequestedLaterPhase(
++            UAPhase target)
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            Assert.That(UAPhaseEngine.DecideExtraDraw(
++                state, state.ActivePlayer, false).Accepted, Is.True);
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, target);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(target));
++        }
++
++        [Test]
++        public void SelectAttackStillRunsMainExitCleanup()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            UAPhaseEngine.Advance(state, state.ActivePlayer);
++            CardState card = MoveToLine(state.Player(0), CardType.Character,
++                state.Player(0).FrontLine);
++            card.Modifiers.Add(new CardModifierState(
++                "test:end-main", 100, EnergyRequirement.None,
++                Array.Empty<Keyword>(), EffectExpiry.EndOfMain));
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.Attack);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Attack));
++            Assert.That(card.Modifiers.Any(item =>
++                item.Expiry == EffectExpiry.EndOfMain), Is.False);
++        }
++
++        [Test]
++        public void SelectEndCompletesTurnAndBeginsOpponentDraw()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, new PlayerId(0), UAPhase.End);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(1)));
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
++            Assert.That(state.PendingDecision.Kind,
++                Is.EqualTo(DecisionKind.ExtraDraw));
++        }
++
++        [Test]
++        public void SelectEndStopsAtMandatoryHandLimitChoice()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++            PlayerMatchState player = state.Player(0);
++            while (player.Hand.Count <= 8)
++            {
++                CardState card = player.Deck[player.Deck.Count - 1];
++                player.Deck.RemoveAt(player.Deck.Count - 1);
++                card.Zone = CardZone.Hand;
++                player.Hand.Add(card);
++            }
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.End);
++
++            Assert.That(result.Accepted, Is.True);
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.End));
++            Assert.That(state.PendingEffectSession.Kind,
++                Is.EqualTo(EffectSessionKind.HandLimit));
++            Assert.That(state.ActivePlayer, Is.EqualTo(new PlayerId(0)));
++        }
++
++        [TestCase(UAPhase.Move)]
++        [TestCase(UAPhase.Draw)]
++        [TestCase(UAPhase.Start)]
++        [TestCase((UAPhase)999)]
++        public void SelectPhaseRejectsCurrentPastAndNonTurnTargets(UAPhase target)
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++            UAPhaseEngine.DecideExtraDraw(state, state.ActivePlayer, false);
++
++            string before = CanonicalStateWriter.Write(state);
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, target);
++
++            Assert.That(result.Accepted, Is.False);
++            Assert.That(result.Reason, Is.EqualTo(RejectReason.InvalidState));
++            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
++        }
++
++        [Test]
++        public void SelectPhaseRejectsWhileExtraDrawDecisionIsPending()
++        {
++            MatchState state = EvaRedFixture.CreateStartedMatch();
++
++            PhaseAdvanceResult result = UAPhaseEngine.AdvanceTo(
++                state, state.ActivePlayer, UAPhase.Main);
++
++            Assert.That(result.Accepted, Is.False);
++            Assert.That(result.Reason, Is.EqualTo(RejectReason.PendingDecision));
++            Assert.That(state.Phase, Is.EqualTo(UAPhase.Draw));
++        }
++
+         [Test]
+         public void EndPhasePausesForHandLimitSessionBeforeExpiringAndPassingTurn()
+         {
+             MatchState state = EvaRedFixture.CreateStartedMatch();
+             PlayerMatchState player = state.Player(0);
+             UAPhaseEngine.DecideExtraDraw(state, new PlayerId(0), true);
+             Assert.That(player.AvailableActionPoints, Is.Zero);
+             UAPhaseEngine.Advance(state, new PlayerId(0));
+             UAPhaseEngine.Advance(state, new PlayerId(0));
+             UAPhaseEngine.Advance(state, new PlayerId(0));

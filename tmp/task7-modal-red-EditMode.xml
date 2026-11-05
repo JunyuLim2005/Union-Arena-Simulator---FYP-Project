@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Failed(Child)" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.640963">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1143" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.640963" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1201" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="176" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.606456" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="29520" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1202" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="176" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.603030" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1203" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="176" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.597942" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1206" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="173" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.593807" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1035" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="98" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.589299" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1053" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:29Z" duration="14.575914" total="5" passed="4" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1048" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;valid tutorial&quot;,True)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;valid tutorial&quot;,True)" methodname="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2125606767" result="Failed" start-time="2026-10-29 16:46:15Z" end-time="2026-10-29 16:46:19Z" duration="3.882362" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: No Exception to be thrown
+  But was:  <System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation. ---> System.InvalidOperationException: Battle match result dialog wiring is invalid.
+  at FYP.UA.Editor.UANetworkBuildVerifier.ValidateMatchResultDialog (UAMatchResultDialog dialog, UABattlePresenter presenter, UACollapsiblePanel panel) [0x002ce] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UANetworkBuildVerifier.cs:1186 
+  at FYP.UA.Editor.UANetworkBuildVerifier.ValidateCollapsibleBattlePanels (UnityEngine.GameObject[] roots) [0x00603] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UANetworkBuildVerifier.cs:1111 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+   --- End of inner exception stack trace ---
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UANetworkBuildVerifierTests+<>c__DisplayClass4_0.<MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt>b__1 () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:98 
+  at NUnit.Framework.Constraints.ThrowsConstraint+VoidInvocationDescriptor.Invoke () [0x00000] in <f577cd9686154d6ab10efd7e65e64366>:0 
+  at NUnit.Framework.Constraints.ThrowsConstraint+ExceptionInterceptor.Intercept (System.Object invocation) [0x00041] in <f577cd9686154d6ab10efd7e65e64366>:0 >
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt (System.String fault, System.Boolean accepted) [0x000e9] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkBuildVerifierTests.cs:98
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1049" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;ordinary trailing sibling&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;ordinary trailing sibling&quot;,False)" methodname="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="996379621" result="Passed" start-time="2026-10-29 16:46:19Z" end-time="2026-10-29 16:46:21Z" duration="2.680836" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1050" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;active tutorial&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;active tutorial&quot;,False)" methodname="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1875463293" result="Passed" start-time="2026-10-29 16:46:21Z" end-time="2026-10-29 16:46:24Z" duration="2.896760" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1051" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;incomplete tutorial&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;incomplete tutorial&quot;,False)" methodname="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1880128314" result="Passed" start-time="2026-10-29 16:46:24Z" end-time="2026-10-29 16:46:27Z" duration="2.528003" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1052" name="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;duplicate tutorial&quot;,False)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt(&quot;duplicate tutorial&quot;,False)" methodname="MatchResultAllowsOnlyOneCompleteInactiveTutorialAfterIt" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="610717067" result="Passed" start-time="2026-10-29 16:46:27Z" end-time="2026-10-29 16:46:29Z" duration="2.562982" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

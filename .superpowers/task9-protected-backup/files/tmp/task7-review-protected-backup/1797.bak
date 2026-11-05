@@ -1,0 +1,41 @@
+$ErrorActionPreference = 'Stop'
+$projectPath = 'C:\Users\Inori\Unity\FYP'
+$taskRoot = Join-Path $projectPath '.superpowers/sdd/settings-task-5'
+Set-Location -LiteralPath $projectPath
+$summaries = @()
+foreach ($run in @('final-editmode','final-networking-playmode','focused-pointer-playmode','focused-art-playmode')) {
+ [xml]$xml = Get-Content -Raw -LiteralPath (Join-Path $taskRoot ($run + '.xml'))
+ $exit = Get-Content -Raw -LiteralPath (Join-Path $taskRoot ($run + '-exit.json')) | ConvertFrom-Json
+ $failed = @($xml.SelectNodes('//test-case[@result="Failed"]') | ForEach-Object { [pscustomobject]@{Name=$_.fullname; Message=$_.failure.message.InnerText; Stack=$_.failure.'stack-trace'.InnerText} })
+ $fixtures = @($xml.SelectNodes('//test-suite[@type="TestFixture"]') | Where-Object { $_.fullname -match 'UASettings|UABattleAudioTests|WindowsPlayerResolutionTests|UAMainMenuSceneBuilderTests|UAEnglishUiAuditTests|CardContent' } | ForEach-Object { [pscustomobject]@{Name=$_.fullname; Result=$_.result; Total=$_.total; Passed=$_.passed; Failed=$_.failed; Skipped=$_.skipped} })
+ $summaries += [pscustomobject]@{Run=$run; ExitCode=$exit.ExitCode; Result=$xml.'test-run'.result; Total=$xml.'test-run'.total; Passed=$xml.'test-run'.passed; Failed=$xml.'test-run'.failed; Skipped=$xml.'test-run'.skipped; Duration=$xml.'test-run'.duration; Start=$xml.'test-run'.'start-time'; End=$xml.'test-run'.'end-time'; Failures=$failed; RelevantFixtures=$fixtures}
+}
+$summaries | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $taskRoot 'final-test-summary.json')
+$diffCheck = @(git diff --check 2>&1)
+$diffCheckExit = $LASTEXITCODE
+$diffCheck | Set-Content -LiteralPath (Join-Path $taskRoot 'final-diff-check.txt')
+if ($diffCheckExit -ne 0) { throw 'git diff --check failed' }
+$cached = @(git diff --cached --name-only)
+if ($cached.Count -ne 0) { throw 'Index is not empty' }
+$head = (git rev-parse HEAD).Trim()
+$branch = (git branch --show-current).Trim()
+if ($head -cne ((Get-Content -LiteralPath (Join-Path $taskRoot 'entry-head.txt')).Trim())) { throw 'HEAD changed' }
+if ($branch -cne ((Get-Content -LiteralPath (Join-Path $taskRoot 'entry-branch.txt')).Trim())) { throw 'Branch changed' }
+$status = @(git -c core.quotepath=false status --short)
+$status | Set-Content -LiteralPath (Join-Path $taskRoot 'final-status.txt')
+$entryStatus = @(Get-Content -LiteralPath (Join-Path $taskRoot 'entry-status.txt'))
+if (($status -join "`n") -cne ($entryStatus -join "`n")) { throw 'Git status differs from entry' }
+git diff --stat | Set-Content -LiteralPath (Join-Path $taskRoot 'final-diff-stat.txt')
+$generatedDiff = @(git diff -- 'Assets/Scenes/UA/UA Settings.unity' 'ProjectSettings/EditorBuildSettings.asset')
+$generatedDiff | Set-Content -LiteralPath (Join-Path $taskRoot 'final-settings-assets-diff.txt')
+if ($generatedDiff.Count -ne 0) { throw 'Settings scene or build settings changed' }
+$taskOwned = @(git -c core.quotepath=false diff --name-only 3c4984be..HEAD)
+$taskOwnedDiff = @(git diff HEAD -- $taskOwned)
+if ($taskOwnedDiff.Count -ne 0) { throw 'Task-owned implementation files are dirty' }
+$taskOwned | Set-Content -LiteralPath (Join-Path $taskRoot 'final-task-owned-paths.txt')
+git log --oneline 3c4984be..HEAD | Set-Content -LiteralPath (Join-Path $taskRoot 'final-implementation-commits.txt')
+git show --format= --check HEAD | Set-Content -LiteralPath (Join-Path $taskRoot 'final-head-check.txt')
+if ($LASTEXITCODE -ne 0) { throw 'HEAD whitespace check failed' }
+[pscustomobject]@{Head=$head; Branch=$branch; DiffCheckExit=$diffCheckExit; IndexEmpty=$true; StatusMatchesEntry=$true; TaskOwnedFileCount=$taskOwned.Count; TaskOwnedFilesClean=$true; SettingsAssetsDiffEmpty=$true; NoCommitsCreated=$true} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskRoot 'final-git-audit.json')
+$summaries | Select-Object Run,ExitCode,Result,Total,Passed,Failed,Skipped,Duration | Format-Table
+'Git audit passed: empty index; entry status unchanged; HEAD/branch unchanged; task-owned implementation clean; diff checks passed.'

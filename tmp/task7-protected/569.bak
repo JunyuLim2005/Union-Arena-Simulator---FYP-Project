@@ -1,0 +1,59 @@
+<h2>Panel 收缩后应该放在哪里？</h2>
+<p class="subtitle">三种方案都会保留当前选择，不会自动确认、取消或改变回合流程。点击一个方案。</p>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:14px;background:#111827;min-height:210px;position:relative;overflow:hidden">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:48px">
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+      </div>
+      <div style="position:absolute;top:10px;left:50%;transform:translateX(-50%);width:72%;height:34px;background:#7f1d1d;border:1px solid #ef4444;border-radius:7px;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:13px">
+        <span>请选择阻挡者</span><strong>展开 ▼</strong>
+      </div>
+      <div style="position:absolute;bottom:10px;left:14px;right:14px;color:#94a3b8;text-align:center;font-size:12px">中央上方保留一条小型状态栏</div>
+    </div>
+    <div class="card-body">
+      <h3>A · 顶部状态条（推荐）</h3>
+      <p>收缩后仍能看见当前要处理的事项，并可随时展开；遮挡面积小，也不容易忘记尚未完成操作。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:14px;background:#111827;min-height:210px;position:relative;overflow:hidden">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:25px 62px 0 0">
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+      </div>
+      <div style="position:absolute;right:8px;top:24px;width:48px;height:130px;background:#7f1d1d;border:1px solid #ef4444;border-radius:8px;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px">
+        <strong>选择</strong><span>阻挡</span><span>◀</span>
+      </div>
+      <div style="position:absolute;bottom:10px;left:14px;right:70px;color:#94a3b8;text-align:center;font-size:12px">收进画面右侧</div>
+    </div>
+    <div class="card-body">
+      <h3>B · 右侧抽屉</h3>
+      <p>始终停靠在右侧，不占中央视野；但可能覆盖牌库、墓地或回合按钮附近的信息。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:14px;background:#111827;min-height:210px;position:relative;overflow:hidden">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:30px">
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+        <div style="height:55px;background:#334155;border:2px solid #64748b;border-radius:6px"></div>
+      </div>
+      <div style="position:absolute;right:16px;bottom:16px;width:52px;height:52px;background:#7f1d1d;border:2px solid #ef4444;border-radius:50%;color:white;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold">!</div>
+      <div style="position:absolute;bottom:10px;left:14px;right:80px;color:#94a3b8;text-align:center;font-size:12px">只留下待处理图标</div>
+    </div>
+    <div class="card-body">
+      <h3>C · 右下角图标</h3>
+      <p>遮挡最少，但玩家看不到当前任务内容，也更容易忘记还有未完成的选择。</p>
+    </div>
+  </div>
+</div>

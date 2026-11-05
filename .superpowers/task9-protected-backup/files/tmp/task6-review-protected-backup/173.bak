@@ -1,0 +1,450 @@
+# Review package: 8c062ac3..794e206a
+
+## Commits
+794e206a feat: show joining room feedback
+
+## Files changed
+ .../Script/Network/Presentation/UAOnlineLobbyUI.cs |  34 +++++-
+ Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs      | 131 ++++++++++++++++++++-
+ 2 files changed, 158 insertions(+), 7 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs b/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
+index 5ec11ebf..b45eede2 100644
+--- a/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
++++ b/Assets/Script/Network/Presentation/UAOnlineLobbyUI.cs
+@@ -23,37 +23,40 @@ namespace FYP.UA.Presentation
+         [SerializeField] private Button leaveButton;
+         [SerializeField] private Transform roomListRoot;
+         [SerializeField] private GameObject rowTemplate;
+         [SerializeField] private TMP_Text emptyListText;
+         [SerializeField] private TMP_Text statusText;
+         [SerializeField] private TMP_Text roomNameText;
+         [SerializeField] private TMP_Text regionText;
+         [SerializeField] private TMP_Text playerNamesText;
+         [SerializeField] private TMP_Text readyStatusText;
+         [SerializeField] private GameObject creatingRoomOverlay;
++        [SerializeField] private TMP_Text creatingRoomTitleText;
++        [SerializeField] private TMP_Text creatingRoomMessageText;
+         [SerializeField] private TMP_Text creatingProgressText;
+ 
+         private UAOnlineSession session;
+         private IUANetworkBootstrapSession roomSession;
+         private Func<string, DeckSelectionResult> selectDeck;
+         private Func<EvaRedDeckDefinition> getSelectedDeck;
+         private Func<Task> returnToMenu;
+         private Func<Task> retryInitialization;
+         private UAOnlineSessionState state = UAOnlineSessionState.Browsing;
+         private readonly List<(Button button, bool joinable)> rows =
+             new List<(Button, bool)>();
+         private bool controlsWired;
+         private bool deckIsValid = true;
+         private bool refreshInProgress;
+         private bool returningToMenu;
+         private int pendingOperations;
+         private float lastRefreshTime;
++        private string joiningRoomName = string.Empty;
+ 
+         public Transform RoomListRoot => roomListRoot;
+         public Button CreateButton => createButton;
+         public Button RefreshButton => refreshButton;
+         public TMP_Dropdown DeckDropdown => deckDropdown;
+         public TMP_Text StatusText => statusText;
+ 
+         private void Awake()
+         {
+             WireControls();
+@@ -138,22 +141,40 @@ namespace FYP.UA.Presentation
+                 emptyListText.gameObject.SetActive(rows.Count == 0);
+             }
+             RefreshControls();
+         }
+ 
+         public void RenderState(UAOnlineSessionState state)
+         {
+             bool initialized = this.state == UAOnlineSessionState.Initializing &&
+                 state == UAOnlineSessionState.Browsing;
+             this.state = state;
++            bool enteringRoom = IsRoomEntryState(state);
++            if (state == UAOnlineSessionState.Joining)
++            {
++                SetText(creatingRoomTitleText, "Joining room");
++                SetText(creatingRoomMessageText,
++                    $"Connecting to “{joiningRoomName}”…");
++            }
++            else
++            {
++                joiningRoomName = string.Empty;
++                if (state == UAOnlineSessionState.Creating)
++                {
++                    SetText(creatingRoomTitleText, "Creating room");
++                    SetText(creatingRoomMessageText,
++                        "Setting up the online session and Relay connection.\n" +
++                        "Please wait. Do not close the game.");
++                }
++            }
+             if (creatingRoomOverlay != null)
+-                creatingRoomOverlay.SetActive(state == UAOnlineSessionState.Creating);
++                creatingRoomOverlay.SetActive(enteringRoom);
+             if (state == UAOnlineSessionState.Initializing)
+                 SetText(statusText, "Connecting to online services");
+             if (initialized && session != null)
+             {
+                 if (playerNameInput != null)
+                     playerNameInput.SetTextWithoutNotify(session.DisplayName);
+                 if (deckDropdown != null && deckDropdown.options.Count > 0)
+                     OnDeckChanged(deckDropdown.value);
+                 else
+                     SetText(statusText, "No saved decks");
+@@ -185,21 +206,21 @@ namespace FYP.UA.Presentation
+             refreshButton.onClick.AddListener(OnRefreshClicked);
+             backButton.onClick.AddListener(OnBackClicked);
+             readyButton.onClick.AddListener(OnReadyClicked);
+             leaveButton.onClick.AddListener(OnLeaveClicked);
+             deckDropdown.onValueChanged.AddListener(OnDeckChanged);
+             controlsWired = true;
+         }
+ 
+         private void Update()
+         {
+-            if (state == UAOnlineSessionState.Creating && creatingProgressText != null)
++            if (IsRoomEntryState(state) && creatingProgressText != null)
+             {
+                 int dots = 1 + Mathf.FloorToInt(Time.unscaledTime * 2f) % 3;
+                 creatingProgressText.text = new string('.', dots);
+             }
+             if (session == null || state != UAOnlineSessionState.Browsing ||
+                 pendingOperations > 0 || refreshInProgress ||
+                 (playerNameInput != null && playerNameInput.isFocused) ||
+                 (roomNameInput != null && roomNameInput.isFocused) ||
+                 Time.unscaledTime - lastRefreshTime < 5f) return;
+             OnRefreshClicked();
+@@ -227,26 +248,31 @@ namespace FYP.UA.Presentation
+             });
+         }
+ 
+         private void OnJoinClicked(UAOnlineRoomInfo room)
+         {
+             if (!CanEnter() || room.Status != UAOnlineRoomStatus.WaitingForPlayer ||
+                 room.PlayerCount >= room.MaxPlayers) return;
+             _ = RunAsync(() =>
+             {
+                 if (!TrySetPlayerName()) return Task.CompletedTask;
++                joiningRoomName = room.Name ?? string.Empty;
+                 SetText(roomNameText, room.Name);
+                 SetText(regionText, room.Region);
+                 return session.JoinRoomAsync(room.Id, getSelectedDeck?.Invoke());
+             });
+         }
+ 
++        private static bool IsRoomEntryState(UAOnlineSessionState value) =>
++            value == UAOnlineSessionState.Creating ||
++            value == UAOnlineSessionState.Joining;
++
+         private bool CanEnter() => session != null &&
+             state == UAOnlineSessionState.Browsing && pendingOperations == 0 && deckIsValid;
+ 
+         private bool TrySetPlayerName()
+         {
+             if (session.TrySetDisplayName(playerNameInput.text)) return true;
+             RenderError(UAOnlineErrorCode.InvalidInput, "The name or deck is invalid");
+             return false;
+         }
+ 
+@@ -298,21 +324,21 @@ namespace FYP.UA.Presentation
+         }
+ 
+         private void OnLeaveClicked()
+         {
+             if (session == null || pendingOperations > 0) return;
+             _ = RunAsync(() => session.LeaveAsync());
+         }
+ 
+         private void OnBackClicked()
+         {
+-            if (state == UAOnlineSessionState.Creating || returningToMenu ||
++            if (IsRoomEntryState(state) || returningToMenu ||
+                 returnToMenu == null) return;
+             _ = ReturnAsync();
+         }
+ 
+         private async Task ReturnAsync()
+         {
+             returningToMenu = true;
+             try { await RunAsync(returnToMenu); }
+             finally
+             {
+@@ -348,21 +374,21 @@ namespace FYP.UA.Presentation
+             bool browsing = state == UAOnlineSessionState.Browsing && pendingOperations == 0;
+             if (createButton != null) createButton.interactable = browsing && deckIsValid;
+             if (refreshButton != null) refreshButton.interactable = browsing ||
+                 (state == UAOnlineSessionState.Uninitialized &&
+                     retryInitialization != null && pendingOperations == 0);
+             if (deckDropdown != null)
+                 deckDropdown.interactable = browsing && deckDropdown.options.Count > 0;
+             if (playerNameInput != null) playerNameInput.interactable = browsing;
+             if (roomNameInput != null) roomNameInput.interactable = browsing;
+             if (backButton != null)
+-                backButton.interactable = state != UAOnlineSessionState.Creating &&
++                backButton.interactable = !IsRoomEntryState(state) &&
+                     !returningToMenu;
+             if (readyButton != null) readyButton.interactable =
+                 state == UAOnlineSessionState.InRoom && pendingOperations == 0 &&
+                 roomSession?.CanReady == true;
+             if (leaveButton != null) leaveButton.interactable = pendingOperations == 0 &&
+                 (state == UAOnlineSessionState.InRoom || state == UAOnlineSessionState.Leaving);
+             foreach (var row in rows)
+                 row.button.interactable = browsing && deckIsValid && row.joinable;
+         }
+ 
+diff --git a/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs b/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
+index 1514a3b4..2952cf53 100644
+--- a/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
++++ b/Assets/Tests/PlayMode/UAOnlineLobbyUITests.cs
+@@ -147,21 +147,21 @@ namespace FYP.UA.Networking.Tests
+         }
+ 
+         [UnityTest]
+         public IEnumerator BusyLocksControlsAndErrorUnlocksThem()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             ui.RenderState(UAOnlineSessionState.Joining);
+             Assert.That(ui.CreateButton.interactable, Is.False);
+             Assert.That(ui.RefreshButton.interactable, Is.False);
+             Assert.That(ui.DeckDropdown.interactable, Is.False);
+-            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
++            Assert.That(Field<Button>(ui, "backButton").interactable, Is.False);
+             ui.RenderError(UAOnlineErrorCode.RoomFull, "The room is full");
+             ui.RenderState(UAOnlineSessionState.Browsing);
+             Assert.That(ui.CreateButton.interactable, Is.True);
+             Assert.That(ui.StatusText.text, Is.EqualTo("The room is full"));
+             yield return null;
+         }
+ 
+         [Test]
+         public void OnlineLobbyContainsNoIpOrPortControls()
+         {
+@@ -363,20 +363,115 @@ namespace FYP.UA.Networking.Tests
+             room.Raise(UARoomPhase.ValidatingDecks, false, "Validating decks");
+             Assert.That(Field<TMP_Text>(ui, "readyStatusText").text,
+                 Is.EqualTo("Validating decks"));
+             room.Raise(UARoomPhase.WaitingForReady, true, "Waiting for ready");
+             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.True);
+             Field<Button>(ui, "readyButton").onClick.Invoke();
+             Assert.That(room.ReadyCalls, Is.EqualTo(1));
+             Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
+         }
+ 
++        [UnityTest]
++        public IEnumerator JoiningRoomOverlayShowsTargetAndBlocksControlsUntilJoinCompletes()
++        {
++            UAOnlineLobbyUI ui = CreateUi();
++            var feedback = ConfigureRoomEntryOverlay(ui);
++            var platform = new FakePlatform { PauseJoin = true };
++            var target = new UAOnlineRoomInfo("joinable", "Eva Lounge", "Host", 1, 2,
++                UAOnlineRoomStatus.WaitingForPlayer, "asia", Compatibility,
++                DateTimeOffset.UtcNow);
++            platform.Rooms.Add(target);
++            UAOnlineSession session = CreateSession(platform);
++            yield return Wait(session.InitializeAsync("Player"));
++            yield return Wait(session.RefreshRoomsAsync());
++            int menuCalls = 0;
++            ui.ConfigureActions(() => Deck("chosen"), () =>
++            {
++                menuCalls++;
++                return Task.CompletedTask;
++            });
++            Bind(ui, session);
++            Button join = ui.RoomListRoot.GetChild(0).GetComponent<Button>();
++            int queryCalls = platform.QueryCalls;
++
++            join.onClick.Invoke();
++
++            Assert.That(session.State, Is.EqualTo(UAOnlineSessionState.Joining));
++            Assert.That(platform.JoinCalls, Is.EqualTo(1));
++            Assert.That(platform.JoinedId, Is.EqualTo("joinable"));
++            Assert.That(feedback.overlay.activeSelf, Is.True);
++            Assert.That(feedback.title.text, Is.EqualTo("Joining room"));
++            Assert.That(feedback.message.text,
++                Is.EqualTo("Connecting to “Eva Lounge”…"));
++            InvokeUpdate(ui);
++            Assert.That(feedback.progress.text, Does.Match("^\\.{1,3}$"));
++            Assert.That(ui.CreateButton.interactable, Is.False);
++            Assert.That(ui.RefreshButton.interactable, Is.False);
++            Assert.That(ui.DeckDropdown.interactable, Is.False);
++            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.False);
++            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.False);
++            Assert.That(join.interactable, Is.False);
++            Assert.That(Field<Button>(ui, "backButton").interactable, Is.False);
++            Assert.That(Field<Button>(ui, "readyButton").interactable, Is.False);
++            Assert.That(Field<Button>(ui, "leaveButton").interactable, Is.False);
++
++            join.onClick.Invoke();
++            ui.CreateButton.onClick.Invoke();
++            ui.RefreshButton.onClick.Invoke();
++            Field<Button>(ui, "backButton").onClick.Invoke();
++            Field<Button>(ui, "readyButton").onClick.Invoke();
++            Field<Button>(ui, "leaveButton").onClick.Invoke();
++            Assert.That(platform.JoinCalls, Is.EqualTo(1));
++            Assert.That(platform.CreatedName, Is.Null);
++            Assert.That(platform.QueryCalls, Is.EqualTo(queryCalls));
++            Assert.That(platform.LeaveCalls, Is.Zero);
++            Assert.That(menuCalls, Is.Zero);
++
++            platform.JoinGate.SetResult(true);
++            yield return Until(() => session.State == UAOnlineSessionState.InRoom);
++            Assert.That(feedback.overlay.activeSelf, Is.False);
++        }
++
++        [UnityTest]
++        public IEnumerator FailedRoomJoinHidesOverlayRestoresBrowsingAndPreservesError()
++        {
++            UAOnlineLobbyUI ui = CreateUi();
++            var feedback = ConfigureRoomEntryOverlay(ui);
++            var platform = new FakePlatform { PauseJoin = true };
++            var target = new UAOnlineRoomInfo("joinable", "Failed Room", "Host", 1, 2,
++                UAOnlineRoomStatus.WaitingForPlayer, "asia", Compatibility,
++                DateTimeOffset.UtcNow);
++            platform.Rooms.Add(target);
++            UAOnlineSession session = CreateSession(platform);
++            yield return Wait(session.InitializeAsync("Player"));
++            yield return Wait(session.RefreshRoomsAsync());
++            ui.ConfigureActions(() => Deck("chosen"), () => Task.CompletedTask);
++            Bind(ui, session);
++
++            ui.RoomListRoot.GetChild(0).GetComponent<Button>().onClick.Invoke();
++            Assert.That(feedback.overlay.activeSelf, Is.True);
++            platform.JoinGate.SetException(new InvalidOperationException("service detail"));
++
++            yield return Until(() => session.State == UAOnlineSessionState.Browsing &&
++                ui.CreateButton.interactable);
++            Assert.That(feedback.overlay.activeSelf, Is.False);
++            Assert.That(Field<string>(ui, "joiningRoomName"), Is.Empty);
++            Assert.That(Field<Button>(ui, "backButton").interactable, Is.True);
++            Assert.That(ui.RefreshButton.interactable, Is.True);
++            Assert.That(ui.DeckDropdown.interactable, Is.True);
++            Assert.That(Field<InputField>(ui, "playerNameInput").interactable, Is.True);
++            Assert.That(Field<InputField>(ui, "roomNameInput").interactable, Is.True);
++            Assert.That(ui.RoomListRoot.GetChild(0).GetComponent<Button>().interactable,
++                Is.True);
++            Assert.That(ui.StatusText.text, Is.EqualTo("Unable to connect to the host"));
++        }
++
+         [UnityTest]
+         public IEnumerator CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes()
+         {
+             UAOnlineLobbyUI ui = CreateUi();
+             FieldInfo overlayField = typeof(UAOnlineLobbyUI).GetField(
+                 "creatingRoomOverlay", BindingFlags.Instance | BindingFlags.NonPublic);
+             Assert.That(overlayField, Is.Not.Null);
+             var overlay = new GameObject("Creating room overlay");
+             overlay.SetActive(false);
+             cleanup.Add(overlay);
+@@ -547,20 +642,44 @@ namespace FYP.UA.Networking.Tests
+         {
+             Type owner = AppDomain.CurrentDomain.GetAssemblies()
+                 .Select(item => item.GetType("UAOnlineBootstrapRuntimeOwner"))
+                 .First(item => item != null);
+             FieldInfo field = owner.GetFields(BindingFlags.Instance |
+                 BindingFlags.NonPublic).Single(item => item.FieldType ==
+                     typeof(UAOnlineLobbyUI));
+             Assert.That(field.GetCustomAttribute<SerializeField>(), Is.Not.Null);
+         }
+ 
++        private (GameObject overlay, TMP_Text title, TMP_Text message,
++            TMP_Text progress) ConfigureRoomEntryOverlay(UAOnlineLobbyUI ui)
++        {
++            var overlay = new GameObject("Creating room overlay");
++            var modal = Child(overlay.transform, "Modal");
++            TMP_Text title = Child(modal.transform, "Title")
++                .AddComponent<TextMeshProUGUI>();
++            TMP_Text message = Child(modal.transform, "Message")
++                .AddComponent<TextMeshProUGUI>();
++            TMP_Text progress = Child(modal.transform, "Progress")
++                .AddComponent<TextMeshProUGUI>();
++            title.text = "Creating room";
++            message.text = "Setting up the online session and Relay connection.\n" +
++                "Please wait. Do not close the game.";
++            progress.text = "...";
++            overlay.SetActive(false);
++            cleanup.Add(overlay);
++            Set(ui, "creatingRoomOverlay", overlay);
++            Set(ui, "creatingRoomTitleText", title);
++            Set(ui, "creatingRoomMessageText", message);
++            Set(ui, "creatingProgressText", progress);
++            return (overlay, title, message, progress);
++        }
++
+         private UAOnlineLobbyUI CreateUi()
+         {
+             var root = new GameObject("Online Lobby", typeof(RectTransform));
+             cleanup.Add(root);
+             root.SetActive(false);
+             UAOnlineLobbyUI ui = root.AddComponent<UAOnlineLobbyUI>();
+             Set(ui, "browsingPanel", Child(root.transform, "Browsing"));
+             Set(ui, "inRoomPanel", Child(root.transform, "In Room"));
+             foreach (string name in new[] { "createButton", "refreshButton",
+                 "backButton", "readyButton", "leaveButton" })
+@@ -664,26 +783,30 @@ namespace FYP.UA.Networking.Tests
+         {
+             public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
+             public bool HasActiveSession { get; private set; }
+             public bool IsHost { get; private set; }
+             public string ActiveSessionId { get; private set; }
+             public readonly List<UAOnlineRoomInfo> Rooms = new List<UAOnlineRoomInfo>();
+             public readonly TaskCompletionSource<IReadOnlyList<UAOnlineRoomInfo>>
+                 QueryGate = new TaskCompletionSource<IReadOnlyList<UAOnlineRoomInfo>>();
+             public readonly TaskCompletionSource<bool> CreateGate =
+                 new TaskCompletionSource<bool>();
++            public readonly TaskCompletionSource<bool> JoinGate =
++                new TaskCompletionSource<bool>();
+             public readonly TaskCompletionSource<bool> InitializationGate =
+                 new TaskCompletionSource<bool>();
+             public bool PauseQuery;
+             public bool PauseCreate;
++            public bool PauseJoin;
+             public bool PauseInitialization;
+             public int QueryCalls;
++            public int JoinCalls;
+             public int LeaveCalls;
+             public string CreatedName;
+             public string JoinedId;
+             public Task InitializeAsync(string environment, string name,
+                 CancellationToken token) => PauseInitialization ?
+                     InitializationGate.Task : Task.CompletedTask;
+             public Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
+                 UAOnlineCompatibility compatibility, CancellationToken token)
+             {
+                 QueryCalls++;
+@@ -693,27 +816,29 @@ namespace FYP.UA.Networking.Tests
+             public async Task<UAOnlineMembership> CreateRoomAsync(string name,
+                 string player, UAOnlineCompatibility compatibility, CancellationToken token)
+             {
+                 CreatedName = name;
+                 HasActiveSession = true;
+                 IsHost = true;
+                 ActiveSessionId = "created";
+                 if (PauseCreate) await CreateGate.Task;
+                 return new UAOnlineMembership(Room("created"), true);
+             }
+-            public Task<UAOnlineMembership> JoinRoomAsync(string id, string player,
++            public async Task<UAOnlineMembership> JoinRoomAsync(string id, string player,
+                 UAOnlineCompatibility compatibility, CancellationToken token)
+             {
++                JoinCalls++;
+                 JoinedId = id;
+                 HasActiveSession = true;
+                 ActiveSessionId = id;
+-                return Task.FromResult(new UAOnlineMembership(Room(id), false));
++                if (PauseJoin) await JoinGate.Task;
++                return new UAOnlineMembership(Room(id), false);
+             }
+             public Task<UAOnlineMembership> ReconnectAsync(string id,
+                 CancellationToken token) => throw new NotSupportedException();
+             public Task UpdateHostRoomAsync(UAOnlineRoomStatus status, bool locked,
+                 CancellationToken token) => Task.CompletedTask;
+             public Task LeaveAsync(CancellationToken token)
+             {
+                 LeaveCalls++;
+                 HasActiveSession = false;
+                 ActiveSessionId = null;

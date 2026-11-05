@@ -1,0 +1,975 @@
+# Review package: 4b36da0c..98c22872
+
+## Commits
+98c22872 fix: preserve retryable online session cleanup
+d74c9e53 feat: integrate multiplayer sessions relay
+
+## Files changed
+ .../Editor/Tests/UANetworkBuildVerifierTests.cs    | 103 ++++-
+ Assets/Script/Editor/UANetworkBuildVerifier.cs     |   7 +-
+ Assets/Script/Network/Online/FYP.UA.Online.asmdef  |   6 +-
+ .../Network/Online/UgsOnlinePlatformAdapter.cs     | 419 +++++++++++++++++++++
+ .../Online/UgsOnlinePlatformAdapter.cs.meta        |   2 +
+ .../Tests/PlayMode/FYP.UA.Networking.Tests.asmdef  |   1 +
+ Packages/manifest.json                             |   5 +-
+ Packages/packages-lock.json                        |  95 ++++-
+ 8 files changed, 624 insertions(+), 14 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+index cb7e6401..10d21fee 100644
+--- a/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
++++ b/Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+@@ -1,17 +1,20 @@
+ using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Reflection;
++using System.Threading;
++using System.Threading.Tasks;
+ using FYP.UA.MatchCore;
+ using FYP.UA.Network.Adapters;
+ using NUnit.Framework;
++using Unity.Services.Multiplayer;
+ using UnityEngine;
+ using UnityEditor;
+ using UnityEditor.SceneManagement;
+ using UnityEngine.UI;
+ using FYP.CardContent.Editor;
+ using FYP.UA.Presentation;
+ 
+ namespace FYP.UA.EditorTests
+ {
+     public sealed class UANetworkBuildVerifierTests
+@@ -156,20 +159,113 @@ namespace FYP.UA.EditorTests
+             AssertFailure("ValidatePackageVersions",
+                 new object[] { wrongManifest, expected },
+                 "com.unity.transport");
+             AssertFailure("ValidatePackageVersions",
+                 new object[] { expected, wrongManifest },
+                 "com.unity.transport");
+             AssertPass("ValidatePackageVersions",
+                 new object[] { expected, expected });
+         }
+ 
++        [Test]
++        public void WrongMultiplayerServicesVersionFailsClosed()
++        {
++            Dictionary<string, string> expected = ExpectedPackages();
++            var wrong = new Dictionary<string, string>(expected)
++            {
++                ["com.unity.services.multiplayer"] = "2.4.0"
++            };
++
++            AssertFailure("ValidatePackageVersions",
++                new object[] { wrong, expected }, "2.4.1");
++            AssertFailure("ValidatePackageVersions",
++                new object[] { expected, wrong }, "2.4.1");
++        }
++
++        [Test]
++        public void OnlinePlatformAdapterImplementsContract()
++        {
++            Type adapter = Type.GetType(
++                "FYP.UA.Networking.UgsOnlinePlatformAdapter, FYP.UA.Online",
++                false);
++
++            Assert.That(adapter, Is.Not.Null);
++            Assert.That(typeof(FYP.UA.Networking.IUAOnlinePlatform)
++                .IsAssignableFrom(adapter), Is.True);
++        }
++
++        [Test]
++        public async Task FailedOnlineLeaveKeepsSessionForOneCleanRetry()
++        {
++            ISession session = DispatchProxy.Create<ISession,
++                RetryableSessionProxy>();
++            var proxy = (RetryableSessionProxy)session;
++            var adapter = new FYP.UA.Networking.UgsOnlinePlatformAdapter();
++            typeof(FYP.UA.Networking.UgsOnlinePlatformAdapter)
++                .GetMethod("SetActiveSession", BindingFlags.Instance |
++                    BindingFlags.NonPublic)
++                .Invoke(adapter, new object[] { session, null,
++                    default(DateTimeOffset) });
++
++            FYP.UA.Networking.UAOnlineException error = Assert.ThrowsAsync<
++                FYP.UA.Networking.UAOnlineException>(async () =>
++                    await adapter.LeaveAsync(CancellationToken.None));
++            Assert.That(error.Code, Is.EqualTo(
++                FYP.UA.Networking.UAOnlineErrorCode.ServiceUnavailable));
++            Assert.That(error.Message, Does.Not.Contain("secret"));
++            Assert.That(adapter.HasActiveSession, Is.True);
++            Assert.That(adapter.ActiveSessionId, Is.EqualTo("room"));
++            Assert.That(proxy.RemovedHandlers, Is.EqualTo(3));
++
++            await adapter.LeaveAsync(CancellationToken.None);
++
++            Assert.That(proxy.LeaveCalls, Is.EqualTo(2));
++            Assert.That(proxy.AddedHandlers, Is.EqualTo(3));
++            Assert.That(proxy.RemovedHandlers, Is.EqualTo(3));
++            Assert.That(adapter.HasActiveSession, Is.False);
++        }
++
++        public class RetryableSessionProxy : DispatchProxy
++        {
++            public int LeaveCalls;
++            public int AddedHandlers;
++            public int RemovedHandlers;
++
++            protected override object Invoke(MethodInfo method, object[] args)
++            {
++                switch (method.Name)
++                {
++                    case "get_Players": return Array.Empty<IReadOnlyPlayer>();
++                    case "get_IsHost": return false;
++                    case "get_Id": return "room";
++                    case "LeaveAsync":
++                        LeaveCalls++;
++                        return LeaveCalls == 1 ? Task.FromException(
++                            new InvalidOperationException("secret")) :
++                            Task.CompletedTask;
++                    case "add_PlayerJoined":
++                    case "add_PlayerHasLeft":
++                    case "add_PlayerPropertiesChanged":
++                        AddedHandlers++;
++                        return null;
++                    case "remove_PlayerJoined":
++                    case "remove_PlayerHasLeft":
++                    case "remove_PlayerPropertiesChanged":
++                        RemovedHandlers++;
++                        return null;
++                    default:
++                        throw new InvalidOperationException(
++                            "Unexpected ISession call: " + method.Name);
++                }
++            }
++        }
++
+         [Test]
+         public void WrongBuildSceneOrderFailsClosed()
+         {
+             string[] expected = ExpectedScenes();
+             string[] wrong = { expected[1], expected[0], expected[2] };
+ 
+             AssertFailure("ValidateBuildScenePaths",
+                 new object[] { wrong }, "exact enabled order");
+             AssertPass("ValidateBuildScenePaths",
+                 new object[] { expected });
+@@ -524,22 +620,23 @@ namespace FYP.UA.EditorTests
+             MethodInfo verifyProject = VerifierMethod("VerifyProject");
+ 
+             Assert.DoesNotThrow(() => verifyProject.Invoke(null, null));
+         }
+ 
+         private static Dictionary<string, string> ExpectedPackages()
+         {
+             return new Dictionary<string, string>
+             {
+                 ["com.unity.netcode.gameobjects"] = "2.7.0",
+-                ["com.unity.transport"] = "2.6.0",
+-                ["com.unity.multiplayer.playmode"] = "1.3.3",
++                ["com.unity.services.multiplayer"] = "2.4.1",
++                ["com.unity.transport"] = "2.7.4",
++                ["com.unity.multiplayer.playmode"] = "1.6.3",
+                 ["com.unity.multiplayer.tools"] = "2.2.6"
+             };
+         }
+ 
+         private UACardDatabase CreateRestrictionDatabase()
+         {
+             restrictionDatabaseObject = new GameObject(
+                 "UA restriction test database");
+             var database = restrictionDatabaseObject.AddComponent<
+                 UACardDatabase>();
+@@ -572,20 +669,22 @@ namespace FYP.UA.EditorTests
+         private static string[] RequiredVerifierTests()
+         {
+             return new[]
+             {
+                 "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
+                 "DuplicateRestrictionCardNumberIsRejected",
+                 "ProductionRestrictionSnapshotPassesStrictVerification",
+                 "InvalidSnapshotMetadataIsRejected",
+                 "WrongUnityVersionFailsClosed",
+                 "WrongManifestOrResolvedPackageFailsClosed",
++                "WrongMultiplayerServicesVersionFailsClosed",
++                "OnlinePlatformAdapterImplementsContract",
+                 "WrongBuildSceneOrderFailsClosed",
+                 "MissingOrDuplicateRequiredComponentFailsClosed",
+                 "MissingSerializedReferenceFailsClosed",
+                 "WrongDeckCountOrExactRuleCoverageFailsClosed",
+                 "AnyPrivacyViolationFailsClosed",
+                 "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+                 "PublicNgoClientIdSeamFailsClosed",
+                 "HostPersistedRawReconnectTokenFailsClosed",
+                 "MissingCommandOrDiscriminatorFailsClosed",
+                 "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
+diff --git a/Assets/Script/Editor/UANetworkBuildVerifier.cs b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+index aeaa3942..7b358491 100644
+--- a/Assets/Script/Editor/UANetworkBuildVerifier.cs
++++ b/Assets/Script/Editor/UANetworkBuildVerifier.cs
+@@ -24,22 +24,23 @@ namespace FYP.UA.Editor
+     public static class UANetworkBuildVerifier
+     {
+         private const string RequiredUnityVersion = "6000.3.9f1";
+         private const int RequiredMaximumPayloadBytes = 256 * 1024;
+         private const string SuccessMarker = "UA_NETWORK_BUILD_VERIFY_OK";
+ 
+         private static readonly IReadOnlyDictionary<string, string>
+             RequiredPackages = new Dictionary<string, string>
+             {
+                 ["com.unity.netcode.gameobjects"] = "2.7.0",
+-                ["com.unity.transport"] = "2.6.0",
+-                ["com.unity.multiplayer.playmode"] = "1.3.3",
++                ["com.unity.services.multiplayer"] = "2.4.1",
++                ["com.unity.transport"] = "2.7.4",
++                ["com.unity.multiplayer.playmode"] = "1.6.3",
+                 ["com.unity.multiplayer.tools"] = "2.2.6"
+             };
+ 
+ 
+         private static readonly string[] RequiredStrictTests =
+         {
+             "RoomCodecRejectsEveryAmbiguousOrUnsupportedWireShape",
+             "ReconnectCodecRejectsMalformedShapeMatrixForEveryKind",
+             "MalformedMissingInvalidTrailingAndOversizedCommandsReject",
+             "SnapshotRejectsTrailingOversizedAndInvalidViewerInput",
+@@ -49,20 +50,22 @@ namespace FYP.UA.Editor
+         };
+ 
+         private static readonly string[] RequiredVerifierTests =
+         {
+             "OfficialSnapshotLoadsExpectedLimitsAndReleasedCard",
+             "DuplicateRestrictionCardNumberIsRejected",
+             "ProductionRestrictionSnapshotPassesStrictVerification",
+             "InvalidSnapshotMetadataIsRejected",
+             "WrongUnityVersionFailsClosed",
+             "WrongManifestOrResolvedPackageFailsClosed",
++            "WrongMultiplayerServicesVersionFailsClosed",
++            "OnlinePlatformAdapterImplementsContract",
+             "WrongBuildSceneOrderFailsClosed",
+             "MissingOrDuplicateRequiredComponentFailsClosed",
+             "MissingSerializedReferenceFailsClosed",
+             "WrongDeckCountOrExactRuleCoverageFailsClosed",
+             "AnyPrivacyViolationFailsClosed",
+             "ForbiddenWireObjectAndPublicRawBytesFailClosed",
+             "PublicNgoClientIdSeamFailsClosed",
+             "HostPersistedRawReconnectTokenFailsClosed",
+             "MissingCommandOrDiscriminatorFailsClosed",
+             "WrongProtocolVersionPayloadOrStrictTestDiscoveryFailsClosed",
+diff --git a/Assets/Script/Network/Online/FYP.UA.Online.asmdef b/Assets/Script/Network/Online/FYP.UA.Online.asmdef
+index 2240a3a1..e599927e 100644
+--- a/Assets/Script/Network/Online/FYP.UA.Online.asmdef
++++ b/Assets/Script/Network/Online/FYP.UA.Online.asmdef
+@@ -1,9 +1,13 @@
+ {
+   "name": "FYP.UA.Online",
+   "rootNamespace": "FYP.UA.Networking",
+   "references": [
+     "FYP.UA.MatchCore",
+-    "FYP.UA.Networking"
++    "FYP.UA.Networking",
++    "Unity.Services.Multiplayer",
++    "Unity.Services.Core",
++    "Unity.Services.Core.Environments",
++    "Unity.Services.Authentication"
+   ],
+   "autoReferenced": true
+ }
+diff --git a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+new file mode 100644
+index 00000000..413aef13
+--- /dev/null
++++ b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs
+@@ -0,0 +1,419 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Threading;
++using System.Threading.Tasks;
++using Unity.Services.Authentication;
++using Unity.Services.Core;
++using Unity.Services.Core.Environments;
++using Unity.Services.Multiplayer;
++using UnityEngine;
++
++namespace FYP.UA.Networking
++{
++    public sealed class UgsOnlinePlatformAdapter : IUAOnlinePlatform
++    {
++        private const string SessionType = "ua-online-v1";
++        private const string Region = "自动（QoS）";
++        private const string WaitingStatus = "WaitingForPlayer";
++
++        private ISession activeSession;
++        private bool activeSessionSubscribed;
++        private UAOnlineCompatibility activeCompatibility;
++        private DateTimeOffset activeCreated;
++
++        public event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
++
++        public bool HasActiveSession => activeSession != null;
++        public bool IsHost => activeSession?.IsHost == true;
++        public string ActiveSessionId => activeSession?.Id;
++
++        public async Task InitializeAsync(string environmentName,
++            string displayName, CancellationToken token)
++        {
++            token.ThrowIfCancellationRequested();
++            try
++            {
++                var options = new InitializationOptions();
++                options.SetEnvironmentName(environmentName);
++                await UnityServices.InitializeAsync(options);
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("initialize", error,
++                    UAOnlineErrorCode.InitializationFailed);
++            }
++
++            token.ThrowIfCancellationRequested();
++            try
++            {
++                if (!AuthenticationService.Instance.IsSignedIn)
++                    await AuthenticationService.Instance.SignInAnonymouslyAsync();
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("sign-in", error,
++                    UAOnlineErrorCode.SignInFailed);
++            }
++            token.ThrowIfCancellationRequested();
++        }
++
++        public async Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
++            UAOnlineCompatibility compatibility, CancellationToken token)
++        {
++            var options = new QuerySessionsOptions
++            {
++                Count = 50,
++                FilterOptions = new List<FilterOption>
++                {
++                    new(FilterField.MaxPlayers, "2", FilterOperation.Equal),
++                    new(FilterField.AvailableSlots, "0", FilterOperation.Greater),
++                    new(FilterField.StringIndex1, compatibility.Key,
++                        FilterOperation.Equal),
++                    new(FilterField.StringIndex2, WaitingStatus,
++                        FilterOperation.Equal)
++                },
++                SortOptions = new List<SortOption>
++                {
++                    new(SortOrder.Descending, SortField.CreationTime)
++                }
++            };
++
++            try
++            {
++                QuerySessionsResults results = await MultiplayerService.Instance
++                    .QuerySessionsAsync(options, token);
++                return (results?.Sessions ?? Array.Empty<ISessionInfo>())
++                    .Where(session => session != null)
++                    .Select(session => RoomInfo(session, compatibility))
++                    .ToArray();
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("query", error, UAOnlineErrorCode.QueryFailed);
++            }
++        }
++
++        public async Task<UAOnlineMembership> CreateRoomAsync(string roomName,
++            string displayName, UAOnlineCompatibility compatibility,
++            CancellationToken token)
++        {
++            var options = new SessionOptions
++            {
++                Type = SessionType,
++                Name = roomName,
++                MaxPlayers = 2,
++                IsPrivate = false,
++                IsLocked = false,
++                SessionProperties = PublicProperties(compatibility, displayName),
++                PlayerProperties = PlayerProperties(displayName)
++            }.WithRelayNetwork();
++
++            try
++            {
++                ISession session = await MultiplayerService.Instance
++                    .CreateSessionAsync(options, token);
++                SetActiveSession(session, compatibility);
++                return new UAOnlineMembership(
++                    RoomInfo(session, compatibility, activeCreated), true);
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("create", error, UAOnlineErrorCode.RelayFailed);
++            }
++        }
++
++        public async Task<UAOnlineMembership> JoinRoomAsync(string roomId,
++            string displayName, UAOnlineCompatibility compatibility,
++            CancellationToken token)
++        {
++            var options = new JoinSessionOptions
++            {
++                Type = SessionType,
++                PlayerProperties = PlayerProperties(displayName)
++            };
++
++            try
++            {
++                ISession session = await MultiplayerService.Instance
++                    .JoinSessionByIdAsync(roomId, options, token);
++                SetActiveSession(session, compatibility);
++                return new UAOnlineMembership(
++                    RoomInfo(session, compatibility, activeCreated), false);
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("join", error,
++                    UAOnlineErrorCode.ConnectionFailed);
++            }
++        }
++
++        public async Task<UAOnlineMembership> ReconnectAsync(string roomId,
++            CancellationToken token)
++        {
++            try
++            {
++                ISession session = await MultiplayerService.Instance
++                    .ReconnectToSessionAsync(roomId,
++                        new ReconnectSessionOptions { Type = SessionType },
++                        token);
++                UAOnlineCompatibility compatibility = activeCompatibility;
++                DateTimeOffset created = activeCreated;
++                SetActiveSession(session, compatibility, created);
++                return new UAOnlineMembership(
++                    RoomInfo(session, compatibility, activeCreated),
++                    session.IsHost);
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("reconnect", error,
++                    UAOnlineErrorCode.ConnectionFailed);
++            }
++        }
++
++        public async Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
++            bool isLocked, CancellationToken token)
++        {
++            token.ThrowIfCancellationRequested();
++            ISession session = activeSession;
++            if (session == null || !session.IsHost)
++                throw new UAOnlineException(UAOnlineErrorCode.RoomClosed,
++                    Message(UAOnlineErrorCode.RoomClosed));
++
++            try
++            {
++                IHostSession host = session.AsHost();
++                host.IsLocked = isLocked;
++                host.SetProperty("status", new SessionProperty(status.ToString(),
++                    VisibilityPropertyOptions.Public, PropertyIndex.String2));
++                await host.SavePropertiesAsync();
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("update", error,
++                    UAOnlineErrorCode.ServiceUnavailable);
++            }
++        }
++
++        public async Task LeaveAsync(CancellationToken token)
++        {
++            token.ThrowIfCancellationRequested();
++            ISession session = activeSession;
++            if (session == null)
++                return;
++            if (activeSessionSubscribed)
++            {
++                Unsubscribe(session);
++                activeSessionSubscribed = false;
++            }
++
++            try
++            {
++                if (session.IsHost)
++                    await session.AsHost().DeleteAsync();
++                else
++                    await session.LeaveAsync();
++                activeSession = null;
++                activeCompatibility = null;
++                activeCreated = default;
++            }
++            catch (Exception error) when (!(error is OperationCanceledException &&
++                token.IsCancellationRequested))
++            {
++                throw Translate("leave", error,
++                    UAOnlineErrorCode.ServiceUnavailable);
++            }
++        }
++
++        private void SetActiveSession(ISession session,
++            UAOnlineCompatibility compatibility,
++            DateTimeOffset created = default)
++        {
++            if (activeSession != null && activeSessionSubscribed)
++                Unsubscribe(activeSession);
++            activeSession = session;
++            activeCompatibility = compatibility;
++            activeCreated = created == default ? DateTimeOffset.UtcNow : created;
++            session.PlayerJoined += OnPlayerChanged;
++            session.PlayerHasLeft += OnPlayerChanged;
++            session.PlayerPropertiesChanged += PublishPlayerNames;
++            activeSessionSubscribed = true;
++            PublishPlayerNames();
++        }
++
++        private void Unsubscribe(ISession session)
++        {
++            session.PlayerJoined -= OnPlayerChanged;
++            session.PlayerHasLeft -= OnPlayerChanged;
++            session.PlayerPropertiesChanged -= PublishPlayerNames;
++        }
++
++        private void OnPlayerChanged(string _) => PublishPlayerNames();
++
++        private void PublishPlayerNames()
++        {
++            IReadOnlyList<string> names = activeSession?.Players?
++                .OrderBy(player => player.Joined)
++                .ThenBy(player => player.Id, StringComparer.Ordinal)
++                .Select(player => Property(player.Properties, "displayName"))
++                .Where(name => !string.IsNullOrWhiteSpace(name))
++                .ToArray() ?? Array.Empty<string>();
++            ActivePlayerNamesChanged?.Invoke(names);
++        }
++
++        private static Dictionary<string, SessionProperty> PublicProperties(
++            UAOnlineCompatibility compatibility, string hostName) => new()
++        {
++            ["compatibility"] = new SessionProperty(compatibility.Key,
++                VisibilityPropertyOptions.Public, PropertyIndex.String1),
++            ["status"] = new SessionProperty(WaitingStatus,
++                VisibilityPropertyOptions.Public, PropertyIndex.String2),
++            ["region"] = new SessionProperty(Region,
++                VisibilityPropertyOptions.Public, PropertyIndex.String3),
++            ["hostName"] = new SessionProperty(hostName,
++                VisibilityPropertyOptions.Public)
++        };
++
++        private static Dictionary<string, PlayerProperty> PlayerProperties(
++            string displayName) => new()
++        {
++            ["displayName"] = new PlayerProperty(displayName,
++                VisibilityPropertyOptions.Public)
++        };
++
++        private static UAOnlineRoomInfo RoomInfo(ISessionInfo session,
++            UAOnlineCompatibility compatibility)
++        {
++            DateTime created = DateTime.SpecifyKind(session.Created,
++                DateTimeKind.Utc);
++            return new UAOnlineRoomInfo(session.Id, session.Name,
++                Property(session.Properties, "hostName"),
++                session.MaxPlayers - session.AvailableSlots, session.MaxPlayers,
++                Status(session.Properties), Region,
++                Compatible(session.Properties, compatibility),
++                new DateTimeOffset(created));
++        }
++
++        private static UAOnlineRoomInfo RoomInfo(ISession session,
++            UAOnlineCompatibility compatibility, DateTimeOffset created)
++        {
++            return new UAOnlineRoomInfo(session.Id, session.Name,
++                Property(session.Properties, "hostName"),
++                session.MaxPlayers - session.AvailableSlots, session.MaxPlayers,
++                Status(session.Properties), Region,
++                Compatible(session.Properties, compatibility), created);
++        }
++
++        private static UAOnlineCompatibility Compatible(
++            IReadOnlyDictionary<string, SessionProperty> properties,
++            UAOnlineCompatibility compatibility)
++        {
++            return compatibility != null && string.Equals(
++                Property(properties, "compatibility"), compatibility.Key,
++                StringComparison.Ordinal) ? compatibility : null;
++        }
++
++        private static UAOnlineRoomStatus Status(
++            IReadOnlyDictionary<string, SessionProperty> properties)
++        {
++            return Enum.TryParse(Property(properties, "status"), false,
++                out UAOnlineRoomStatus status) ? status :
++                UAOnlineRoomStatus.Closing;
++        }
++
++        private static string Property(
++            IReadOnlyDictionary<string, SessionProperty> properties, string key)
++        {
++            return properties != null && properties.TryGetValue(key,
++                out SessionProperty value) ? value?.Value : null;
++        }
++
++        private static string Property(
++            IReadOnlyDictionary<string, PlayerProperty> properties, string key)
++        {
++            return properties != null && properties.TryGetValue(key,
++                out PlayerProperty value) ? value?.Value : null;
++        }
++
++        private static UAOnlineException Translate(string operation,
++            Exception error, UAOnlineErrorCode fallback)
++        {
++            string serviceCode = error is SessionException sessionError
++                ? sessionError.Error.ToString()
++                : error is RequestFailedException requestError
++                    ? requestError.ErrorCode.ToString()
++                    : "none";
++            Debug.LogWarning($"UGS {operation}: {error.GetType().Name}, " +
++                $"code={serviceCode}");
++
++            UAOnlineErrorCode code = fallback;
++            if (error is SessionException session)
++            {
++                switch (session.Error)
++                {
++                    case SessionError.SessionNotFound:
++                    case SessionError.SessionDeleted:
++                    case SessionError.NotInLobby:
++                        code = UAOnlineErrorCode.RoomClosed;
++                        break;
++                    case SessionError.InvalidParameter:
++                    case SessionError.InvalidSessionIdentifier:
++                        code = UAOnlineErrorCode.InvalidInput;
++                        break;
++                    case SessionError.MigrationDataRequestTimeout:
++                        code = UAOnlineErrorCode.Timeout;
++                        break;
++                    case SessionError.RateLimitExceeded:
++                        code = UAOnlineErrorCode.ServiceUnavailable;
++                        break;
++                }
++            }
++            else if (error is RequestFailedException request)
++            {
++                switch (request.ErrorCode)
++                {
++                    case CommonErrorCodes.Timeout:
++                        code = UAOnlineErrorCode.Timeout;
++                        break;
++                    case CommonErrorCodes.NotFound:
++                        code = UAOnlineErrorCode.RoomClosed;
++                        break;
++                    case CommonErrorCodes.ServiceUnavailable:
++                    case CommonErrorCodes.TooManyRequests:
++                        code = UAOnlineErrorCode.ServiceUnavailable;
++                        break;
++                }
++            }
++            return new UAOnlineException(code, Message(code));
++        }
++
++        private static string Message(UAOnlineErrorCode code)
++        {
++            switch (code)
++            {
++                case UAOnlineErrorCode.InitializationFailed: return "无法初始化线上服务";
++                case UAOnlineErrorCode.SignInFailed: return "匿名登入失败";
++                case UAOnlineErrorCode.QueryFailed: return "无法取得房间列表";
++                case UAOnlineErrorCode.RoomClosed: return "房间已经关闭";
++                case UAOnlineErrorCode.RoomFull: return "房间已经满员";
++                case UAOnlineErrorCode.IncompatibleVersion:
++                    return "游戏或卡牌资料版本不相容";
++                case UAOnlineErrorCode.RelayFailed: return "无法建立 Relay";
++                case UAOnlineErrorCode.ConnectionFailed: return "无法连接房主";
++                case UAOnlineErrorCode.Timeout: return "连接超时";
++                case UAOnlineErrorCode.HostLeft: return "房主已断线，对局已结束";
++                case UAOnlineErrorCode.ServiceUnavailable:
++                    return "线上服务暂时不可用";
++                case UAOnlineErrorCode.InvalidInput: return "名称或牌组无效";
++                default: throw new ArgumentOutOfRangeException(nameof(code));
++            }
++        }
++    }
++}
+diff --git a/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs.meta b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs.meta
+new file mode 100644
+index 00000000..f8611927
+--- /dev/null
++++ b/Assets/Script/Network/Online/UgsOnlinePlatformAdapter.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 688c3ab70f1e4a543853bb9a124e9e23
+\ No newline at end of file
+diff --git a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+index d00fc8e2..db8aa6cf 100644
+--- a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
++++ b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+@@ -2,19 +2,20 @@
+   "name": "FYP.UA.Networking.Tests",
+   "rootNamespace": "FYP.UA.Networking.Tests",
+   "references": [
+     "FYP.UA.MatchCore",
+     "FYP.UA.Networking",
+     "FYP.UA.Online",
+     "FYP.UA.Presentation",
+     "FYP.CardContent.Runtime",
+     "Unity.Netcode.Runtime",
+     "Unity.Networking.Transport",
++    "Unity.Services.Multiplayer",
+     "Unity.TextMeshPro",
+     "Unity.ugui"
+   ],
+   "overrideReferences": true,
+   "precompiledReferences": ["Newtonsoft.Json.dll"],
+   "optionalUnityReferences": ["TestAssemblies"],
+   "includePlatforms": [],
+   "autoReferenced": false
+ }
+diff --git a/Packages/manifest.json b/Packages/manifest.json
+index 0226dc7f..9dce42f3 100644
+--- a/Packages/manifest.json
++++ b/Packages/manifest.json
+@@ -1,27 +1,28 @@
+ {
+   "dependencies": {
+     "com.unity.ai.navigation": "2.0.10",
+     "com.unity.addressables": "2.7.6",
+     "com.unity.collab-proxy": "2.11.3",
+     "com.unity.ide.rider": "3.0.39",
+     "com.unity.ide.visualstudio": "2.0.26",
+     "com.unity.inputsystem": "1.18.0",
+     "com.unity.multiplayer.center": "1.0.1",
+-    "com.unity.multiplayer.playmode": "1.3.3",
++    "com.unity.multiplayer.playmode": "1.6.3",
+     "com.unity.multiplayer.tools": "2.2.6",
+     "com.unity.netcode.gameobjects": "2.7.0",
++    "com.unity.services.multiplayer": "2.4.1",
+     "com.unity.nuget.newtonsoft-json": "3.2.2",
+     "com.unity.render-pipelines.universal": "17.3.0",
+     "com.unity.test-framework": "1.6.0",
+     "com.unity.timeline": "1.8.10",
+-    "com.unity.transport": "2.6.0",
++    "com.unity.transport": "2.7.4",
+     "com.unity.ugui": "2.0.0",
+     "com.unity.visualscripting": "1.9.9",
+     "com.unity.modules.accessibility": "1.0.0",
+     "com.unity.modules.adaptiveperformance": "1.0.0",
+     "com.unity.modules.ai": "1.0.0",
+     "com.unity.modules.androidjni": "1.0.0",
+     "com.unity.modules.animation": "1.0.0",
+     "com.unity.modules.assetbundle": "1.0.0",
+     "com.unity.modules.audio": "1.0.0",
+     "com.unity.modules.cloth": "1.0.0",
+diff --git a/Packages/packages-lock.json b/Packages/packages-lock.json
+index 37391717..ad8da44c 100644
+--- a/Packages/packages-lock.json
++++ b/Packages/packages-lock.json
+@@ -19,45 +19,45 @@
+     "com.unity.ai.navigation": {
+       "version": "2.0.10",
+       "depth": 0,
+       "source": "registry",
+       "dependencies": {
+         "com.unity.modules.ai": "1.0.0"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.burst": {
+-      "version": "1.8.28",
+-      "depth": 1,
++      "version": "1.8.29",
++      "depth": 2,
+       "source": "registry",
+       "dependencies": {
+         "com.unity.mathematics": "1.2.1",
+         "com.unity.modules.jsonserialize": "1.0.0"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.collab-proxy": {
+       "version": "2.11.3",
+       "depth": 0,
+       "source": "registry",
+       "dependencies": {},
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.collections": {
+-      "version": "2.6.2",
++      "version": "2.6.8",
+       "depth": 1,
+       "source": "registry",
+       "dependencies": {
+-        "com.unity.burst": "1.8.23",
++        "com.unity.burst": "1.8.29",
+         "com.unity.mathematics": "1.3.2",
+         "com.unity.test-framework": "1.4.6",
+-        "com.unity.nuget.mono-cecil": "1.11.5",
++        "com.unity.nuget.mono-cecil": "1.11.6",
+         "com.unity.test-framework.performance": "3.0.3"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.ext.nunit": {
+       "version": "2.0.5",
+       "depth": 1,
+       "source": "builtin",
+       "dependencies": {}
+     },
+@@ -97,21 +97,21 @@
+     },
+     "com.unity.multiplayer.center": {
+       "version": "1.0.1",
+       "depth": 0,
+       "source": "builtin",
+       "dependencies": {
+         "com.unity.modules.uielements": "1.0.0"
+       }
+     },
+     "com.unity.multiplayer.playmode": {
+-      "version": "1.3.3",
++      "version": "1.6.3",
+       "depth": 0,
+       "source": "registry",
+       "dependencies": {
+         "com.unity.nuget.newtonsoft-json": "2.0.2"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.multiplayer.tools": {
+       "version": "2.2.6",
+       "depth": 0,
+@@ -200,20 +200,101 @@
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.searcher": {
+       "version": "4.9.4",
+       "depth": 2,
+       "source": "registry",
+       "dependencies": {},
+       "url": "https://packages.unity.com"
+     },
++    "com.unity.services.authentication": {
++      "version": "3.8.0",
++      "depth": 1,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.ugui": "1.0.0",
++        "com.unity.services.core": "1.18.0",
++        "com.unity.nuget.newtonsoft-json": "3.2.2",
++        "com.unity.modules.unitywebrequest": "1.0.0"
++      },
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.core": {
++      "version": "1.18.0",
++      "depth": 1,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.modules.androidjni": "1.0.0",
++        "com.unity.nuget.newtonsoft-json": "3.2.2",
++        "com.unity.modules.unitywebrequest": "1.0.0"
++      },
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.deployment": {
++      "version": "1.7.2",
++      "depth": 1,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.services.core": "1.15.1",
++        "com.unity.services.deployment.api": "1.1.2"
++      },
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.deployment.api": {
++      "version": "1.1.3",
++      "depth": 2,
++      "source": "registry",
++      "dependencies": {},
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.multiplayer": {
++      "version": "2.4.1",
++      "depth": 0,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.transport": "2.7.4",
++        "com.unity.collections": "2.6.8",
++        "com.unity.services.qos": "1.5.1",
++        "com.unity.services.core": "1.18.0",
++        "com.unity.services.wire": "1.5.1",
++        "com.unity.services.deployment": "1.7.2",
++        "com.unity.nuget.newtonsoft-json": "3.2.2",
++        "com.unity.modules.unitywebrequest": "1.0.0",
++        "com.unity.services.authentication": "3.8.0"
++      },
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.qos": {
++      "version": "1.5.1",
++      "depth": 1,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.collections": "1.2.4",
++        "com.unity.services.core": "1.12.5",
++        "com.unity.nuget.newtonsoft-json": "3.0.2",
++        "com.unity.modules.unitywebrequest": "1.0.0",
++        "com.unity.services.authentication": "3.5.2"
++      },
++      "url": "https://packages.unity.com"
++    },
++    "com.unity.services.wire": {
++      "version": "1.5.1",
++      "depth": 1,
++      "source": "registry",
++      "dependencies": {
++        "com.unity.services.core": "1.12.5",
++        "com.unity.nuget.newtonsoft-json": "3.2.1",
++        "com.unity.services.authentication": "2.7.4"
++      },
++      "url": "https://packages.unity.com"
++    },
+     "com.unity.shadergraph": {
+       "version": "17.3.0",
+       "depth": 1,
+       "source": "builtin",
+       "dependencies": {
+         "com.unity.render-pipelines.core": "17.3.0",
+         "com.unity.searcher": "4.9.3"
+       }
+     },
+     "com.unity.test-framework": {
+@@ -242,21 +323,21 @@
+       "source": "registry",
+       "dependencies": {
+         "com.unity.modules.audio": "1.0.0",
+         "com.unity.modules.director": "1.0.0",
+         "com.unity.modules.animation": "1.0.0",
+         "com.unity.modules.particlesystem": "1.0.0"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.transport": {
+-      "version": "2.6.0",
++      "version": "2.7.4",
+       "depth": 0,
+       "source": "registry",
+       "dependencies": {
+         "com.unity.burst": "1.8.24",
+         "com.unity.collections": "2.2.1",
+         "com.unity.mathematics": "1.3.2"
+       },
+       "url": "https://packages.unity.com"
+     },
+     "com.unity.ugui": {

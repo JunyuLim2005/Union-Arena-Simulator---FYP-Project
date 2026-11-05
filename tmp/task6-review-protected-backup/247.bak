@@ -1,0 +1,477 @@
+# Review package: 7e255e04..c7108c20b101a14b75f8b7bdda75c91376545a91
+
+## Commits
+c7108c20 fix: track online contract Unity metadata
+8119413a feat: define online room contracts
+
+## Files changed
+ Assets/Script/Network/Online.meta                  |   8 +
+ Assets/Script/Network/Online/FYP.UA.Online.asmdef  |   9 ++
+ .../Network/Online/FYP.UA.Online.asmdef.meta       |   7 +
+ Assets/Script/Network/Online/IUAOnlinePlatform.cs  |  30 ++++
+ .../Network/Online/IUAOnlinePlatform.cs.meta       |   2 +
+ Assets/Script/Network/Online/UAOnlineModels.cs     | 142 +++++++++++++++++
+ .../Script/Network/Online/UAOnlineModels.cs.meta   |   2 +
+ .../Tests/PlayMode/FYP.UA.Networking.Tests.asmdef  |   1 +
+ Assets/Tests/PlayMode/UAOnlineModelsTests.cs       | 176 +++++++++++++++++++++
+ Assets/Tests/PlayMode/UAOnlineModelsTests.cs.meta  |   2 +
+ 10 files changed, 379 insertions(+)
+
+## Diff
+diff --git a/Assets/Script/Network/Online.meta b/Assets/Script/Network/Online.meta
+new file mode 100644
+index 00000000..5cbef83e
+--- /dev/null
++++ b/Assets/Script/Network/Online.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: 57faf51b028dbb545bd1f90e42b64e04
++folderAsset: yes
++DefaultImporter:
++  externalObjects: {}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Script/Network/Online/FYP.UA.Online.asmdef b/Assets/Script/Network/Online/FYP.UA.Online.asmdef
+new file mode 100644
+index 00000000..2240a3a1
+--- /dev/null
++++ b/Assets/Script/Network/Online/FYP.UA.Online.asmdef
+@@ -0,0 +1,9 @@
++{
++  "name": "FYP.UA.Online",
++  "rootNamespace": "FYP.UA.Networking",
++  "references": [
++    "FYP.UA.MatchCore",
++    "FYP.UA.Networking"
++  ],
++  "autoReferenced": true
++}
+diff --git a/Assets/Script/Network/Online/FYP.UA.Online.asmdef.meta b/Assets/Script/Network/Online/FYP.UA.Online.asmdef.meta
+new file mode 100644
+index 00000000..391e663b
+--- /dev/null
++++ b/Assets/Script/Network/Online/FYP.UA.Online.asmdef.meta
+@@ -0,0 +1,7 @@
++fileFormatVersion: 2
++guid: 488e21b81eae497458c96ebeb74eaf90
++AssemblyDefinitionImporter:
++  externalObjects: {}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Script/Network/Online/IUAOnlinePlatform.cs b/Assets/Script/Network/Online/IUAOnlinePlatform.cs
+new file mode 100644
+index 00000000..8a21f43d
+--- /dev/null
++++ b/Assets/Script/Network/Online/IUAOnlinePlatform.cs
+@@ -0,0 +1,30 @@
++using System;
++using System.Collections.Generic;
++using System.Threading;
++using System.Threading.Tasks;
++
++namespace FYP.UA.Networking
++{
++    public interface IUAOnlinePlatform
++    {
++        event Action<IReadOnlyList<string>> ActivePlayerNamesChanged;
++        bool HasActiveSession { get; }
++        bool IsHost { get; }
++        string ActiveSessionId { get; }
++        Task InitializeAsync(string environmentName, string displayName,
++            CancellationToken token);
++        Task<IReadOnlyList<UAOnlineRoomInfo>> QueryRoomsAsync(
++            UAOnlineCompatibility compatibility, CancellationToken token);
++        Task<UAOnlineMembership> CreateRoomAsync(string roomName,
++            string displayName, UAOnlineCompatibility compatibility,
++            CancellationToken token);
++        Task<UAOnlineMembership> JoinRoomAsync(string roomId,
++            string displayName, UAOnlineCompatibility compatibility,
++            CancellationToken token);
++        Task<UAOnlineMembership> ReconnectAsync(
++            string roomId, CancellationToken token);
++        Task UpdateHostRoomAsync(UAOnlineRoomStatus status,
++            bool isLocked, CancellationToken token);
++        Task LeaveAsync(CancellationToken token);
++    }
++}
+diff --git a/Assets/Script/Network/Online/IUAOnlinePlatform.cs.meta b/Assets/Script/Network/Online/IUAOnlinePlatform.cs.meta
+new file mode 100644
+index 00000000..fc4d3cdf
+--- /dev/null
++++ b/Assets/Script/Network/Online/IUAOnlinePlatform.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 80c12996da6060b4fbbbcfc665642f64
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Online/UAOnlineModels.cs b/Assets/Script/Network/Online/UAOnlineModels.cs
+new file mode 100644
+index 00000000..0ac21f9e
+--- /dev/null
++++ b/Assets/Script/Network/Online/UAOnlineModels.cs
+@@ -0,0 +1,142 @@
++using System;
++using System.Globalization;
++
++namespace FYP.UA.Networking
++{
++    public enum UAOnlineSessionState
++    {
++        Uninitialized, Initializing, Browsing, Creating, Joining,
++        InRoom, Reconnecting, Leaving
++    }
++
++    public enum UAOnlineRoomStatus
++    {
++        Creating, WaitingForPlayer, ValidatingDecks,
++        WaitingForReady, InMatch, Closing
++    }
++
++    public enum UAOnlineErrorCode
++    {
++        InitializationFailed, SignInFailed, QueryFailed, RoomClosed,
++        RoomFull, IncompatibleVersion, RelayFailed, ConnectionFailed,
++        Timeout, HostLeft, ServiceUnavailable, InvalidInput
++    }
++
++    public sealed class UAOnlineCompatibility
++    {
++        public UAOnlineCompatibility(string buildVersion,
++            int networkProtocolVersion, string rulesVersion,
++            string cardCatalogVersion)
++        {
++            BuildVersion = buildVersion;
++            NetworkProtocolVersion = networkProtocolVersion;
++            RulesVersion = rulesVersion;
++            CardCatalogVersion = cardCatalogVersion;
++            Key = buildVersion + "|" +
++                networkProtocolVersion.ToString(CultureInfo.InvariantCulture) +
++                "|" + rulesVersion + "|" + cardCatalogVersion;
++        }
++
++        public string BuildVersion { get; }
++        public int NetworkProtocolVersion { get; }
++        public string RulesVersion { get; }
++        public string CardCatalogVersion { get; }
++        public string Key { get; }
++
++        public bool IsCompatibleWith(UAOnlineCompatibility other)
++        {
++            return other != null &&
++                string.Equals(BuildVersion, other.BuildVersion,
++                    StringComparison.Ordinal) &&
++                NetworkProtocolVersion == other.NetworkProtocolVersion &&
++                string.Equals(RulesVersion, other.RulesVersion,
++                    StringComparison.Ordinal) &&
++                string.Equals(CardCatalogVersion, other.CardCatalogVersion,
++                    StringComparison.Ordinal);
++        }
++    }
++
++    public sealed class UAOnlineRoomInfo
++    {
++        public UAOnlineRoomInfo(string id, string name, string hostName,
++            int playerCount, int maxPlayers, UAOnlineRoomStatus status,
++            string region, UAOnlineCompatibility compatibility,
++            DateTimeOffset created)
++        {
++            Id = id;
++            Name = name;
++            HostName = hostName;
++            PlayerCount = playerCount;
++            MaxPlayers = maxPlayers;
++            Status = status;
++            Region = region;
++            Compatibility = compatibility;
++            Created = created;
++        }
++
++        public string Id { get; }
++        public string Name { get; }
++        public string HostName { get; }
++        public int PlayerCount { get; }
++        public int MaxPlayers { get; }
++        public UAOnlineRoomStatus Status { get; }
++        public string Region { get; }
++        public UAOnlineCompatibility Compatibility { get; }
++        public DateTimeOffset Created { get; }
++
++        public bool CanJoin(UAOnlineCompatibility local)
++        {
++            return Status == UAOnlineRoomStatus.WaitingForPlayer &&
++                PlayerCount < MaxPlayers && Compatibility != null &&
++                Compatibility.IsCompatibleWith(local);
++        }
++    }
++
++    public sealed class UAOnlineMembership
++    {
++        public UAOnlineMembership(UAOnlineRoomInfo room, bool isHost)
++        {
++            Room = room;
++            IsHost = isHost;
++        }
++
++        public UAOnlineRoomInfo Room { get; }
++        public bool IsHost { get; }
++    }
++
++    public sealed class UAOnlineException : Exception
++    {
++        public UAOnlineException(UAOnlineErrorCode code, string message,
++            Exception innerException = null) : base(message, innerException)
++        {
++            Code = code;
++        }
++
++        public UAOnlineErrorCode Code { get; }
++    }
++
++    public static class UAOnlineInput
++    {
++        public static bool TryNormalizeName(
++            string value, int maximumLength, out string normalized)
++        {
++            normalized = string.Empty;
++            if (value == null)
++                return false;
++
++            string candidate = value.Trim();
++            if (candidate.Length == 0 || candidate.Length > maximumLength)
++                return false;
++
++            foreach (char character in candidate)
++            {
++                if (char.IsControl(character) || character == '<' ||
++                    character == '>')
++                    return false;
++            }
++
++            normalized = candidate;
++            return true;
++        }
++    }
++}
+diff --git a/Assets/Script/Network/Online/UAOnlineModels.cs.meta b/Assets/Script/Network/Online/UAOnlineModels.cs.meta
+new file mode 100644
+index 00000000..575e1063
+--- /dev/null
++++ b/Assets/Script/Network/Online/UAOnlineModels.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 76889482689a1de4781c9df765a8b6c4
+\ No newline at end of file
+diff --git a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+index c1d721c7..d00fc8e2 100644
+--- a/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
++++ b/Assets/Tests/PlayMode/FYP.UA.Networking.Tests.asmdef
+@@ -1,16 +1,17 @@
+ {
+   "name": "FYP.UA.Networking.Tests",
+   "rootNamespace": "FYP.UA.Networking.Tests",
+   "references": [
+     "FYP.UA.MatchCore",
+     "FYP.UA.Networking",
++    "FYP.UA.Online",
+     "FYP.UA.Presentation",
+     "FYP.CardContent.Runtime",
+     "Unity.Netcode.Runtime",
+     "Unity.Networking.Transport",
+     "Unity.TextMeshPro",
+     "Unity.ugui"
+   ],
+   "overrideReferences": true,
+   "precompiledReferences": ["Newtonsoft.Json.dll"],
+   "optionalUnityReferences": ["TestAssemblies"],
+diff --git a/Assets/Tests/PlayMode/UAOnlineModelsTests.cs b/Assets/Tests/PlayMode/UAOnlineModelsTests.cs
+new file mode 100644
+index 00000000..9a037aa4
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UAOnlineModelsTests.cs
+@@ -0,0 +1,176 @@
++using System;
++using System.Globalization;
++using NUnit.Framework;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UAOnlineModelsTests
++    {
++        [TestCase("  EVA-01  ", 32, "EVA-01")]
++        [TestCase("玩家-1234", 20, "玩家-1234")]
++        [TestCase("  Room  ", 4, "Room")]
++        public void NameValidationTrimsValidPlainText(
++            string source, int maximum, string expected)
++        {
++            Assert.That(UAOnlineInput.TryNormalizeName(source, maximum,
++                out string normalized), Is.True);
++            Assert.That(normalized, Is.EqualTo(expected));
++        }
++
++        [TestCase(null)]
++        [TestCase("")]
++        [TestCase("   ")]
++        [TestCase("<b>room</b>")]
++        [TestCase("room<")]
++        [TestCase("room>")]
++        [TestCase("line\nbreak")]
++        [TestCase("line\rbreak")]
++        [TestCase("line\tbreak")]
++        [TestCase("line\0break")]
++        [TestCase("line\u007fbreak")]
++        public void NameValidationRejectsEmptyRichTextAndControls(string source)
++        {
++            Assert.That(UAOnlineInput.TryNormalizeName(source, 32, out _),
++                Is.False);
++        }
++
++        [TestCase("Room", 3)]
++        [TestCase("Room", 0)]
++        [TestCase("Room", -1)]
++        public void NameValidationRejectsNamesOutsideLengthLimit(
++            string source, int maximum)
++        {
++            Assert.That(UAOnlineInput.TryNormalizeName(source, maximum, out _),
++                Is.False);
++        }
++
++        [Test]
++        public void CompatibilityKeyIsStableAndPreservesAllFields()
++        {
++            UAOnlineCompatibility value = Compatibility();
++            Assert.That(value.BuildVersion, Is.EqualTo("1.0.0"));
++            Assert.That(value.NetworkProtocolVersion, Is.EqualTo(1));
++            Assert.That(value.RulesVersion, Is.EqualTo("rules-jp-1"));
++            Assert.That(value.CardCatalogVersion, Is.EqualTo("cards-2026-10"));
++            Assert.That(value.Key,
++                Is.EqualTo("1.0.0|1|rules-jp-1|cards-2026-10"));
++            Assert.That(value.IsCompatibleWith(Compatibility()), Is.True);
++            Assert.That(value.IsCompatibleWith(null), Is.False);
++        }
++
++        [TestCase("2.0.0", 1, "rules-jp-1", "cards-2026-10")]
++        [TestCase("1.0.0", 2, "rules-jp-1", "cards-2026-10")]
++        [TestCase("1.0.0", 1, "rules-jp-2", "cards-2026-10")]
++        [TestCase("1.0.0", 1, "rules-jp-1", "cards-2026-11")]
++        [TestCase("1.0.0", 1, "RULES-JP-1", "cards-2026-10")]
++        public void EveryCompatibilityFieldParticipates(
++            string build, int protocol, string rules, string catalog)
++        {
++            UAOnlineCompatibility value = Compatibility();
++            var other = new UAOnlineCompatibility(build, protocol, rules, catalog);
++            Assert.That(value.IsCompatibleWith(other), Is.False);
++            Assert.That(other.Key, Is.Not.EqualTo(value.Key));
++        }
++
++        [Test]
++        public void CompatibilityKeyDoesNotUseCurrentCulture()
++        {
++            CultureInfo original = CultureInfo.CurrentCulture;
++            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
++            culture.NumberFormat.NegativeSign = "negative";
++            try
++            {
++                CultureInfo.CurrentCulture = culture;
++                var value = new UAOnlineCompatibility("build", -1, "rules", "cards");
++                Assert.That(value.Key, Is.EqualTo("build|-1|rules|cards"));
++            }
++            finally
++            {
++                CultureInfo.CurrentCulture = original;
++            }
++        }
++
++        [TestCase(UAOnlineRoomStatus.Creating, false)]
++        [TestCase(UAOnlineRoomStatus.WaitingForPlayer, true)]
++        [TestCase(UAOnlineRoomStatus.ValidatingDecks, false)]
++        [TestCase(UAOnlineRoomStatus.WaitingForReady, false)]
++        [TestCase(UAOnlineRoomStatus.InMatch, false)]
++        [TestCase(UAOnlineRoomStatus.Closing, false)]
++        public void RoomIsJoinableOnlyWhileWaiting(UAOnlineRoomStatus status,
++            bool expected)
++        {
++            Assert.That(Room(1, 2, status).CanJoin(Compatibility()),
++                Is.EqualTo(expected));
++        }
++
++        [TestCase(2, 2)]
++        [TestCase(3, 2)]
++        public void FullRoomCannotBeJoined(int playerCount, int maximum)
++        {
++            Assert.That(Room(playerCount, maximum).CanJoin(Compatibility()),
++                Is.False);
++        }
++
++        [Test]
++        public void IncompatibleRoomCannotBeJoined()
++        {
++            var other = new UAOnlineCompatibility(
++                "1.0.0", 2, "rules-jp-1", "cards-2026-10");
++            Assert.That(Room().CanJoin(other), Is.False);
++            Assert.That(Room().CanJoin(null), Is.False);
++        }
++
++        [Test]
++        public void RoomPreservesItsMetadata()
++        {
++            UAOnlineRoomInfo room = Room();
++            Assert.That(room.Id, Is.EqualTo("id"));
++            Assert.That(room.Name, Is.EqualTo("Room"));
++            Assert.That(room.HostName, Is.EqualTo("Host"));
++            Assert.That(room.PlayerCount, Is.EqualTo(1));
++            Assert.That(room.MaxPlayers, Is.EqualTo(2));
++            Assert.That(room.Status, Is.EqualTo(UAOnlineRoomStatus.WaitingForPlayer));
++            Assert.That(room.Region, Is.EqualTo("asia"));
++            Assert.That(room.Compatibility.IsCompatibleWith(Compatibility()),
++                Is.True);
++            Assert.That(room.Created, Is.EqualTo(DateTimeOffset.UnixEpoch));
++        }
++
++        [TestCase(true)]
++        [TestCase(false)]
++        public void MembershipPreservesRoomAndHostRole(bool isHost)
++        {
++            UAOnlineRoomInfo room = Room();
++            var membership = new UAOnlineMembership(room, isHost);
++            Assert.That(membership.Room, Is.SameAs(room));
++            Assert.That(membership.IsHost, Is.EqualTo(isHost));
++        }
++
++        [Test]
++        public void OnlineExceptionPreservesCodeMessageAndInnerException()
++        {
++            var inner = new InvalidOperationException("service failed");
++            var error = new UAOnlineException(
++                UAOnlineErrorCode.ServiceUnavailable, "Unavailable", inner);
++            Assert.That(error.Code, Is.EqualTo(UAOnlineErrorCode.ServiceUnavailable));
++            Assert.That(error.Message, Is.EqualTo("Unavailable"));
++            Assert.That(error.InnerException, Is.SameAs(inner));
++            Assert.That(new UAOnlineException(UAOnlineErrorCode.InvalidInput,
++                "Invalid").InnerException, Is.Null);
++        }
++
++        private static UAOnlineCompatibility Compatibility()
++        {
++            return new UAOnlineCompatibility(
++                "1.0.0", 1, "rules-jp-1", "cards-2026-10");
++        }
++
++        private static UAOnlineRoomInfo Room(int playerCount = 1,
++            int maximum = 2,
++            UAOnlineRoomStatus status = UAOnlineRoomStatus.WaitingForPlayer)
++        {
++            return new UAOnlineRoomInfo("id", "Room", "Host", playerCount,
++                maximum, status, "asia", Compatibility(), DateTimeOffset.UnixEpoch);
++        }
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UAOnlineModelsTests.cs.meta b/Assets/Tests/PlayMode/UAOnlineModelsTests.cs.meta
+new file mode 100644
+index 00000000..5b3ae920
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UAOnlineModelsTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: a6001e2ceec332943ae30bda0e2bfdc2
+\ No newline at end of file

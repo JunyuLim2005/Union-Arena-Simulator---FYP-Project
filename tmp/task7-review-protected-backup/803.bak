@@ -1,0 +1,96 @@
+### Task 2: Keep shared modal viewers dismissible during input gating
+
+**Files:**
+- Modify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Modify: `Assets/Script/Battle/UA/UACardSelectionModalUI.cs:416-439`
+
+**Interfaces:**
+- Consumes: `UACardSelectionModalUI.OpenDefinitionSelectionViewer(string viewerKey, string title, IReadOnlyList<UAPublicZoneCardView> items, Action<string> onConfirm)` and `SetAuthoritativeInteractionEnabled(bool enabled)`.
+- Produces: unchanged public API; a non-null `CurrentViewerKey` makes the viewer's Cancel button independent of authoritative command gating.
+
+**Requirements:**
+- Viewer panels remain open and refresh across snapshots until the user closes them.
+- Close or Cancel on a viewer is a local UI action and remains usable even when authoritative selection input is disabled.
+- Mandatory effect selections remain non-cancellable.
+- Apply the behavior to every `UACardSelectionModalUI` viewer key, not a Graveyard-only branch.
+- Add no dependency, new panel abstraction, persistence layer, or scene-specific state.
+- Follow RED-GREEN TDD and commit only the two files listed above.
+
+- [ ] **Step 1: Write the failing shared-viewer regression test**
+
+Add this parameterized test near `AuthoritativeSelectionReplacesViewerAndWaitsForServerClose`:
+
+```csharp
+[TestCase("Player:graveyard")]
+[TestCase("Player:removed")]
+[TestCase("field:under-cards")]
+public void SharedSelectionViewerCloseStaysUsableWhenInputIsBlocked(
+    string viewerKey)
+{
+    Component modal = CreateDefinitionViewer(Track(new GameObject(
+        "shared-viewer-canvas", typeof(RectTransform))).transform);
+    Type modalType = modal.GetType();
+    modalType.GetMethod("Awake", BindingFlags.Instance |
+        BindingFlags.NonPublic).Invoke(modal, null);
+    var cards = new[]
+    {
+        new UAPublicZoneCardView("instance", "DEF/CARD", true)
+    };
+
+    modalType.GetMethod("OpenDefinitionSelectionViewer").Invoke(modal,
+        new object[]
+        {
+            viewerKey,
+            "Viewer",
+            cards,
+            new Action<string>(_ => { })
+        });
+    modalType.GetMethod("SetAuthoritativeInteractionEnabled").Invoke(
+        modal, new object[] { false });
+
+    Button close = GetField<Button>(modal, "cancelButton");
+    Assert.That(close.interactable, Is.True,
+        "Viewer dismissal is local and must not be command-gated.");
+    close.onClick.Invoke();
+    Assert.That(modal.gameObject.activeSelf, Is.False);
+    Assert.That(modalType.GetProperty("CurrentViewerKey").GetValue(modal),
+        Is.Null);
+}
+```
+
+- [ ] **Step 2: Run the assembly and verify RED**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: the new cases fail because authoritative interaction gating currently disables the viewer Cancel button. Unity Licensing Client failures are an environment blocker, not RED evidence; report them exactly and continue only because the controller has recorded the user's instruction to proceed.
+
+- [ ] **Step 3: Decouple viewer dismissal from authoritative input gating**
+
+In `SetAuthoritativeInteractionEnabled`, retain server gating for Confirm and card options, but replace the Cancel assignment with:
+
+```csharp
+if (cancelButton != null)
+{
+    cancelButton.interactable = CurrentViewerKey != null ||
+        enabled && authoritativeRequest.AllowCancel;
+}
+```
+
+Ordinary authoritative effect requests retain `CurrentViewerKey == null`, so mandatory effect selections remain unchanged.
+
+- [ ] **Step 4: Run the complete affected assembly and verify GREEN**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected: exit `0`. If Unity licensing blocks execution, report the test as blocked and do not call it passing.
+
+- [ ] **Step 5: Commit the shared modal fix**
+
+```powershell
+git add -- 'Assets/Script/Battle/UA/UACardSelectionModalUI.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git commit -m "fix: keep shared viewers dismissible"
+```

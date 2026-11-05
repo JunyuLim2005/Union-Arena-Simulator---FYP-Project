@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.1523086">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="539" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.152309" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1348" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.117063" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="7384" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1349" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.087948" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1350" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.081974" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1351" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.076785" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1352" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="251" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.073147" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1135" name="CardContentBootstrapperTests" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.031037" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1136" name="StorageInitializationFailureIsReported" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests.StorageInitializationFailureIsReported" methodname="StorageInitializationFailureIsReported" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapperTests" runstate="Runnable" seed="573593349" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.017517" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1284" name="CardContentStorageInitializerTests" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.033013" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1286" name="CacheFailureNamesPortablePathWithoutFallback" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.CacheFailureNamesPortablePathWithoutFallback" methodname="CacheFailureNamesPortablePathWithoutFallback" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" seed="892354021" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.016775" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1289" name="NonPortableStorageCreatesRootWithoutSelectingCache" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.NonPortableStorageCreatesRootWithoutSelectingCache" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.008422" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1287" name="NonPortableStorageCreatesRootWithoutSelectingCache(WindowsEditor)" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.NonPortableStorageCreatesRootWithoutSelectingCache(WindowsEditor)" methodname="NonPortableStorageCreatesRootWithoutSelectingCache" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" seed="1487494735" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.003966" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1288" name="NonPortableStorageCreatesRootWithoutSelectingCache(Android)" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.NonPortableStorageCreatesRootWithoutSelectingCache(Android)" methodname="NonPortableStorageCreatesRootWithoutSelectingCache" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" seed="214587854" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.003393" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1290" name="StorageRootPath_preserves_the_injected_cards_directory" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.StorageRootPath_preserves_the_injected_cards_directory" methodname="StorageRootPath_preserves_the_injected_cards_directory" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" seed="368081110" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.000636" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1285" name="WindowsStorageCreatesAndSelectsExactCache" fullname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests.WindowsStorageCreatesAndSelectsExactCache" methodname="WindowsStorageCreatesAndSelectsExactCache" classname="FYP.CardContent.Tests.EditMode.CardContentStorageInitializerTests" runstate="Runnable" seed="1579604431" result="Passed" start-time="2026-08-25 18:04:12Z" end-time="2026-08-25 18:04:12Z" duration="0.004683" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

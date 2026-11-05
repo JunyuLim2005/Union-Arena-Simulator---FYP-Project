@@ -1,0 +1,181 @@
+### Task 3: `UAOnlineSession` 状态机、超时与清理
+
+**Files:**
+- Create: `Assets/Script/Network/Online/UAOnlineSession.cs`
+- Create: `Assets/Tests/PlayMode/UAOnlineSessionTests.cs`
+
+**Interfaces:**
+- Consumes: Tasks 1–2 的平台与房间接口、`EvaRedDeckDefinition`。
+- Produces: 初始化、刷新、建立、加入、重连、离开、状态/房间/错误事件。
+
+**Controller resolution（Unity 资产完整性）：**
+- 两个新建 `.cs` 必须连同 Unity 自动生成的对应 `.meta` 一并追踪，以稳定 GUID；仅授权这两份 `.meta`，不得提交其他生成文件。
+
+**Controller resolution（计划中的跨任务职责）：**
+- “列表每 5 秒自动刷新”的排程明确由 Task 6 `UAOnlineLobbyUI.Update()` 负责：仅在 Browsing、未编辑名称、距上次至少 5 秒且无 refresh 时调用本任务的 `RefreshRoomsAsync()`；Task 3 只提供 `RefreshInterval` 与非排队 refresh gate，不在 session 内另建计时器。
+- Task 5 runtime owner 明确规定返回主菜单／销毁组合前必须先 `await LeaveAsync()` 再载入场景及 `Dispose()`；同步 `IDisposable.Dispose()` 只负责本地事件和 bridge 释放，不以阻塞或 fire-and-forget 方式替代平台的异步 Leave。后续 owner 测试必须验证该调用顺序。
+
+- [ ] **Step 1: 用内存平台写失败测试**
+
+测试 fake 必须记录调用、可用 `TaskCompletionSource` 暂停，并让 `LeaveAsync` 清除 active membership：
+
+```csharp
+[Test]
+public async Task InitializeAndRefreshExposeOnlyCompatibleJoinableRooms()
+{
+    var platform = new FakeOnlinePlatform();
+    platform.Rooms.Add(CompatibleWaitingRoom("new", createdSeconds: 2));
+    platform.Rooms.Add(CompatibleFullRoom("full"));
+    platform.Rooms.Add(IncompatibleRoom("old"));
+    using var online = CreateOnlineSession(platform);
+    await online.InitializeAsync("玩家-1234");
+    await online.RefreshRoomsAsync();
+    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+    Assert.That(online.Rooms.Select(room => room.Id),
+        Is.EqualTo(new[] { "new" }));
+}
+
+[Test]
+public async Task CreateAttachesHostWithoutCallingLanStart()
+{
+    var platform = new FakeOnlinePlatform();
+    var room = new FakeBootstrapSession();
+    using var online = CreateOnlineSession(platform, _ => room);
+    await online.InitializeAsync("Host");
+    await online.CreateRoomAsync("EVA Room", ValidDeck());
+    Assert.That(room.AttachHostCalls, Is.EqualTo(1));
+    Assert.That(room.StartHostCalls, Is.Zero);
+}
+
+[Test]
+public async Task JoinRevalidatesAndCleansPartialMembershipOnAttachFailure()
+{
+    var platform = new FakeOnlinePlatform();
+    platform.Rooms.Add(CompatibleWaitingRoom("room"));
+    var room = new FakeBootstrapSession { AttachClientResult = false };
+    using var online = CreateOnlineSession(platform, _ => room);
+    await online.InitializeAsync("Client");
+    Assert.ThrowsAsync<UAOnlineException>(() =>
+        online.JoinRoomAsync("room", ValidDeck()));
+    Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+}
+
+[Test]
+public async Task MembershipOperationsSerializeAndLeaveIsIdempotent()
+{
+    var platform = new FakeOnlinePlatform { PauseCreate = true };
+    using var online = CreateOnlineSession(platform);
+    await online.InitializeAsync("Host");
+    Task create = online.CreateRoomAsync("Room", ValidDeck());
+    Assert.ThrowsAsync<InvalidOperationException>(() =>
+        online.JoinRoomAsync("other", ValidDeck()));
+    platform.ReleaseCreate();
+    await create;
+    await Task.WhenAll(online.LeaveAsync(), online.LeaveAsync());
+    Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+}
+
+[Test]
+public void TimedOutCreateCleansMembershipAndReturnsToBrowsing()
+{
+    var platform = new FakeOnlinePlatform { NeverCompleteCreate = true };
+    using var online = CreateOnlineSession(platform,
+        operationTimeout: TimeSpan.FromMilliseconds(20));
+    Assert.ThrowsAsync<UAOnlineException>(async () =>
+    {
+        await online.InitializeAsync("Host");
+        await online.CreateRoomAsync("Room", ValidDeck());
+    });
+    Assert.That(platform.LeaveCalls, Is.EqualTo(1));
+    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+}
+```
+
+- [ ] **Step 2: 运行 RED**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: 编译失败，包含 `UAOnlineSession` 不存在。
+
+- [ ] **Step 3: 实作固定公开表面与单一操作闸门**
+
+```csharp
+public sealed class UAOnlineSession : IDisposable
+{
+    public const string EnvironmentName = "development";
+    public static readonly TimeSpan MembershipTimeout =
+        TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+
+    public UAOnlineSession(IUAOnlinePlatform platform,
+        UAOnlineCompatibility compatibility,
+        Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory);
+    internal UAOnlineSession(IUAOnlinePlatform platform,
+        UAOnlineCompatibility compatibility,
+        Func<EvaRedDeckDefinition, IUANetworkBootstrapSession> roomFactory,
+        TimeSpan membershipTimeout, TimeSpan leaveTimeout);
+
+    public UAOnlineSessionState State { get; }
+    public IReadOnlyList<UAOnlineRoomInfo> Rooms { get; }
+    public IReadOnlyList<string> PlayerNames { get; }
+    public IUANetworkBootstrapSession RoomSession { get; }
+    public string DisplayName { get; }
+    public event Action<UAOnlineSessionState> StateChanged;
+    public event Action<IReadOnlyList<UAOnlineRoomInfo>> RoomsChanged;
+    public event Action<IReadOnlyList<string>> PlayerNamesChanged;
+    public event Action<UAOnlineErrorCode, string> ErrorRaised;
+    public Task InitializeAsync(string displayName,
+        CancellationToken token = default);
+    public Task RefreshRoomsAsync(CancellationToken token = default);
+    public Task CreateRoomAsync(string roomName, EvaRedDeckDefinition deck,
+        CancellationToken token = default);
+    public Task JoinRoomAsync(string roomId, EvaRedDeckDefinition deck,
+        CancellationToken token = default);
+    public Task ReconnectAsync(CancellationToken token = default);
+    public Task LeaveAsync(CancellationToken token = default);
+    public bool TryBeginReconnect();
+    public void Dispose();
+}
+```
+
+用一个 `SemaphoreSlim(1,1)` 串行成员操作。Refresh 在闸门忙碌或不是 Browsing 时直接返回，不排队打断建立/加入。timeout 一律使用 linked token + `CancelAfter`，映射为稳定中文 `UAOnlineException`。
+
+- [ ] **Step 4: 实作进入房间、阶段同步与幂等清理**
+
+建立/加入共用流程：验证输入 → platform create/join → Client 再执行 `membership.Room.CanJoin(compatibility)` → 建立 room bridge → attach → 订阅 phase → InRoom。失败执行：
+
+```csharp
+private async Task CleanupAsync(CancellationToken token)
+{
+    IUANetworkBootstrapSession room = roomSession;
+    roomSession = null;
+    if (room != null)
+    {
+        room.PhaseChanged -= HandleRoomPhaseChanged;
+        room.Dispose();
+    }
+    if (platform.HasActiveSession)
+        await platform.LeaveAsync(token);
+    activeRoomId = null;
+}
+```
+
+Host phase 映射：WaitingForPlayer→`(WaitingForPlayer,false)`；ValidatingDecks→`(ValidatingDecks,true)`；WaitingForReady→`(WaitingForReady,true)`；InMatch→`(InMatch,true)`。Client 不更新公开属性。重复 Leave 共用同一 Task。
+
+订阅 `platform.ActivePlayerNamesChanged` 并复制成只读 `PlayerNames`；离开时清空。稳定中文错误映射固定为：InitializationFailed→“无法初始化线上服务”、SignInFailed→“匿名登入失败”、QueryFailed→“无法取得房间列表”、RoomClosed→“房间已经关闭”、RoomFull→“房间已经满员”、IncompatibleVersion→“游戏或卡牌资料版本不相容”、RelayFailed→“无法建立 Relay”、ConnectionFailed→“无法连接房主”、Timeout→“连接超时”、HostLeft→“房主已断线，对局已结束”、ServiceUnavailable→“线上服务暂时不可用”、InvalidInput→“名称或牌组无效”。
+
+- [ ] **Step 5: 运行 GREEN**
+
+Run: Task 2 Step 2 的命令。
+
+Expected: `UAOnlineSessionTests` 与全部 Networking PlayMode tests PASS。
+
+- [ ] **Step 6: 提交**
+
+```powershell
+git add -- 'Assets/Script/Network/Online/UAOnlineSession.cs' 'Assets/Tests/PlayMode/UAOnlineSessionTests.cs'
+git commit -m "feat: add online session lifecycle"
+```
+

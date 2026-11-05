@@ -1,0 +1,24 @@
+### Task 3: Final verification and cleanup
+
+**Files:**
+- Verify only the files modified in Tasks 1 and 2.
+
+**Interfaces:**
+- Consumes: the unchanged outline and modal public APIs.
+- Produces: a clean task diff with focused regression coverage and no debug residue.
+
+- [ ] **Step 1: Run affected assembly verification**
+
+Run the Networking PlayMode command once more from `C:\Users\Inori\Unity\FYP`. Never substitute a run from `C:\Users\Inori`, where the relative script path does not exist.
+
+- [ ] **Step 2: Check only task changes**
+
+Run:
+
+```powershell
+rg -n "DEBUG-" 'Assets/Script/Network/Presentation/UAActionableCardOutline.cs' 'Assets/Script/Battle/UA/UACardSelectionModalUI.cs' 'Assets/Tests/PlayMode/UABattlePresenterTests.cs'
+git diff --check
+git status --short
+```
+
+Expected: no debug markers or whitespace errors. Preserve and exclude the existing `NotoSansJP-VariableFont_wght SDF.asset` and Addressables `link.xml` changes.

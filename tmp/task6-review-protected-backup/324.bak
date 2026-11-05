@@ -1,0 +1,1076 @@
+# Review package: 5a2f070b..9d8e5434
+
+## Commits
+9d8e5434 feat: resume interrupted card bundle downloads
+
+## Files changed
+ .../Backend/AddressablesCardContentBackend.cs      |  94 ++-------
+ .../Runtime/Backend/ResumableBundleDownload.cs     | 179 +++++++++++++++++
+ .../Backend/ResumableBundleDownload.cs.meta        |   2 +
+ .../EditMode/CardContentBackendReviewTests.cs      |   5 +-
+ .../Tests/EditMode/ResumableBundleDownloadTests.cs | 218 +++++++++++++++++++++
+ .../EditMode/ResumableBundleDownloadTests.cs.meta  |   2 +
+ .../AddressablesCardContentBackendTests.cs         | 158 ++++++++++++++-
+ 7 files changed, 575 insertions(+), 83 deletions(-)
+
+## Diff
+diff --git a/Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs b/Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs
+index ee131cd7..12915c79 100644
+--- a/Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs
++++ b/Assets/CardContent/Runtime/Backend/AddressablesCardContentBackend.cs
+@@ -1,14 +1,13 @@
+ using System;
+ using System.Collections.Generic;
+ using System.IO;
+-using System.Security.Cryptography;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using UnityEngine;
+ using UnityEngine.AddressableAssets;
+ using UnityEngine.AddressableAssets.ResourceLocators;
+ using UnityEngine.Networking;
+ using UnityEngine.ResourceManagement.AsyncOperations;
+ 
+ namespace FYP.CardContent
+ {
+@@ -167,73 +166,78 @@ namespace FYP.CardContent
+             }
+ 
+             var cacheKey = new CachedAssetBundle(record.Name, hash);
+             if (Caching.IsVersionCached(cacheKey))
+             {
+                 Report(progress, record.SizeBytes, record.SizeBytes);
+                 return CardContentBackendResult.Success();
+             }
+ 
+             string temporaryPath = null;
++            bool ownsPart = false;
++            bool registeredInCache = false;
+             CardContentBackendResult result = null;
+             try
+             {
+                 lock (stagingGate)
+                 {
+                     stagingFileSystem.EnsureDirectory(stagingRoot);
+                     stagingFileSystem.SweepStaleTemporaryFiles(stagingRoot, path => activeTemporaryPaths.Contains(path));
+-                    temporaryPath = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N") + ".tmp");
+-                    activeTemporaryPaths.Add(temporaryPath);
++                    temporaryPath = Path.Combine(stagingRoot, record.Name + "." + record.Sha256 + ".part");
++                    if (!activeTemporaryPaths.Add(temporaryPath))
++                        throw new StageFailureException(CardContentBackendStatus.CacheFailure, "This bundle is already being staged.");
++                    ownsPart = true;
+                 }
+ 
+-                await DownloadToFileAsync(record, temporaryPath, progress, cancellationToken);
+-                ValidateDownloadedFile(record, temporaryPath);
++                temporaryPath = await new ResumableBundleDownload().DownloadAsync(record, stagingRoot, progress, cancellationToken);
+                 await ImportIntoCacheAsync(temporaryPath, cacheKey, cancellationToken);
+                 if (!Caching.IsVersionCached(cacheKey))
+                 {
+                     throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity did not register the staged AssetBundle in its cache.");
+                 }
+ 
++                registeredInCache = true;
+                 Report(progress, record.SizeBytes, record.SizeBytes);
+                 result = CardContentBackendResult.Success();
+             }
++            catch (BundleDownloadException exception)
++            {
++                result = CardContentBackendResult.Failure(exception.Status, exception.Message, exception);
++            }
+             catch (StageFailureException exception)
+             {
+                 result = CardContentBackendResult.Failure(exception.Status, exception.Message, exception.InnerException);
+             }
+             catch (OperationCanceledException exception)
+             {
+                 result = CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Bundle staging was cancelled.", exception);
+             }
+             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+             {
+                 result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, exception.Message, exception);
+             }
+             catch (Exception exception)
+             {
+                 result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, exception.Message, exception);
+             }
+             finally
+             {
+-                if (temporaryPath != null)
++                if (ownsPart)
+                 {
+                     lock (stagingGate)
+                     {
++                        Exception cleanupError = registeredInCache ? stagingFileSystem.TryDeleteFile(temporaryPath) : null;
++                        if (cleanupError != null)
++                            result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
+                         activeTemporaryPaths.Remove(temporaryPath);
+                     }
+                 }
+-
+-                Exception cleanupError = temporaryPath == null ? null : stagingFileSystem.TryDeleteFile(temporaryPath);
+-                if (cleanupError != null)
+-                {
+-                    result = CardContentBackendResult.Failure(CardContentBackendStatus.CacheFailure, "Could not remove the bundle staging file.", cleanupError);
+-                }
+             }
+ 
+             return result;
+         }
+ 
+         public async Task<CardContentBackendResult> ActivateCatalogAsync(CardContentManifest manifest, CancellationToken cancellationToken)
+         {
+             ThrowIfDisposed();
+             if (manifest == null)
+             {
+@@ -361,86 +365,20 @@ namespace FYP.CardContent
+                 RejectCandidate(candidate, CaptureCandidate(candidate));
+                 return CardContentBackendResult.Failure(CardContentBackendStatus.Cancelled, "Catalog load was cancelled.", exception);
+             }
+             catch (Exception exception)
+             {
+                 RejectCandidate(candidate, CaptureCandidate(candidate));
+                 return CardContentBackendResult.Failure(CardContentBackendStatus.CatalogFailure, exception.Message, exception);
+             }
+         }
+ 
+-        private async Task DownloadToFileAsync(
+-            CardBundleRecord record,
+-            string path,
+-            IProgress<CardDownloadProgress> progress,
+-            CancellationToken cancellationToken)
+-        {
+-            var request = new UnityWebRequest(record.Url, UnityWebRequest.kHttpVerbGET);
+-            try
+-            {
+-                request.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
+-            }
+-            catch
+-            {
+-                request.Dispose();
+-                throw;
+-            }
+-
+-            Report(progress, 0, record.SizeBytes);
+-            Task<UnityWebRequestResponse> requestTask = UnityWebRequestTask.SendAsync(
+-                request,
+-                cancellationToken,
+-                completed => new UnityWebRequestResponse(completed.result, completed.responseCode, completed.error, null, completed.downloadedBytes));
+-            long lastReported = 0;
+-            while (!requestTask.IsCompleted)
+-            {
+-                long downloaded = request.downloadedBytes > long.MaxValue ? long.MaxValue : (long)request.downloadedBytes;
+-                if (downloaded > lastReported)
+-                {
+-                    lastReported = downloaded;
+-                    Report(progress, downloaded, record.SizeBytes);
+-                }
+-
+-                await Awaitable.NextFrameAsync();
+-            }
+-
+-            UnityWebRequestResponse response = await requestTask;
+-            if (response.Result != UnityWebRequest.Result.Success)
+-            {
+-                throw new StageFailureException(CardContentBackendStatus.NetworkFailure, response.ErrorMessage);
+-            }
+-
+-            long finalBytes = response.DownloadedBytes > long.MaxValue ? long.MaxValue : (long)response.DownloadedBytes;
+-            Report(progress, Math.Max(lastReported, finalBytes), record.SizeBytes);
+-        }
+-
+-        private static void ValidateDownloadedFile(CardBundleRecord record, string path)
+-        {
+-            var info = new FileInfo(path);
+-            if (!info.Exists || info.Length != record.SizeBytes)
+-            {
+-                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle size does not match the manifest.");
+-            }
+-
+-            string actualSha;
+-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan))
+-            using (SHA256 sha = SHA256.Create())
+-            {
+-                actualSha = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty).ToLowerInvariant();
+-            }
+-
+-            if (!string.Equals(actualSha, record.Sha256, StringComparison.OrdinalIgnoreCase))
+-            {
+-                throw new StageFailureException(CardContentBackendStatus.IntegrityFailure, "Downloaded bundle SHA-256 does not match the manifest.");
+-            }
+-        }
+-
+         private static async Task ImportIntoCacheAsync(string path, CachedAssetBundle cacheKey, CancellationToken cancellationToken)
+         {
+             string fileUri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+             UnityWebRequest request = UnityWebRequestAssetBundle.GetAssetBundle(fileUri, cacheKey, 0);
+             await UnityWebRequestTask.SendAsync(request, cancellationToken, completed =>
+             {
+                 if (completed.result != UnityWebRequest.Result.Success)
+                 {
+                     throw new StageFailureException(CardContentBackendStatus.CacheFailure, completed.error);
+                 }
+diff --git a/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs b/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs
+new file mode 100644
+index 00000000..eaa26577
+--- /dev/null
++++ b/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs
+@@ -0,0 +1,179 @@
++using System;
++using System.Globalization;
++using System.IO;
++using System.Security.Cryptography;
++using System.Text.RegularExpressions;
++using System.Threading;
++using System.Threading.Tasks;
++using UnityEngine;
++using UnityEngine.Networking;
++
++namespace FYP.CardContent
++{
++    internal delegate Task<BundleRangeResponse> BundleRangeRequest(
++        string url, string destination, long offset, IProgress<long> progress, CancellationToken cancellationToken);
++
++    internal sealed class BundleRangeResponse
++    {
++        internal long StatusCode;
++        internal string ContentRange;
++        internal string Error;
++        internal bool Cancelled;
++    }
++
++    internal sealed class BundleDownloadException : Exception
++    {
++        internal BundleDownloadException(CardContentBackendStatus status, string message) : base(message) { Status = status; }
++        internal CardContentBackendStatus Status { get; }
++    }
++
++    internal sealed class ResumableBundleDownload
++    {
++        private readonly BundleRangeRequest request;
++
++        internal ResumableBundleDownload(BundleRangeRequest request = null)
++        {
++            this.request = request ?? RequestAsync;
++        }
++
++        internal async Task<string> DownloadAsync(CardBundleRecord record, string stagingRoot,
++            IProgress<CardDownloadProgress> progress, CancellationToken cancellationToken)
++        {
++            string fullRoot = Path.GetFullPath(stagingRoot);
++            string partName = record.Name + "." + record.Sha256 + ".part";
++            string path = Path.GetFullPath(Path.Combine(fullRoot, partName));
++            if (!string.Equals(Path.GetFileName(partName), partName, StringComparison.Ordinal) ||
++                !string.Equals(Path.GetDirectoryName(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
++                fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.Ordinal))
++                throw new BundleDownloadException(CardContentBackendStatus.IntegrityFailure, "The bundle part path must stay directly inside its staging root.");
++            Directory.CreateDirectory(fullRoot);
++            while (true)
++            {
++                cancellationToken.ThrowIfCancellationRequested();
++                long originalLength = File.Exists(path) ? new FileInfo(path).Length : 0;
++                progress?.Report(new CardDownloadProgress(originalLength, record.SizeBytes));
++                if (originalLength > record.SizeBytes)
++                    FailIntegrity(path, "Staged bundle exceeds the manifest size.");
++                if (File.Exists(path) && originalLength == record.SizeBytes)
++                {
++                    Validate(record, path);
++                    return path;
++                }
++
++                BundleRangeResponse response;
++                try
++                {
++                    response = await request(record.Url, path, originalLength,
++                        new ByteProgress(value => progress?.Report(new CardDownloadProgress(value, record.SizeBytes))), cancellationToken);
++                }
++                catch
++                {
++                    Truncate(path, originalLength);
++                    throw;
++                }
++
++                bool validRange = response.StatusCode == 206 && ValidRange(response.ContentRange, originalLength, record.SizeBytes, path);
++                if (response.Cancelled || cancellationToken.IsCancellationRequested || !string.IsNullOrEmpty(response.Error) ||
++                    (response.StatusCode != 200 && response.StatusCode != 206))
++                {
++                    if (!validRange) Truncate(path, originalLength);
++                    if (response.Cancelled || cancellationToken.IsCancellationRequested)
++                        throw new OperationCanceledException(cancellationToken);
++                    throw new BundleDownloadException(CardContentBackendStatus.NetworkFailure,
++                        "HTTP " + response.StatusCode + ": " + response.Error);
++                }
++
++                if (originalLength > 0 && response.StatusCode == 200)
++                {
++                    File.Delete(path);
++                    continue; // A server ignoring Range gets exactly one retry, now at offset zero.
++                }
++                if (response.StatusCode == 206 && !validRange)
++                    FailIntegrity(path, "The bundle Content-Range does not match the requested range.");
++
++                Validate(record, path);
++                progress?.Report(new CardDownloadProgress(record.SizeBytes, record.SizeBytes));
++                return path;
++            }
++        }
++
++        private static bool ValidRange(string contentRange, long offset, long size, string path)
++        {
++            Match match = Regex.Match(contentRange ?? "", @"\Abytes ([0-9]+)-([0-9]+)/([0-9]+)\z", RegexOptions.CultureInvariant);
++            long start, end, total;
++            if (!match.Success || !long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out start) ||
++                !long.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out end) ||
++                !long.TryParse(match.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out total))
++                return false;
++            long length = File.Exists(path) ? new FileInfo(path).Length : 0;
++            return start == offset && total == size && end >= start && end < total && length >= offset && length <= end + 1;
++        }
++
++        private static void Validate(CardBundleRecord record, string path)
++        {
++            if (!File.Exists(path) || new FileInfo(path).Length != record.SizeBytes)
++                FailIntegrity(path, "Downloaded bundle size does not match the manifest.");
++            string actual;
++            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan))
++            using (SHA256 sha = SHA256.Create())
++                actual = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
++            if (!string.Equals(actual, record.Sha256, StringComparison.OrdinalIgnoreCase))
++                FailIntegrity(path, "Downloaded bundle SHA-256 does not match the manifest.");
++        }
++
++        private static void FailIntegrity(string path, string message)
++        {
++            File.Delete(path);
++            throw new BundleDownloadException(CardContentBackendStatus.IntegrityFailure, message);
++        }
++
++        private static void Truncate(string path, long length)
++        {
++            if (File.Exists(path))
++                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write)) stream.SetLength(length);
++        }
++
++        private static async Task<BundleRangeResponse> RequestAsync(string url, string destination, long offset,
++            IProgress<long> progress, CancellationToken cancellationToken)
++        {
++            using (var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET))
++            {
++                var response = new BundleRangeResponse();
++                try
++                {
++                    cancellationToken.ThrowIfCancellationRequested();
++                    if (offset > 0) request.SetRequestHeader("Range", "bytes=" + offset + "-");
++                    request.downloadHandler = new DownloadHandlerFile(destination, offset > 0) { removeFileOnAbort = false };
++                    UnityWebRequestAsyncOperation operation = request.SendWebRequest();
++                    bool aborted = false;
++                    while (!operation.isDone)
++                    {
++                        if (!aborted && cancellationToken.IsCancellationRequested)
++                        {
++                            request.Abort();
++                            aborted = true;
++                        }
++                        progress.Report(offset + (long)request.downloadedBytes);
++                        await Awaitable.NextFrameAsync();
++                    }
++                    progress.Report(offset + (long)request.downloadedBytes);
++                    if (request.result != UnityWebRequest.Result.Success) response.Error = request.error;
++                }
++                catch (OperationCanceledException) { response.Cancelled = true; }
++                catch (Exception exception) { response.Error = exception.Message; }
++                // Capture while the native request still exists, also after Abort or a transport failure.
++                response.StatusCode = request.responseCode;
++                response.ContentRange = request.GetResponseHeader("Content-Range");
++                response.Cancelled |= cancellationToken.IsCancellationRequested;
++                return response;
++            }
++        }
++
++        private sealed class ByteProgress : IProgress<long>
++        {
++            private readonly Action<long> report;
++            internal ByteProgress(Action<long> report) { this.report = report; }
++            public void Report(long value) { report(value); }
++        }
++    }
++}
+diff --git a/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs.meta b/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs.meta
+new file mode 100644
+index 00000000..5c338a62
+--- /dev/null
++++ b/Assets/CardContent/Runtime/Backend/ResumableBundleDownload.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 32fae12610f34dd2be6d334216d874bd
+diff --git a/Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs b/Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs
+index 5da7fb37..840a47d0 100644
+--- a/Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs
++++ b/Assets/CardContent/Tests/EditMode/CardContentBackendReviewTests.cs
+@@ -75,36 +75,39 @@ namespace FYP.CardContent.Tests.EditMode
+             var files = new ThrowingStagingFileSystem();
+             var backend = new AddressablesCardContentBackend("C:/tmp/card-content-review", RuntimePlatform.WindowsPlayer, new DeferredCatalogLoader(), files);
+ 
+             CardContentBackendResult result = await backend.StageBundleAsync(Bundle("directory-failure"), null, CancellationToken.None);
+ 
+             Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.CacheFailure));
+             Assert.That(files.SweepCalled, Is.False);
+         }
+ 
+         [Test]
+-        public void StagingFileSystem_next_sweep_removes_stale_temp_without_deleting_an_active_temp()
++        public void StagingFileSystem_next_sweep_removes_stale_temp_without_deleting_active_temp_or_resumable_part()
+         {
+             string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "card-content-review-" + Guid.NewGuid().ToString("N"));
+             string stale = System.IO.Path.Combine(root, "stale.tmp");
+             string active = System.IO.Path.Combine(root, "active.tmp");
++            string part = System.IO.Path.Combine(root, "bundle.sha.part");
+             var files = new CardContentStagingFileSystem();
+             try
+             {
+                 files.EnsureDirectory(root);
+                 System.IO.File.WriteAllText(stale, "stale");
+                 System.IO.File.WriteAllText(active, "active");
++                System.IO.File.WriteAllText(part, "prefix");
+ 
+                 files.SweepStaleTemporaryFiles(root, path => string.Equals(path, active, StringComparison.OrdinalIgnoreCase));
+ 
+                 Assert.That(System.IO.File.Exists(stale), Is.False);
+                 Assert.That(System.IO.File.Exists(active), Is.True);
++                Assert.That(System.IO.File.ReadAllText(part), Is.EqualTo("prefix"));
+             }
+             finally
+             {
+                 if (System.IO.Directory.Exists(root))
+                 {
+                     System.IO.Directory.Delete(root, true);
+                 }
+             }
+         }
+ 
+diff --git a/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs b/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs
+new file mode 100644
+index 00000000..845d5ab4
+--- /dev/null
++++ b/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs
+@@ -0,0 +1,218 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Security.Cryptography;
++using System.Threading;
++using System.Threading.Tasks;
++using NUnit.Framework;
++
++namespace FYP.CardContent.Tests.EditMode
++{
++    public sealed class ResumableBundleDownloadTests
++    {
++        private readonly byte[] bytes = { 0, 1, 2, 3, 4, 5, 6, 7 };
++        private string root;
++        private CardBundleRecord record;
++        private string Part => Path.Combine(root, record.Name + "." + record.Sha256 + ".part");
++
++        [SetUp]
++        public void SetUp()
++        {
++            root = Path.Combine(Path.GetTempPath(), "card-resume-" + Guid.NewGuid().ToString("N"));
++            Directory.CreateDirectory(root);
++            using (SHA256 sha = SHA256.Create())
++                record = new CardBundleRecord
++                {
++                    Name = "cards.bundle", Url = "https://cdn.example.com/cards.bundle",
++                    SizeBytes = bytes.Length,
++                    Sha256 = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant()
++                };
++        }
++
++        [TearDown]
++        public void TearDown() { Directory.Delete(root, true); }
++
++        [Test]
++        public async Task No_part_requests_offset_zero_and_returns_validated_part()
++        {
++            BundleRangeRequest request = (url, path, offset, progress, token) =>
++            {
++                Assert.That(url, Is.EqualTo(record.Url));
++                Assert.That(path, Is.EqualTo(Part));
++                Assert.That(offset, Is.Zero);
++                File.WriteAllBytes(path, bytes);
++                progress.Report(bytes.Length);
++                return Task.FromResult(new BundleRangeResponse { StatusCode = 200 });
++            };
++            Assert.That(await Download(request), Is.EqualTo(Part));
++            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes));
++        }
++
++        [TestCase("../escaped", null)]
++        [TestCase(null, "/../../escaped")]
++        [TestCase("sub/../cards.bundle", null)]
++        public void Part_path_must_be_a_direct_file_in_staging_root(string unsafeName, string unsafeSha)
++        {
++            if (unsafeName != null) record.Name = unsafeName;
++            if (unsafeSha != null) record.Sha256 = unsafeSha;
++            string staging = Path.Combine(root, "staging");
++            BundleRangeRequest request = (url, path, offset, progress, token) =>
++                throw new AssertionException("An unsafe part path reached the transport: " + path);
++
++            BundleDownloadException exception = Assert.ThrowsAsync<BundleDownloadException>(async () =>
++                await new ResumableBundleDownload(request).DownloadAsync(record, staging, null, CancellationToken.None));
++
++            Assert.That(exception.Status, Is.EqualTo(CardContentBackendStatus.IntegrityFailure));
++            Assert.That(Directory.GetFiles(root, "*", SearchOption.AllDirectories), Is.Empty);
++        }
++
++        [Test]
++        public async Task Valid_prefix_requests_its_length_and_appends_matching_206()
++        {
++            Prefix(3);
++            Assert.That(await Download(Appending(3, 206, "bytes 3-7/8", bytes.Skip(3).ToArray())), Is.EqualTo(Part));
++            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes));
++        }
++
++        [Test]
++        public async Task Range_200_discards_contaminated_part_and_retries_once_at_zero()
++        {
++            Prefix(3);
++            var offsets = new List<long>();
++            BundleRangeRequest request = (url, path, offset, progress, token) =>
++            {
++                offsets.Add(offset);
++                if (offset > 0) Append(path, bytes);
++                else
++                {
++                    Assert.That(File.Exists(path), Is.False);
++                    File.WriteAllBytes(path, bytes);
++                }
++                return Task.FromResult(new BundleRangeResponse { StatusCode = 200 });
++            };
++            await Download(request);
++            Assert.That(offsets, Is.EqualTo(new long[] { 3, 0 }));
++            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes));
++        }
++
++        [Test]
++        public async Task Complete_valid_part_avoids_request()
++        {
++            Prefix(bytes.Length);
++            await Download((url, path, offset, progress, token) => throw new AssertionException("Unexpected request"));
++        }
++
++        [TestCase(true)]
++        [TestCase(false)]
++        public void Interrupted_valid_206_retains_received_prefix(bool cancelled)
++        {
++            Prefix(3);
++            BundleRangeRequest request = Appending(3, 206, "bytes 3-7/8", new byte[] { 3, 4 }, cancelled, "connection closed");
++            if (cancelled) Assert.CatchAsync<OperationCanceledException>(async () => await Download(request));
++            else Assert.ThrowsAsync<BundleDownloadException>(async () => await Download(request));
++            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes.Take(5)));
++        }
++
++        [TestCase(0, true)]
++        [TestCase(0, false)]
++        [TestCase(3, true)]
++        [TestCase(3, false)]
++        public void Interrupted_response_without_valid_206_truncates_to_original_length(int originalLength, bool cancelled)
++        {
++            Prefix(originalLength);
++            BundleRangeRequest request = Appending(originalLength, 200, null, new byte[] { 9, 9 }, cancelled, "connection closed");
++            if (cancelled) Assert.CatchAsync<OperationCanceledException>(async () => await Download(request));
++            else Assert.ThrowsAsync<BundleDownloadException>(async () => await Download(request));
++            Assert.That(File.ReadAllBytes(Part), Is.EqualTo(bytes.Take(originalLength)));
++        }
++
++        [TestCase(null)]
++        [TestCase("bytes 2-7/8")]
++        [TestCase("bytes 3-7/9")]
++        [TestCase("bytes 3-8/8")]
++        [TestCase("bytes 3-2/8")]
++        [TestCase("bytes 3-7/*")]
++        [TestCase("bytes 3-7/8garbage")]
++        public void Invalid_content_range_deletes_contaminated_part(string range)
++        {
++            Prefix(3);
++            BundleDownloadException exception = Assert.ThrowsAsync<BundleDownloadException>(async () =>
++                await Download(Appending(3, 206, range, bytes.Skip(3).ToArray())));
++            Assert.That(exception.Status, Is.EqualTo(CardContentBackendStatus.IntegrityFailure));
++            Assert.That(File.Exists(Part), Is.False);
++        }
++
++        [Test]
++        public void Oversized_existing_part_is_deleted_without_request()
++        {
++            File.WriteAllBytes(Part, bytes.Concat(new byte[] { 8 }).ToArray());
++            BundleDownloadException exception = Assert.ThrowsAsync<BundleDownloadException>(async () =>
++                await Download((url, path, offset, progress, token) => throw new AssertionException("Unexpected request")));
++            Assert.That(exception.Status, Is.EqualTo(CardContentBackendStatus.IntegrityFailure));
++            Assert.That(File.Exists(Part), Is.False);
++        }
++
++        [TestCase(false)]
++        [TestCase(true)]
++        public void Wrong_final_size_or_hash_deletes_part(bool wrongHash)
++        {
++            byte[] response = wrongHash ? new byte[bytes.Length] : bytes.Take(7).ToArray();
++            BundleDownloadException exception = Assert.ThrowsAsync<BundleDownloadException>(async () =>
++                await Download(Appending(0, 200, null, response)));
++            Assert.That(exception.Status, Is.EqualTo(CardContentBackendStatus.IntegrityFailure));
++            Assert.That(File.Exists(Part), Is.False);
++        }
++
++        [Test]
++        public void Complete_part_with_wrong_hash_is_deleted_without_request()
++        {
++            File.WriteAllBytes(Part, new byte[bytes.Length]);
++            Assert.ThrowsAsync<BundleDownloadException>(async () =>
++                await Download((url, path, offset, progress, token) => throw new AssertionException("Unexpected request")));
++            Assert.That(File.Exists(Part), Is.False);
++        }
++
++        [Test]
++        public async Task First_progress_is_existing_length_and_final_progress_is_full_size()
++        {
++            Prefix(3);
++            var progress = new Recorder();
++            await new ResumableBundleDownload(Appending(3, 206, "bytes 3-7/8", bytes.Skip(3).ToArray()))
++                .DownloadAsync(record, root, progress, CancellationToken.None);
++            Assert.That(progress.Values.First().DownloadedBytes, Is.EqualTo(3));
++            Assert.That(progress.Values.Last().DownloadedBytes, Is.EqualTo(8));
++            Assert.That(progress.Values.All(value => value.TotalBytes == 8), Is.True);
++        }
++
++        private Task<string> Download(BundleRangeRequest request) =>
++            new ResumableBundleDownload(request).DownloadAsync(record, root, null, CancellationToken.None);
++
++        private void Prefix(int length) { File.WriteAllBytes(Part, bytes.Take(length).ToArray()); }
++
++        private static void Append(string path, byte[] addition)
++        {
++            using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write))
++                stream.Write(addition, 0, addition.Length);
++        }
++
++        private static BundleRangeRequest Appending(long expectedOffset, long status, string range, byte[] addition,
++            bool cancelled = false, string error = null)
++        {
++            return (url, path, offset, progress, token) =>
++            {
++                Assert.That(offset, Is.EqualTo(expectedOffset));
++                Append(path, addition);
++                progress.Report(offset + addition.Length);
++                return Task.FromResult(new BundleRangeResponse
++                    { StatusCode = status, ContentRange = range, Cancelled = cancelled, Error = error });
++            };
++        }
++
++        private sealed class Recorder : IProgress<CardDownloadProgress>
++        {
++            internal readonly List<CardDownloadProgress> Values = new List<CardDownloadProgress>();
++            public void Report(CardDownloadProgress value) { Values.Add(value); }
++        }
++    }
++}
+diff --git a/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs.meta b/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs.meta
+new file mode 100644
+index 00000000..580d69a1
+--- /dev/null
++++ b/Assets/CardContent/Tests/EditMode/ResumableBundleDownloadTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 9a6156be46c54530bbf63e84ef079cd1
+diff --git a/Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs b/Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs
+index 5c864da5..523345bb 100644
+--- a/Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs
++++ b/Assets/CardContent/Tests/PlayMode/AddressablesCardContentBackendTests.cs
+@@ -5,20 +5,21 @@ using System.IO;
+ using System.Linq;
+ using System.Net;
+ using System.Net.Sockets;
+ using System.Security.Cryptography;
+ using System.Text;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using NUnit.Framework;
+ using UnityEngine;
+ using UnityEngine.AddressableAssets.ResourceLocators;
++using UnityEngine.Networking;
+ using UnityEngine.ResourceManagement.ResourceLocations;
+ using UnityEngine.TestTools;
+ 
+ namespace FYP.CardContent.Tests.PlayMode
+ {
+     public sealed class AddressablesCardContentBackendTests
+     {
+         private string temporaryRoot;
+         private string bundleName;
+         private byte[] bundleBytes;
+@@ -51,60 +52,83 @@ namespace FYP.CardContent.Tests.PlayMode
+         [TearDown]
+         public void TearDown()
+         {
+             Caching.ClearAllCachedVersions(bundleName);
+             if (Directory.Exists(temporaryRoot))
+             {
+                 Directory.Delete(temporaryRoot, true);
+             }
+         }
+ 
++        [UnityTest]
++        public IEnumerator LoopbackLargeBundleCompletesWithExistingRequestHelper()
++        {
++            for (int attempt = 0; attempt < 3; attempt++)
++            using (var server = new LoopbackHttpServer())
++            {
++                server.Add("/bundle", bundleBytes);
++                string destination = Path.Combine(temporaryRoot, "reference.part");
++                var request = new UnityWebRequest(server.UriFor("/bundle").AbsoluteUri, UnityWebRequest.kHttpVerbGET)
++                { downloadHandler = new DownloadHandlerFile(destination) { removeFileOnAbort = false } };
++                Task<string> task = UnityWebRequestTask.SendAsync(request, CancellationToken.None,
++                    completed => completed.result == UnityWebRequest.Result.Success ? null : completed.error);
++                yield return Await(task);
++                Assert.That(task.Result, Is.Null, "Server error: " + server.Error);
++                Assert.That(File.ReadAllBytes(destination), Is.EqualTo(bundleBytes));
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator StageBundleAsync_DownloadsValidBundleIntoUnityCacheAndCleansTemp()
+         {
+             using (var server = new LoopbackHttpServer())
+             using (var backend = Backend())
+             {
+                 server.Add("/bundle", bundleBytes);
+                 CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
+                 var progress = new ProgressRecorder();
+ 
+                 Task<CardContentBackendResult> task = backend.StageBundleAsync(record, progress, CancellationToken.None);
+                 yield return Await(task);
+ 
+-                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
++                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Success), task.Result.ErrorMessage + "; server: " + server.Error);
+                 Assert.That(backend.IsBundleCached(record), Is.True);
+                 Assert.That(progress.Values, Is.Not.Empty);
+                 Assert.That(progress.Values.Select(value => value.DownloadedBytes), Is.Ordered.Ascending);
+                 Assert.That(progress.Values.Last().DownloadedBytes, Is.EqualTo(bundleBytes.LongLength));
+                 AssertNoTemporaryFiles();
++                Assert.That(File.Exists(PartPath(record)), Is.False);
+             }
+         }
+ 
+         [UnityTest]
+         public IEnumerator StageBundleAsync_WhenAlreadyCached_DoesNotDownloadAgain()
+         {
+             using (var server = new LoopbackHttpServer())
+             using (var backend = Backend())
+             {
+                 server.Add("/bundle", bundleBytes);
+                 CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
+                 Task<CardContentBackendResult> first = backend.StageBundleAsync(record, null, CancellationToken.None);
+                 yield return Await(first);
+                 int requestCount = server.RequestCount;
++                File.WriteAllText(PartPath(record), "stale prefix");
++                var progress = new ProgressRecorder();
+ 
+-                Task<CardContentBackendResult> second = backend.StageBundleAsync(record, null, CancellationToken.None);
++                Task<CardContentBackendResult> second = backend.StageBundleAsync(record, progress, CancellationToken.None);
+                 yield return Await(second);
+ 
+                 Assert.That(first.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
+                 Assert.That(second.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
+                 Assert.That(server.RequestCount, Is.EqualTo(requestCount));
++                Assert.That(File.ReadAllText(PartPath(record)), Is.EqualTo("stale prefix"));
++                Assert.That(progress.Values.Single().DownloadedBytes, Is.EqualTo(record.SizeBytes));
+                 AssertNoTemporaryFiles();
+             }
+         }
+ 
+         [UnityTest]
+         public IEnumerator StageBundleAsync_ReportsIntegrityFailureForWrongSizeShaOrHash()
+         {
+             using (var server = new LoopbackHttpServer())
+             using (var backend = Backend())
+             {
+@@ -162,20 +186,21 @@ namespace FYP.CardContent.Tests.PlayMode
+                     Url = server.UriFor("/not-a-bundle").AbsoluteUri,
+                     SizeBytes = invalidBundle.Length,
+                     Sha256 = Sha256(invalidBundle),
+                     Hash128 = new string('3', 32)
+                 };
+ 
+                 Task<CardContentBackendResult> task = backend.StageBundleAsync(record, null, CancellationToken.None);
+                 yield return Await(task);
+ 
+                 Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.CacheFailure));
++                Assert.That(File.ReadAllBytes(PartPath(record)), Is.EqualTo(invalidBundle));
+                 AssertNoTemporaryFiles();
+             }
+         }
+ 
+         [UnityTest]
+         public IEnumerator StageBundleAsync_ReportsNetworkFailureFor404AndCleansTemp()
+         {
+             using (var server = new LoopbackHttpServer())
+             using (var backend = Backend())
+             {
+@@ -200,20 +225,99 @@ namespace FYP.CardContent.Tests.PlayMode
+                 Task<CardContentBackendResult> task = backend.StageBundleAsync(record, null, cancellation.Token);
+                 yield return WaitUntil(() => server.RequestCount > 0);
+                 cancellation.Cancel();
+                 yield return Await(task);
+ 
+                 Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
+                 AssertNoTemporaryFiles();
+             }
+         }
+ 
++        [UnityTest]
++        public IEnumerator StageBundleAsync_ResumesPrefixWithRangeAndImportsIntoCache()
++        {
++            using (var server = new LoopbackHttpServer())
++            using (var backend = Backend())
++            {
++                server.AddRange("/bundle", bundleBytes);
++                CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
++                Directory.CreateDirectory(StagingRoot);
++                File.WriteAllBytes(PartPath(record), bundleBytes.Take(32).ToArray());
++                var progress = new ProgressRecorder();
++                Task<CardContentBackendResult> task = backend.StageBundleAsync(record, progress, CancellationToken.None);
++                yield return Await(task);
++                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
++                Assert.That(server.RangeHeaders, Is.EqualTo(new[] { "bytes=32-" }));
++                Assert.That(progress.Values.First().DownloadedBytes, Is.EqualTo(32));
++                Assert.That(backend.IsBundleCached(record), Is.True);
++                Assert.That(File.Exists(PartPath(record)), Is.False);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator StageBundleAsync_WhenServerIgnoresRange_RestartsOnce()
++        {
++            using (var server = new LoopbackHttpServer())
++            using (var backend = Backend())
++            {
++                server.Add("/bundle", bundleBytes);
++                CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
++                Directory.CreateDirectory(StagingRoot);
++                File.WriteAllBytes(PartPath(record), bundleBytes.Take(32).ToArray());
++                Task<CardContentBackendResult> task = backend.StageBundleAsync(record, null, CancellationToken.None);
++                yield return Await(task);
++                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
++                Assert.That(server.RangeHeaders, Is.EqualTo(new[] { "bytes=32-", null }));
++                Assert.That(server.RequestCount, Is.EqualTo(2));
++                Assert.That(File.Exists(PartPath(record)), Is.False);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator StageBundleAsync_CompletePartImportsWithoutHttpRequest()
++        {
++            using (var server = new LoopbackHttpServer())
++            using (var backend = Backend())
++            {
++                CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
++                Directory.CreateDirectory(StagingRoot);
++                File.WriteAllBytes(PartPath(record), bundleBytes);
++                Task<CardContentBackendResult> task = backend.StageBundleAsync(record, null, CancellationToken.None);
++                yield return Await(task);
++                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Success));
++                Assert.That(server.RequestCount, Is.Zero);
++                Assert.That(backend.IsBundleCached(record), Is.True);
++                Assert.That(File.Exists(PartPath(record)), Is.False);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator StageBundleAsync_Cancelled206RetainsNewBytes()
++        {
++            using (var server = new LoopbackHttpServer())
++            using (var backend = Backend())
++            using (var cancellation = new CancellationTokenSource())
++            {
++                server.AddRange("/bundle", bundleBytes, slow: true);
++                CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
++                Directory.CreateDirectory(StagingRoot);
++                File.WriteAllBytes(PartPath(record), bundleBytes.Take(32).ToArray());
++                var progress = new ProgressRecorder();
++                Task<CardContentBackendResult> task = backend.StageBundleAsync(record, progress, cancellation.Token);
++                yield return WaitUntil(() => progress.Values.Any(value => value.DownloadedBytes > 32));
++                cancellation.Cancel();
++                yield return Await(task);
++                Assert.That(task.Result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
++                Assert.That(File.ReadAllBytes(PartPath(record)), Is.EqualTo(bundleBytes.Take(64)));
++            }
++        }
++
+         [UnityTest]
+         public IEnumerator FetchManifestAsync_DistinguishesHttpAndStrictParseFailures()
+         {
+             using (var server = new LoopbackHttpServer())
+             using (var backend = Backend())
+             {
+                 server.Add("/invalid", Encoding.UTF8.GetBytes("{}"), "application/json");
+                 Task<CardContentBackendResult<CardContentManifest>> http = backend.FetchManifestAsync(server.UriFor("/missing"), CancellationToken.None);
+                 yield return Await(http);
+                 Task<CardContentBackendResult<CardContentManifest>> parse = backend.FetchManifestAsync(server.UriFor("/invalid"), CancellationToken.None);
+@@ -278,20 +382,22 @@ namespace FYP.CardContent.Tests.PlayMode
+         private AddressablesCardContentBackend Backend()
+         {
+             return new AddressablesCardContentBackend(StagingRoot);
+         }
+ 
+         private string StagingRoot
+         {
+             get { return Path.Combine(temporaryRoot, "staging"); }
+         }
+ 
++        private string PartPath(CardBundleRecord record) => Path.Combine(StagingRoot, record.Name + "." + record.Sha256 + ".part");
++
+         private void AssertNoTemporaryFiles()
+         {
+             string[] files = Directory.Exists(StagingRoot) ? Directory.GetFiles(StagingRoot, "*.tmp") : new string[0];
+             Assert.That(files, Is.Empty);
+         }
+ 
+         private CardBundleRecord Record(Uri uri, long size, string sha256, string hash128)
+         {
+             return new CardBundleRecord
+             {
+@@ -408,90 +514,134 @@ namespace FYP.CardContent.Tests.PlayMode
+             public bool Locate(object key, Type type, out IList<IResourceLocation> locations) { locations = null; return false; }
+         }
+ 
+         private sealed class LoopbackHttpServer : IDisposable
+         {
+             private readonly TcpListener listener;
+             private readonly CancellationTokenSource cancellation = new CancellationTokenSource();
+             private readonly Dictionary<string, Response> responses = new Dictionary<string, Response>(StringComparer.Ordinal);
+             private readonly Task serverTask;
+             private int requestCount;
++            public Exception Error;
++            public readonly List<string> RangeHeaders = new List<string>();
+ 
+             public LoopbackHttpServer()
+             {
+                 listener = new TcpListener(IPAddress.Loopback, 0);
+                 listener.Start();
+                 serverTask = RunAsync();
+             }
+ 
+             public int RequestCount { get { return Volatile.Read(ref requestCount); } }
+             public Uri UriFor(string path) { return new Uri("http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port + path); }
+             public void Add(string path, byte[] body, string contentType = "application/octet-stream") { responses[path] = new Response(body, contentType, false); }
+             public void AddSlow(string path, byte[] body) { responses[path] = new Response(body, "application/octet-stream", true); }
++            public void AddRange(string path, byte[] body, bool slow = false) { responses[path] = new Response(body, "application/octet-stream", slow) { SupportsRange = true }; }
+ 
+             public void Dispose()
+             {
+                 cancellation.Cancel();
+                 listener.Stop();
+                 try { serverTask.GetAwaiter().GetResult(); } catch (OperationCanceledException) { }
+                 cancellation.Dispose();
+             }
+ 
+             private async Task RunAsync()
+             {
+                 while (!cancellation.IsCancellationRequested)
+                 {
+                     TcpClient client;
+                     try { client = await listener.AcceptTcpClientAsync().ConfigureAwait(false); }
+                     catch (ObjectDisposedException) { break; }
+                     catch (SocketException) when (cancellation.IsCancellationRequested) { break; }
+-                    _ = HandleAsync(client);
++                    _ = ObserveClientAsync(client);
+                 }
+             }
+ 
++            private async Task ObserveClientAsync(TcpClient client)
++            {
++                try { await HandleAsync(client).ConfigureAwait(false); }
++                catch (Exception exception) { Error = exception; }
++            }
++
+             private async Task HandleAsync(TcpClient client)
+             {
+                 using (client)
+                 using (NetworkStream stream = client.GetStream())
+                 using (var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true))
+                 {
+                     string requestLine = await reader.ReadLineAsync().ConfigureAwait(false);
+                     string line;
+-                    do { line = await reader.ReadLineAsync().ConfigureAwait(false); } while (!string.IsNullOrEmpty(line));
++                    string range = null;
++                    do
++                    {
++                        line = await reader.ReadLineAsync().ConfigureAwait(false);
++                        if (line != null && line.StartsWith("Range:", StringComparison.OrdinalIgnoreCase))
++                            range = line.Substring(6).Trim();
++                    } while (!string.IsNullOrEmpty(line));
++                    RangeHeaders.Add(range);
+                     Interlocked.Increment(ref requestCount);
+                     string path = requestLine == null ? string.Empty : requestLine.Split(' ')[1];
+                     Response response;
+                     if (!responses.TryGetValue(path, out response))
+                     {
+                         byte[] notFound = Encoding.UTF8.GetBytes("not found");
+                         await WriteAsync(stream, "HTTP/1.1 404 Not Found", notFound, "text/plain").ConfigureAwait(false);
++                        await FinishResponseAsync(stream).ConfigureAwait(false);
++                        return;
++                    }
++
++                    if (response.SupportsRange && range != null)
++                    {
++                        int offset = int.Parse(range.Substring(6).TrimEnd('-'));
++                        byte[] body = response.Body.Skip(offset).ToArray();
++                        string headers = "HTTP/1.1 206 Partial Content\r\nContent-Length: " + body.Length +
++                            "\r\nContent-Range: bytes " + offset + "-" + (response.Body.Length - 1) + "/" + response.Body.Length +
++                            "\r\nConnection: close\r\n\r\n";
++                        byte[] headerBytes = Encoding.ASCII.GetBytes(headers);
++                        await stream.WriteAsync(headerBytes, 0, headerBytes.Length).ConfigureAwait(false);
++                        await stream.WriteAsync(body, 0, response.Slow ? 32 : body.Length).ConfigureAwait(false);
++                        await stream.FlushAsync().ConfigureAwait(false);
++                        if (response.Slow)
++                            try { await Task.Delay(Timeout.Infinite, cancellation.Token).ConfigureAwait(false); } catch (OperationCanceledException) { }
++                        else await FinishResponseAsync(stream).ConfigureAwait(false);
+                         return;
+                     }
+ 
+                     if (response.Slow)
+                     {
+                         try { await Task.Delay(Timeout.Infinite, cancellation.Token).ConfigureAwait(false); } catch (OperationCanceledException) { }
+                         return;
+                     }
+ 
+                     await WriteAsync(stream, "HTTP/1.1 200 OK", response.Body, response.ContentType).ConfigureAwait(false);
++                    await FinishResponseAsync(stream).ConfigureAwait(false);
+                 }
+             }
+ 
++            private static async Task FinishResponseAsync(Stream stream)
++            {
++                // Content-Length lets the client finish first. Closing/shutting down the sending
++                // socket immediately after WriteAsync can drop the queued response tail in Unity Mono.
++                var remaining = new byte[1];
++                while (await stream.ReadAsync(remaining, 0, remaining.Length).ConfigureAwait(false) > 0) { }
++            }
++
+             private static async Task WriteAsync(Stream stream, string status, byte[] body, string contentType)
+             {
+                 byte[] headers = Encoding.ASCII.GetBytes(status + "\r\nContent-Length: " + body.Length + "\r\nContent-Type: " + contentType + "\r\nConnection: close\r\n\r\n");
+                 await stream.WriteAsync(headers, 0, headers.Length).ConfigureAwait(false);
+                 await stream.WriteAsync(body, 0, body.Length).ConfigureAwait(false);
+                 await stream.FlushAsync().ConfigureAwait(false);
+             }
+ 
+             private sealed class Response
+             {
+                 public Response(byte[] body, string contentType, bool slow) { Body = body; ContentType = contentType; Slow = slow; }
+                 public byte[] Body { get; private set; }
+                 public string ContentType { get; private set; }
+                 public bool Slow { get; private set; }
++                public bool SupportsRange { get; set; }
+             }
+         }
+     }
+ }

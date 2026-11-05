@@ -1,0 +1,72 @@
+### Task 3：完整验证、构建、保护部署与人工验收
+
+**Files:**
+- Verify: `FYP.UA.MatchCore.csproj`
+- Verify: `Assets/Tests/EditMode/AttackResolutionTests.cs`
+- Verify: `Assets/Tests/PlayMode/UACombatAnimationTests.cs`
+- Verify: `Assets/Tests/PlayMode/UABattlePresenterTests.cs`
+- Generate: `Build/CardContentVerification/Windows/`
+- Deploy: `D:\FYP`，保护 `D:\FYP\Cards` 与 `D:\FYP\FYP.zip`
+
+**Interfaces:**
+- Consumes: Task 1 与 Task 2 的提交。
+- Produces: 通过自动测试与审计、可供用户执行三项人工验收的 Windows Player。
+
+- [ ] **Step 1：验证 MatchCore 编译与相关 EditMode 测试**
+
+```powershell
+dotnet restore '.\FYP.UA.MatchCore.csproj' --ignore-failed-sources
+dotnet build '.\FYP.UA.MatchCore.csproj' --no-restore
+& '.\Tools\RunUnityTests.ps1' -Platform EditMode -AssemblyNames 'FYP.UA.MatchCore.Tests'
+```
+
+Expected：编译 0 errors；相关 EditMode 测试 0 failed。
+
+- [ ] **Step 2：重新运行完整 Networking PlayMode**
+
+```powershell
+& '.\Tools\RunUnityTests.ps1' -Platform PlayMode -AssemblyNames 'FYP.UA.Networking.Tests'
+```
+
+Expected：0 failed；记录总测试数。运行后恢复受保护的 `TestResults-PlayMode.xml`，并清理由本轮 Unity 产生且基线不存在的 `link.xml` 与 `.meta`。
+
+- [ ] **Step 3：做最终代码审查与差异保护检查**
+
+确认从 `c1198eb5` 到当前 HEAD 只包含本计划所列代码、测试和计划文档；检查 index clean，且现有 `.superpowers/sdd` 文件内容没有被覆盖或暂存。
+
+- [ ] **Step 4：生成并审计干净 Windows Player**
+
+关闭测试 Unity Editor 后，精确清理 `Build\CardContentVerification\Windows` 生成目录，并运行现有：
+
+```powershell
+$project = (Resolve-Path '.').Path
+$log = Join-Path $project ('Logs\WindowsBuild-BlockFix-' +
+    [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ') + '.log')
+$arguments = @('-batchmode','-nographics','-projectPath',$project,
+    '-executeMethod',
+    'FYP.CardContent.Editor.CardContentPlayerBuildVerifier.BuildAndVerifyWindows',
+    '-quit','-logFile',$log)
+$process = Start-Process -FilePath 'D:\Unity\6000.3.9f1\Editor\Unity.exe' -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+```
+
+Expected：Unity exit 0；新审计 `BuildResult=Succeeded`、`TotalErrors=0`、`ForbiddenEntries=[]`。
+
+- [ ] **Step 5：保护数据并部署**
+
+记录 `D:\FYP\Cards` 文件数、总字节与 `active-version.json` SHA-256，并确认 `D:\FYP\FYP.zip` 状态。创建时间戳 Player 备份，只替换 Player 程序文件；逐文件核对 staging、deployed 和启动后 SHA-256。不得移动、删除或覆盖 Cards 与 zip。
+
+Expected：Player 文件 0 hash mismatch；Cards 三项指纹前后一致；zip 状态不变。
+
+- [ ] **Step 6：启动 Player 并交给用户人工验收**
+
+```powershell
+Start-Process -FilePath 'D:\FYP\FYP.exe' -WorkingDirectory 'D:\FYP'
+```
+
+人工验收：
+
+1. Double Block 第一次阻挡：完整约 3 秒动画，拦截时横置，结束后竖直留在前线。
+2. 普通存活阻挡：拦截时横置，结束后仍横置。
+3. 1 号位阻挡战败：2、3 号位在动画期间保持原位，动画结束后才补到 1、2 号位。
+
+Expected：三项通过，Trigger 与 Panel 顺序和现有规则结果不变。

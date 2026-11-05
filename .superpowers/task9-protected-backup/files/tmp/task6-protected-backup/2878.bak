@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.6033467">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="516" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.603347" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1318" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/.worktrees/ua-eva-network-impl/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.564824" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13172" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1319" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.530280" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1320" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.495975" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1321" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.488866" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1322" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.482372" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1256" name="CardContentPublisherTests" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:04Z" duration="1.476674" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="1260" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:03Z" duration="1.009478" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1258" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(False,True)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(False,True)" methodname="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="740842914" result="Failed" start-time="2026-08-24 10:21:02Z" end-time="2026-08-24 10:21:03Z" duration="0.549049" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags (System.Boolean originalBuildRemoteCatalog, System.Boolean originalEnableJsonCatalog) [0x000a3] in C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\Assets\CardContent\Tests\EditMode\CardContentPublisherTests.cs:62
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1259" name="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(True,False)" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags(True,False)" methodname="BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1454151729" result="Failed" start-time="2026-08-24 10:21:03Z" end-time="2026-08-24 10:21:03Z" duration="0.449647" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.CardContent.Tests.EditMode.CardContentPublisherTests.BuildAll_WhenBuildThrows_RestoresOriginalCatalogFlags (System.Boolean originalBuildRemoteCatalog, System.Boolean originalEnableJsonCatalog) [0x000a3] in C:\Users\Inori\Unity\FYP\.worktrees\ua-eva-network-impl\Assets\CardContent\Tests\EditMode\CardContentPublisherTests.cs:62
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="1257" name="ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" fullname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests.ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" methodname="ConfigureRemoteCatalog_EnablesRemoteJsonCatalog" classname="FYP.CardContent.Tests.EditMode.CardContentPublisherTests" runstate="Runnable" seed="1030303041" result="Passed" start-time="2026-08-24 10:21:03Z" end-time="2026-08-24 10:21:04Z" duration="0.457979" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

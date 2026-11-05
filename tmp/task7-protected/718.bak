@@ -1,0 +1,44 @@
+$ErrorActionPreference='Stop'
+$project=(Resolve-Path -LiteralPath 'C:\Users\Inori\Unity\FYP').Path
+$baseline=Import-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-baseline.clixml')
+$build=Import-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-build-evidence.clixml')
+$deployment=Import-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-deploy-evidence.clixml')
+$startedUtc=([DateTimeOffset]::Parse($build.BuildStartedUtc)).UtcDateTime
+foreach ($relative in @('Assets\AddressableAssetsData\link.xml','Assets\AddressableAssetsData\link.xml.meta')) {
+    $path=Join-Path $project $relative
+    if (Test-Path -LiteralPath $path) {
+        $file=Get-Item -LiteralPath $path
+        if ($file.CreationTimeUtc -lt $startedUtc) { throw "Not generated this run: $path" }
+        if (@(git ls-files -- $relative).Count -ne 0) { throw "Unexpected tracked generated file: $path" }
+        Remove-Item -LiteralPath $path -Force
+        Write-Output "Removed generated untracked file: $path"
+    }
+}
+if ((Get-FileHash -LiteralPath (Join-Path $project 'TestResults-PlayMode.xml') -Algorithm SHA256).Hash -cne $baseline.TestXmlSha256) { throw 'Build unexpectedly changed test XML; restore is required.' }
+$dirty=@(Import-Csv -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-dirty-before.csv'))
+$dirtyResult=@($dirty | ForEach-Object { [pscustomobject]@{Path=$_.Path;Before=$_.Sha256;After=(Get-FileHash -LiteralPath (Join-Path $project $_.Path) -Algorithm SHA256).Hash;Match=($_.Sha256 -ceq (Get-FileHash -LiteralPath (Join-Path $project $_.Path) -Algorithm SHA256).Hash)} })
+$dirtyResult | Export-Csv -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-dirty-after.csv') -NoTypeInformation
+if (@($dirtyResult | Where-Object { -not $_.Match }).Count -ne 0) { throw 'Existing dirty files changed.' }
+$head=(git rev-parse HEAD).Trim()
+$branch=(git rev-parse --abbrev-ref HEAD).Trim()
+if ($head -cne $baseline.Head -or $branch -cne $baseline.Branch) { throw 'Git identity changed.' }
+git diff --cached --exit-code
+if ($LASTEXITCODE -ne 0) { throw 'Index changed.' }
+git diff --exit-code HEAD -- . ':!.superpowers/sdd/**'
+if ($LASTEXITCODE -ne 0) { throw 'Unexpected tracked diff.' }
+$status=@(git status --short)
+Write-Output ($status -join "`n")
+$live=Get-Process -Id $deployment.PID -ErrorAction Stop
+if ($live.Path -ine 'D:\FYP\FYP.exe' -or $live.HasExited) { throw 'Player exited or wrong path.' }
+$manifest=@(Import-Csv -LiteralPath $deployment.HashManifest)
+$mismatches=@($manifest | Where-Object { (Get-FileHash -LiteralPath (Join-Path 'D:\FYP' $_.DeployedPath) -Algorithm SHA256).Hash -cne $_.StagingSha256 })
+if ($mismatches.Count -ne 0) { throw 'Deployed Player changed.' }
+$cards=@(Get-ChildItem -LiteralPath 'D:\FYP\Cards' -File -Recurse -Force)
+$cardsBytes=[long](($cards | Measure-Object Length -Sum).Sum)
+$activeHash=(Get-FileHash -LiteralPath 'D:\FYP\Cards\active-version.json' -Algorithm SHA256).Hash
+$zipExists=Test-Path -LiteralPath 'D:\FYP\FYP.zip'
+if ($cards.Count -ne $baseline.CardsCount -or $cardsBytes -ne $baseline.CardsBytes -or $activeHash -cne $baseline.ActiveVersionSha256 -or $zipExists -ne $baseline.ZipExists) { throw 'Protected content changed.' }
+$result=[ordered]@{CompletedUtc=[DateTime]::UtcNow.ToString('o'); Head=$head; Branch=$branch; ExistingDirtyCount=$dirtyResult.Count; DirtyHashMismatches=0; IndexClean=$true; NonRecordTrackedDiffClean=$true; TestXmlSha256=$baseline.TestXmlSha256; LinkExists=(Test-Path -LiteralPath (Join-Path $project 'Assets\AddressableAssetsData\link.xml')); LinkMetaExists=(Test-Path -LiteralPath (Join-Path $project 'Assets\AddressableAssetsData\link.xml.meta')); Status=$status; PlayerHashCount=$manifest.Count; PlayerHashMismatches=$mismatches.Count; PID=$live.Id;Path=$live.Path;HasExited=$live.HasExited; CardsCount=$cards.Count;CardsBytes=$cardsBytes;ActiveVersionSha256=$activeHash;ZipExists=$zipExists}
+$result | Export-Clixml -LiteralPath (Join-Path $project '.superpowers\sdd\draw-animation-final-verify-evidence.clixml')
+$result | ConvertTo-Json -Depth 5
+exit 0

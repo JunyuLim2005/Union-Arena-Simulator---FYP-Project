@@ -1,0 +1,368 @@
+# Review package: a2333381..b36a0874
+
+## Commits
+b36a0874 feat: add UA battle audio controller
+
+## Files changed
+ .../Presentation/UABattleAudioController.cs        |  95 +++++++++++++++++
+ .../Presentation/UABattleAudioController.cs.meta   |   2 +
+ .../Presentation/UACombatAnimationController.cs    |   9 +-
+ Assets/Tests/PlayMode/UABattleAudioTests.cs        | 114 +++++++++++++++++++++
+ Assets/Tests/PlayMode/UABattleAudioTests.cs.meta   |   2 +
+ 5 files changed, 221 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UABattleAudioController.cs b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+new file mode 100644
+index 00000000..0a24c7c5
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UABattleAudioController.cs
+@@ -0,0 +1,95 @@
++using UnityEngine;
++
++[DisallowMultipleComponent]
++public sealed class UABattleAudioController : MonoBehaviour
++{
++    [SerializeField] private AudioClip battleMusic;
++    [SerializeField] private AudioClip drawCardSound;
++    [SerializeField] private AudioClip playCardSound;
++    [SerializeField, Range(0f, 1f)] private float bgmVolume = 0.25f;
++    [SerializeField, Range(0f, 1f)] private float sfxVolume = 0.8f;
++    [SerializeField, HideInInspector] private AudioSource bgmSource;
++    [SerializeField, HideInInspector] private AudioSource sfxSource;
++
++    internal AudioSource BgmSource => bgmSource;
++    internal AudioSource SfxSource => sfxSource;
++    internal int DrawPlayCount { get; private set; }
++    internal int CardPlayCount { get; private set; }
++
++    private void Awake() => EnsureSources();
++
++    private void OnEnable()
++    {
++        EnsureSources();
++        StartBattleMusic();
++    }
++
++    private void OnDisable()
++    {
++        bgmSource?.Stop();
++        sfxSource?.Stop();
++    }
++
++    internal void ConfigureForTests(AudioClip music, AudioClip draw, AudioClip play)
++    {
++        battleMusic = music;
++        drawCardSound = draw;
++        playCardSound = play;
++        EnsureSources();
++    }
++
++    internal void PlayCue(UACombatAnimationCue cue)
++    {
++        if (cue?.Type == UACombatAnimationCueType.Draw)
++            PlayDraw();
++        else if (cue?.Type == UACombatAnimationCueType.Entry)
++            PlayCard();
++    }
++
++    internal void PlayDraw()
++    {
++        EnsureSources();
++        if (drawCardSound == null)
++            return;
++        DrawPlayCount++;
++        sfxSource.PlayOneShot(drawCardSound);
++    }
++
++    internal void PlayCard()
++    {
++        EnsureSources();
++        if (playCardSound == null)
++            return;
++        CardPlayCount++;
++        sfxSource.PlayOneShot(playCardSound);
++    }
++
++    internal void ResetPresentation()
++    {
++        DrawPlayCount = 0;
++        CardPlayCount = 0;
++    }
++
++    private void EnsureSources()
++    {
++        bgmSource ??= gameObject.AddComponent<AudioSource>();
++        sfxSource ??= gameObject.AddComponent<AudioSource>();
++        bgmSource.playOnAwake = false;
++        bgmSource.loop = true;
++        bgmSource.spatialBlend = 0f;
++        bgmSource.volume = bgmVolume;
++        sfxSource.playOnAwake = false;
++        sfxSource.loop = false;
++        sfxSource.spatialBlend = 0f;
++        sfxSource.volume = sfxVolume;
++    }
++
++    private void StartBattleMusic()
++    {
++        if (battleMusic == null || bgmSource.isPlaying &&
++            bgmSource.clip == battleMusic)
++            return;
++        bgmSource.clip = battleMusic;
++        bgmSource.Play();
++    }
++}
+diff --git a/Assets/Script/Network/Presentation/UABattleAudioController.cs.meta b/Assets/Script/Network/Presentation/UABattleAudioController.cs.meta
+new file mode 100644
+index 00000000..65fc419a
+--- /dev/null
++++ b/Assets/Script/Network/Presentation/UABattleAudioController.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: d6548669c6abb3f4283e82888ee39fe5
+\ No newline at end of file
+diff --git a/Assets/Script/Network/Presentation/UACombatAnimationController.cs b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+index f9f36461..d47b1f58 100644
+--- a/Assets/Script/Network/Presentation/UACombatAnimationController.cs
++++ b/Assets/Script/Network/Presentation/UACombatAnimationController.cs
+@@ -287,38 +287,42 @@ internal sealed class UACombatPreparedSequence
+     }
+ 
+     internal IReadOnlyList<UACombatPreparedCue> Cues { get; }
+ 
+     internal Action Completion { get; set; }
+ 
+     internal Action Cancellation { get; set; }
+ 
+     internal Action<UACombatAnimationCue> CueCompletion { get; set; }
+ 
++    internal Action<UACombatAnimationCue> CueStarted { get; set; }
++
+     internal bool Contains(UACombatAnimationCueType type) =>
+         Cues.Any(item => item.Cue.Type == type);
+ 
+     internal Action TakeCompletion()
+     {
+         Action completion = Completion;
+         Completion = null;
+         Cancellation = null;
+         CueCompletion = null;
++        CueStarted = null;
+         return completion;
+     }
+ 
+     internal Action TakeCancellation()
+     {
+         Action cancellation = Cancellation;
+         Cancellation = null;
+         Completion = null;
+         CueCompletion = null;
++        CueStarted = null;
+         return cancellation;
+     }
+ }
+ 
+ internal sealed class UACombatPreparedCue
+ {
+     internal UACombatPreparedCue(
+         UACombatAnimationCue cue,
+         IEnumerable<UACombatVisualProxy> proxies)
+     {
+@@ -560,21 +564,22 @@ public sealed class UACombatAnimationController : MonoBehaviour
+         UACombatVisualProxy deck = CreateProxy(deckKey, deckVisual) ??
+             CreateReturnFallbackProxy(deckKey,
+                 ReturnDeckAnchor(cue.AttackingPlayer), deckBack);
+         if (deck != null)
+             proxies.Add(deck);
+         return proxies.Count == 0 ? null : new UACombatPreparedCue(cue, proxies);
+     }
+ 
+     internal void Enqueue(UACombatPreparedSequence sequence,
+         Action onCompleted = null, Action onCancelled = null,
+-        Action<UACombatAnimationCue> onCueCompleted = null)
++        Action<UACombatAnimationCue> onCueCompleted = null,
++        Action<UACombatAnimationCue> onCueStarted = null)
+     {
+         if (runner != null)
+             overlay?.SetAsLastSibling();
+         if (sequence == null || sequence.Cues.Count == 0)
+         {
+             Debug.LogWarning("[UACombatAnimation] Enqueue skipped: no " +
+                 "prepared cues.");
+             onCompleted?.Invoke();
+             return;
+         }
+@@ -582,20 +587,21 @@ public sealed class UACombatAnimationController : MonoBehaviour
+         {
+             Debug.LogWarning("[UACombatAnimation] Enqueue cancelled: " +
+                 "controller is inactive.");
+             DestroySequence(sequence);
+             onCancelled?.Invoke();
+             return;
+         }
+         sequence.Completion = onCompleted;
+         sequence.Cancellation = onCancelled;
+         sequence.CueCompletion = onCueCompleted;
++        sequence.CueStarted = onCueStarted;
+         overlay?.SetAsLastSibling();
+         queue.Enqueue(sequence);
+         Debug.Log($"[UACombatAnimation] Enqueued {sequence.Cues.Count} " +
+             $"cue(s); running={runner != null}.");
+         if (runner == null)
+             runner = StartCoroutine(PlayQueue());
+     }
+ 
+     internal void CancelAll()
+     {
+@@ -637,20 +643,21 @@ public sealed class UACombatAnimationController : MonoBehaviour
+ 
+     private IEnumerator PlayQueue()
+     {
+         while (queue.Count > 0)
+         {
+             current = queue.Dequeue();
+             foreach (UACombatPreparedCue cue in current.Cues)
+             {
+                 Debug.Log($"[UACombatAnimation] Playing {cue.Cue.Type} " +
+                     $"with {cue.Proxies.Count} proxy/proxies.");
++                current.CueStarted?.Invoke(cue.Cue);
+                 switch (cue.Cue.Type)
+                 {
+                     case UACombatAnimationCueType.Attack:
+                         yield return PlayAttack(cue);
+                         break;
+                     case UACombatAnimationCueType.Block:
+                         yield return PlayBlock(cue);
+                         break;
+                     case UACombatAnimationCueType.LifeDamage:
+                         yield return PlayLifeDamage(cue);
+diff --git a/Assets/Tests/PlayMode/UABattleAudioTests.cs b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+new file mode 100644
+index 00000000..5821b70a
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UABattleAudioTests.cs
+@@ -0,0 +1,114 @@
++using System.Collections;
++using System.Collections.Generic;
++using System.Linq;
++using FYP.UA.MatchCore;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.TestTools;
++
++namespace FYP.UA.Networking.Tests
++{
++    public sealed class UABattleAudioTests
++    {
++        [UnityTest]
++        public IEnumerator ControllerUsesSeparateLoopingBgmAndSfxSources()
++        {
++            var root = new GameObject("battle-audio");
++            root.SetActive(false);
++            AudioClip bgm = AudioClip.Create("bgm", 4410, 1, 44100, false);
++            AudioClip draw = AudioClip.Create("draw", 4410, 1, 44100, false);
++            AudioClip play = AudioClip.Create("play", 4410, 1, 44100, false);
++            try
++            {
++                var controller = root.AddComponent<UABattleAudioController>();
++                controller.ConfigureForTests(bgm, draw, play);
++                root.SetActive(true);
++                yield return null;
++
++                Assert.That(controller.BgmSource, Is.Not.SameAs(controller.SfxSource));
++                Assert.That(controller.BgmSource.clip, Is.SameAs(bgm));
++                Assert.That(controller.BgmSource.loop, Is.True);
++                Assert.That(controller.BgmSource.spatialBlend, Is.Zero);
++                Assert.That(controller.SfxSource.spatialBlend, Is.Zero);
++                Assert.That(controller.BgmSource.volume, Is.EqualTo(0.25f));
++                Assert.That(controller.SfxSource.volume, Is.EqualTo(0.8f));
++            }
++            finally
++            {
++                Object.Destroy(root);
++                Object.Destroy(bgm);
++                Object.Destroy(draw);
++                Object.Destroy(play);
++            }
++        }
++
++        [Test]
++        public void DrawAndEntryCuesMapToTheSelectedSounds()
++        {
++            var root = new GameObject("battle-audio");
++            root.SetActive(false);
++            AudioClip bgm = AudioClip.Create("bgm", 32, 1, 8000, false);
++            AudioClip draw = AudioClip.Create("draw", 32, 1, 8000, false);
++            AudioClip play = AudioClip.Create("play", 32, 1, 8000, false);
++            try
++            {
++                var controller = root.AddComponent<UABattleAudioController>();
++                controller.ConfigureForTests(bgm, draw, play);
++                controller.PlayCue(new UACombatAnimationCue(
++                    UACombatAnimationCueType.Draw, new PlayerId(0),
++                    new PlayerId(1), new[] { "back:draw" }));
++                controller.PlayCue(new UACombatAnimationCue(
++                    UACombatAnimationCueType.Entry, new PlayerId(0),
++                    new PlayerId(1), new[] { "instance:entry" }));
++                controller.PlayCue(new UACombatAnimationCue(
++                    UACombatAnimationCueType.Attack, new PlayerId(0),
++                    new PlayerId(1), new[] { "instance:attack" }));
++
++                Assert.That(controller.DrawPlayCount, Is.EqualTo(1));
++                Assert.That(controller.CardPlayCount, Is.EqualTo(1));
++            }
++            finally
++            {
++                Object.DestroyImmediate(root);
++                Object.DestroyImmediate(bgm);
++                Object.DestroyImmediate(draw);
++                Object.DestroyImmediate(play);
++            }
++        }
++
++        [UnityTest]
++        public IEnumerator MissingVisualDrawNotifiesStartBeforeCompletion()
++        {
++            var canvas = new GameObject("cue-start-canvas", typeof(RectTransform),
++                typeof(Canvas));
++            var owner = new GameObject("cue-start-controller", typeof(RectTransform));
++            try
++            {
++                owner.transform.SetParent(canvas.transform, false);
++                var controller = owner.AddComponent<UACombatAnimationController>();
++                var cue = new UACombatAnimationCue(
++                    UACombatAnimationCueType.Draw, new PlayerId(0),
++                    new PlayerId(1), new[] { "back:missing" });
++                LogAssert.Expect(LogType.Warning,
++                    "[UACombatAnimation] Missing visual for Draw key 'back:missing'.");
++                UACombatPreparedSequence prepared = controller.Prepare(new[] { cue }, _ => null);
++                Assert.That(prepared, Is.Not.Null);
++                var calls = new List<string>();
++                controller.Enqueue(prepared,
++                    onCueCompleted: item => calls.Add("complete:" + item.Type),
++                    onCueStarted: item => calls.Add("start:" + item.Type));
++                Assert.That(calls.First(), Is.EqualTo("start:Draw"));
++                yield return null;
++                float deadline = Time.realtimeSinceStartup + 3f;
++                while (controller.IsPlaying && Time.realtimeSinceStartup < deadline)
++                    yield return null;
++                Assert.That(controller.IsPlaying, Is.False);
++                Assert.That(calls, Is.EqualTo(new[] { "start:Draw", "complete:Draw" }));
++            }
++            finally
++            {
++                Object.DestroyImmediate(canvas);
++            }
++        }
++    }
++}
+diff --git a/Assets/Tests/PlayMode/UABattleAudioTests.cs.meta b/Assets/Tests/PlayMode/UABattleAudioTests.cs.meta
+new file mode 100644
+index 00000000..f940f65d
+--- /dev/null
++++ b/Assets/Tests/PlayMode/UABattleAudioTests.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: f6b205d58cb02a44787616b2d963c3b5
+\ No newline at end of file

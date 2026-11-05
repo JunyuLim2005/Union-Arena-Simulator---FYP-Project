@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.3126485">
+  <test-suite type="TestSuite" id="1394" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="351" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.312649" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1386" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="313" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.300518" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22644" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1387" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="313" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.297036" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1388" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="313" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.294202" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1389" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="313" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.291371" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1390" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="313" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.288782" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1096" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="92" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.283390" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1144" name="FieldActionMenuClosesWhenSelectionBecomesStaleOrInputBlocks" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.FieldActionMenuClosesWhenSelectionBecomesStaleOrInputBlocks" methodname="FieldActionMenuClosesWhenSelectionBecomesStaleOrInputBlocks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="788243809" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.162335" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1145" name="FieldActionMenuLabelsFitTheirButtonsAfterLayoutRebuild" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.FieldActionMenuLabelsFitTheirButtonsAfterLayoutRebuild" methodname="FieldActionMenuLabelsFitTheirButtonsAfterLayoutRebuild" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="56458222" result="Passed" start-time="2026-09-06 05:54:59Z" end-time="2026-09-06 05:54:59Z" duration="0.098872" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[The character with Unicode value \u653B was not found in the [SimHei SDF] font asset or any potential fallbacks. It was replaced by Unicode character \u25A1 in text object [Label].
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:19Z" duration="21.3486088">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1116" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:19Z" duration="21.348609" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1178" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:18Z" duration="20.307699" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39096" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1179" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:18Z" duration="20.301320" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1180" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="157" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:18Z" duration="20.297445" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1183" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="154" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:18Z" duration="20.293210" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1028" name="UAMainMenuSceneBuilderTests" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:18Z" duration="20.279631" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1029" name="BuildOrderIncludesMainMenuBeforeNetworkLobby" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.BuildOrderIncludesMainMenuBeforeNetworkLobby" methodname="BuildOrderIncludesMainMenuBeforeNetworkLobby" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="872305946" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:55:58Z" duration="0.033355" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1034" name="DeckBuilderBackLoadsMainMenu" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.DeckBuilderBackLoadsMainMenu" methodname="DeckBuilderBackLoadsMainMenu" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="269158882" result="Passed" start-time="2026-10-29 10:55:58Z" end-time="2026-10-29 10:56:04Z" duration="6.136745" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[UA Main Menu scene and Build Settings built.
+]]></output>
+              </test-case>
+              <test-case id="1031" name="MainMenuButtonsUseInjectedNavigationAndQuitDelegates" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.MainMenuButtonsUseInjectedNavigationAndQuitDelegates" methodname="MainMenuButtonsUseInjectedNavigationAndQuitDelegates" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="1951235270" result="Passed" start-time="2026-10-29 10:56:04Z" end-time="2026-10-29 10:56:04Z" duration="0.024971" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1032" name="MainMenuHasExactlyOneOnlineBattleEntryAndPreservesExistingButtons" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.MainMenuHasExactlyOneOnlineBattleEntryAndPreservesExistingButtons" methodname="MainMenuHasExactlyOneOnlineBattleEntryAndPreservesExistingButtons" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="1626161280" result="Passed" start-time="2026-10-29 10:56:04Z" end-time="2026-10-29 10:56:11Z" duration="6.651275" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[UA Main Menu scene and Build Settings built.
+UA Main Menu scene and Build Settings built.
+]]></output>
+              </test-case>
+              <test-case id="1030" name="SettingsLoadsSettingsScene" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.SettingsLoadsSettingsScene" methodname="SettingsLoadsSettingsScene" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="926849689" result="Passed" start-time="2026-10-29 10:56:11Z" end-time="2026-10-29 10:56:18Z" duration="7.381239" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[UA Main Menu scene and Build Settings built.
+UA Main Menu scene and Build Settings built.
+]]></output>
+              </test-case>
+              <test-case id="1033" name="TutorialButtonLoadsTutorialBootstrap" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.TutorialButtonLoadsTutorialBootstrap" methodname="TutorialButtonLoadsTutorialBootstrap" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="850502288" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:18Z" duration="0.005251" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1613" name="FYP.CardContent.EditModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.CardContent.EditModeTests.dll" runstate="Runnable" testcasecount="357" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.975337" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39096" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1614" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="357" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.961627" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1615" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="357" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.949006" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1616" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="357" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.929544" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1617" name="EditMode" fullname="FYP.CardContent.Tests.EditMode" runstate="Runnable" testcasecount="357" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.918114" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1253" name="CardContentBootstrapSceneBuilderTests" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.900918" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1255" name="BuiltBootstrapUsesOnlyEightEnabledScenes" fullname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests.BuiltBootstrapUsesOnlyEightEnabledScenes" methodname="BuiltBootstrapUsesOnlyEightEnabledScenes" classname="FYP.CardContent.Tests.EditMode.CardContentBootstrapSceneBuilderTests" runstate="Runnable" seed="1964337419" result="Passed" start-time="2026-10-29 10:56:18Z" end-time="2026-10-29 10:56:19Z" duration="0.897280" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Card Content Bootstrap scene and Build Settings built.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,214 @@
+# Review package: 97722cf4..bdb8e188
+
+## Commits
+bdb8e188 style: render solid actionable card borders
+
+## Files changed
+ .../Presentation/UAActionableCardOutline.cs        | 52 +++++++++++++++------
+ Assets/Tests/PlayMode/UABattlePresenterTests.cs    | 53 ++++++++++++----------
+ 2 files changed, 67 insertions(+), 38 deletions(-)
+
+## Diff
+diff --git a/Assets/Script/Network/Presentation/UAActionableCardOutline.cs b/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
+index 272d848e..72e6c55d 100644
+--- a/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
++++ b/Assets/Script/Network/Presentation/UAActionableCardOutline.cs
+@@ -3,44 +3,70 @@ using UnityEngine.UI;
+ 
+ public enum ActionableOutlineState
+ {
+     None,
+     Playable,
+     ActivatableMain
+ }
+ 
+ public sealed class UAActionableCardOutline : MonoBehaviour
+ {
++    private const string BorderName = "ActionableOutline";
+     private static readonly Color PlayableBlue =
+         new Color32(0, 200, 255, 255);
+     private static readonly Color ActivatableGold =
+         new Color32(255, 196, 64, 255);
+-    private static readonly Vector2 EffectDistance = new Vector2(5f, -5f);
+-    private Outline ownedOutline;
++    private static readonly Vector2 BorderInset = new Vector2(5f, 5f);
++    private Image ownedBorder;
+ 
+     public void SetState(ActionableOutlineState state)
+     {
+         Transform face = transform.Find("Front") ?? transform.Find("Image");
+-        Graphic graphic = face == null ? null : face.GetComponent<Graphic>();
+-        if (graphic == null)
++        if (face == null || face.GetComponent<Graphic>() == null)
+         {
+-            if (ownedOutline != null)
+-                ownedOutline.enabled = false;
++            if (ownedBorder != null)
++                ownedBorder.enabled = false;
+             return;
+         }
+ 
+         if (state == ActionableOutlineState.None)
+         {
+-            if (ownedOutline != null)
+-                ownedOutline.enabled = false;
++            if (ownedBorder != null)
++                ownedBorder.enabled = false;
+             return;
+         }
+ 
+-        ownedOutline = graphic.GetComponent<Outline>() ??
+-            graphic.gameObject.AddComponent<Outline>();
+-        ownedOutline.effectColor = state == ActionableOutlineState.Playable
++        EnsureBorder();
++        ownedBorder.color = state == ActionableOutlineState.Playable
+             ? PlayableBlue
+             : ActivatableGold;
+-        ownedOutline.effectDistance = EffectDistance;
+-        ownedOutline.enabled = true;
++        ownedBorder.enabled = true;
++    }
++
++    private void EnsureBorder()
++    {
++        if (ownedBorder != null)
++        {
++            ownedBorder.transform.SetAsFirstSibling();
++            return;
++        }
++
++        Transform existing = transform.Find(BorderName);
++        if (existing != null)
++            ownedBorder = existing.GetComponent<Image>();
++        if (ownedBorder == null)
++        {
++            var border = new GameObject(BorderName, typeof(RectTransform),
++                typeof(CanvasRenderer), typeof(Image));
++            border.transform.SetParent(transform, false);
++            ownedBorder = border.GetComponent<Image>();
++        }
++
++        RectTransform rect = (RectTransform)ownedBorder.transform;
++        rect.anchorMin = Vector2.zero;
++        rect.anchorMax = Vector2.one;
++        rect.offsetMin = -BorderInset;
++        rect.offsetMax = BorderInset;
++        rect.SetAsFirstSibling();
++        ownedBorder.raycastTarget = false;
+     }
+ }
+diff --git a/Assets/Tests/PlayMode/UABattlePresenterTests.cs b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+index 390e62d7..53b24f8c 100644
+--- a/Assets/Tests/PlayMode/UABattlePresenterTests.cs
++++ b/Assets/Tests/PlayMode/UABattlePresenterTests.cs
+@@ -521,37 +521,37 @@ namespace FYP.UA.Networking.Tests
+             CardSnapshot opponent = Card("opponent-action", "DEF/OPP", null,
+                 1, CardZone.FrontLine, 0);
+ 
+             fixture.Presenter.ApplySnapshot(Snapshot(1,
+                 Player(0, hand: Zone(hand, idleHand), front: Zone(front),
+                     energy: Zone(energy)),
+                 Player(1, front: Zone(opponent)),
+                 playableHand: new[] { "hand-action" },
+                 activatableMain: new[] { "front-action", "energy-action",
+                     "opponent-action" }));
+-            Transform handFace = ActionableFace(FindPresented(fixture.PlayerHand,
+-                "hand-action"));
+-            Assert.That(handFace, Is.Not.Null);
+-            Outline originalOutline = handFace.GetComponent<Outline>();
+-            Assert.That(originalOutline, Is.Not.Null);
++            Transform handVisual = FindPresented(fixture.PlayerHand,
++                "hand-action");
++            Image originalBorder = handVisual.Find("ActionableOutline")
++                ?.GetComponent<Image>();
++            Assert.That(originalBorder, Is.Not.Null);
+             fixture.Presenter.ApplySnapshot(Snapshot(2,
+                 Player(0, hand: Zone(hand, idleHand), front: Zone(front),
+                     energy: Zone(energy)),
+                 Player(1, front: Zone(opponent)),
+                 playableHand: new[] { "hand-action" },
+                 activatableMain: new[] { "front-action", "energy-action",
+                     "opponent-action" }));
+-            Transform reconciledFace = ActionableFace(FindPresented(
+-                fixture.PlayerHand, "hand-action"));
+-            Assert.That(reconciledFace, Is.SameAs(handFace));
+-            Assert.That(reconciledFace.GetComponents<Outline>(),
+-                Is.EqualTo(new[] { originalOutline }));
++            Transform reconciledVisual = FindPresented(fixture.PlayerHand,
++                "hand-action");
++            Assert.That(reconciledVisual, Is.SameAs(handVisual));
++            Assert.That(reconciledVisual.Find("ActionableOutline")
++                ?.GetComponent<Image>(), Is.SameAs(originalBorder));
+ 
+             AssertActionableOutline(fixture.PlayerHand, "hand-action",
+                 new Color32(0, 200, 255, 255));
+             AssertNoEnabledOutline(fixture.PlayerHand, "hand-idle");
+             AssertActionableOutline(fixture.PlayerFront, "front-action",
+                 new Color32(255, 196, 64, 255));
+             AssertActionableOutline(fixture.PlayerEnergy, "energy-action",
+                 new Color32(255, 196, 64, 255));
+             AssertNoEnabledOutline(fixture.OpponentFront, "opponent-action");
+         }
+@@ -5996,44 +5996,47 @@ namespace FYP.UA.Networking.Tests
+         private static ZoneSnapshot Zone(params CardSnapshot[] cards)
+         {
+             return new ZoneSnapshot(cards.Length, cards);
+         }
+ 
+         private static ZoneSnapshot EmptyZone()
+         {
+             return new ZoneSnapshot(0, Array.Empty<CardSnapshot>());
+         }
+ 
+-        private static Transform ActionableFace(Transform visual) =>
+-            visual?.Find("Front") ?? visual?.Find("Image");
+-
+         private static bool EnabledOutline(Transform visual)
+         {
+-            Outline outline = ActionableFace(visual)?.GetComponent<Outline>();
+-            return outline != null && outline.enabled;
++            Image border = visual?.Find("ActionableOutline")
++                ?.GetComponent<Image>();
++            return border != null && border.enabled;
+         }
+ 
+         private static void AssertActionableOutline(Transform root,
+             string key, Color expectedColor)
+         {
+             Transform visual = FindPresented(root, key);
+             Assert.That(visual, Is.Not.Null);
+-            Assert.That(visual.Find("ActionableOutline"), Is.Null,
+-                "Actionable visuals use the same face Outline design as Sideline.");
+-            Transform face = ActionableFace(visual);
+-            Assert.That(face, Is.Not.Null);
+-            Outline[] outlines = face.GetComponents<Outline>();
+-            Assert.That(outlines, Has.Length.EqualTo(1));
+-            Assert.That(outlines[0].enabled, Is.True);
+-            Assert.That(outlines[0].effectColor, Is.EqualTo(expectedColor));
+-            Assert.That(outlines[0].effectDistance,
+-                Is.EqualTo(new Vector2(5f, -5f)));
++            Transform borderTransform = visual.Find("ActionableOutline");
++            Assert.That(borderTransform, Is.Not.Null);
++            Image border = borderTransform.GetComponent<Image>();
++            Assert.That(border, Is.Not.Null);
++            Assert.That(border.enabled, Is.True);
++            Assert.That(border.color, Is.EqualTo(expectedColor));
++            Assert.That(border.raycastTarget, Is.False);
++            Assert.That(borderTransform.GetSiblingIndex(), Is.Zero);
++            RectTransform rect = (RectTransform)borderTransform;
++            Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
++            Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
++            Assert.That(rect.offsetMin,
++                Is.EqualTo(new Vector2(-5f, -5f)));
++            Assert.That(rect.offsetMax,
++                Is.EqualTo(new Vector2(5f, 5f)));
+         }
+ 
+         private static void AssertNoEnabledOutline(Transform root, string key)
+         {
+             Transform visual = FindPresented(root, key);
+             Assert.That(visual, Is.Not.Null);
+             Assert.That(EnabledOutline(visual), Is.False);
+         }
+ 
+         private static CardLayerSnapshot Layer(string instanceId,

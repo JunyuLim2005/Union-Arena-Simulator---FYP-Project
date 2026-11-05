@@ -1,0 +1,79 @@
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path -LiteralPath 'C:\Users\Inori\Unity\FYP').Path
+$staging = (Resolve-Path -LiteralPath (Join-Path $project 'Build\CardContentVerification\Windows')).Path
+$destination = (Resolve-Path -LiteralPath 'D:\FYP').Path
+$stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
+$backup = 'D:\FYP-PlayerBackup-' + $stamp
+$evidence = Join-Path $project ('.superpowers\sdd\draw-animation-task-4-deploy-' + $stamp)
+Start-Transcript -LiteralPath ($evidence + '.log')
+function Get-ProtectedFingerprint {
+    $files = @(Get-ChildItem -LiteralPath 'D:\FYP\Cards' -File -Recurse -Force)
+    $active = Get-FileHash -LiteralPath 'D:\FYP\Cards\active-version.json' -Algorithm SHA256
+    $result = [ordered]@{CardsCount=$files.Count; CardsBytes=[long](($files | Measure-Object Length -Sum).Sum); ActiveVersionSha256=$active.Hash; ZipExists=(Test-Path -LiteralPath 'D:\FYP\FYP.zip')}
+    if ($result.ZipExists) {
+        $zip = Get-Item -LiteralPath 'D:\FYP\FYP.zip'
+        $result.ZipSha256 = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash
+        $result.ZipBytes = $zip.Length
+        $result.ZipLastWriteUtc = $zip.LastWriteTimeUtc.ToString('o')
+        $result.ZipCreationUtc = $zip.CreationTimeUtc.ToString('o')
+    }
+    return $result
+}
+function Map-PlayerRelativePath([string]$relative) {
+    if ($relative -ceq 'CardContentVerification.exe') { return 'FYP.exe' }
+    if ($relative.StartsWith('CardContentVerification_Data\', [StringComparison]::Ordinal)) { return 'FYP_Data\' + $relative.Substring('CardContentVerification_Data\'.Length) }
+    return $relative
+}
+$before = Get-ProtectedFingerprint
+Write-Output ('Before=' + ($before | ConvertTo-Json -Compress))
+if ($before.CardsCount -ne 244 -or $before.CardsBytes -ne 3678520170 -or $before.ActiveVersionSha256 -ne 'D616B9656B350579FD801165EDF4C394F8F60DDB92AC7F06B7A283C12D5122A7' -or $before.ZipExists) { throw 'Protected baseline differs from task start.' }
+$expectedSource = @('CardContentVerification.exe','CardContentVerification_Data','D3D12','FYP_BurstDebugInformation_DoNotShip','MonoBleedingEdge','UnityCrashHandler64.exe','UnityPlayer.dll','WinPixEventRuntime.dll')
+$sourceItems = @(Get-ChildItem -LiteralPath $staging -Force)
+if (@(Compare-Object -ReferenceObject $expectedSource -DifferenceObject @($sourceItems.Name)).Count -ne 0) { throw 'Unexpected staging roots.' }
+$reparse = @(Get-ChildItem -LiteralPath $staging -Force -Recurse | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 })
+if ($reparse.Count -ne 0) { throw 'Staging contains reparse points.' }
+$expectedDestination = @('FYP.exe','FYP_Data','D3D12','FYP_BurstDebugInformation_DoNotShip','MonoBleedingEdge','UnityCrashHandler64.exe','UnityPlayer.dll','WinPixEventRuntime.dll')
+$oldItems = @($expectedDestination | ForEach-Object { $candidate = Join-Path $destination $_; if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate -Force } })
+foreach ($item in $oldItems) {
+    $resolved = (Resolve-Path -LiteralPath $item.FullName).Path
+    if (-not $resolved.StartsWith($destination + '\', [StringComparison]::OrdinalIgnoreCase) -or $item.Name -in @('Cards','FYP.zip')) { throw "Unsafe Player target: $resolved" }
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Player root is a reparse point: $resolved" }
+}
+$oldManifest = @($oldItems | ForEach-Object { if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -File -Recurse -Force } else { $_ } } | ForEach-Object { [pscustomobject]@{RelativePath=$_.FullName.Substring($destination.Length+1); Sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash} })
+$oldManifest | Export-Csv -LiteralPath ($evidence + '-backup-hashes.csv') -NoTypeInformation
+$running = @(Get-Process -Name FYP -ErrorAction SilentlyContinue)
+foreach ($process in $running) {
+    if ($process.Path -ine 'D:\FYP\FYP.exe') { throw "Unexpected FYP process path: $($process.Path)" }
+    Write-Output "Stopping verified existing Player: PID=$($process.Id), Path=$($process.Path)"
+    Stop-Process -Id $process.Id
+    $process.WaitForExit()
+}
+New-Item -ItemType Directory -Path $backup | Out-Null
+foreach ($item in $oldItems) { Move-Item -LiteralPath $item.FullName -Destination (Join-Path $backup $item.Name) }
+foreach ($entry in $oldManifest) {
+    $backedUpHash = (Get-FileHash -LiteralPath (Join-Path $backup $entry.RelativePath) -Algorithm SHA256).Hash
+    if ($backedUpHash -ne $entry.Sha256) { throw "Backup hash mismatch: $($entry.RelativePath)" }
+}
+Write-Output "Backup=$backup; BackupFiles=$($oldManifest.Count); BackupHashMismatches=0"
+foreach ($item in $sourceItems) {
+    $targetName = $item.Name
+    if ($targetName -ceq 'CardContentVerification.exe') { $targetName = 'FYP.exe' }
+    if ($targetName -ceq 'CardContentVerification_Data') { $targetName = 'FYP_Data' }
+    Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $destination $targetName) -Recurse -Force
+}
+$comparison = @(Get-ChildItem -LiteralPath $staging -File -Recurse -Force | ForEach-Object {
+    $sourceRelative = $_.FullName.Substring($staging.Length+1)
+    $targetRelative = Map-PlayerRelativePath $sourceRelative
+    $sourceHash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+    $targetHash = (Get-FileHash -LiteralPath (Join-Path $destination $targetRelative) -Algorithm SHA256).Hash
+    [pscustomobject]@{StagingPath=$sourceRelative; DeployedPath=$targetRelative; StagingSha256=$sourceHash; DeployedSha256=$targetHash; Match=($sourceHash -ceq $targetHash)}
+})
+$comparison | Export-Csv -LiteralPath ($evidence + '-deployed-hashes.csv') -NoTypeInformation
+$deployedFiles = @($expectedDestination | ForEach-Object { $item = Get-Item -LiteralPath (Join-Path $destination $_); if ($item.PSIsContainer) { Get-ChildItem -LiteralPath $item.FullName -File -Recurse -Force } else { $item } })
+$mismatches = @($comparison | Where-Object { -not $_.Match })
+if ($mismatches.Count -ne 0 -or $deployedFiles.Count -ne $comparison.Count) { throw 'Deployment comparison failed.' }
+$after = Get-ProtectedFingerprint
+if (($before | ConvertTo-Json -Compress) -cne ($after | ConvertTo-Json -Compress)) { throw 'Protected content changed.' }
+[ordered]@{CompletedUtc=[DateTime]::UtcNow.ToString('o'); Backup=$backup; BackupFiles=$oldManifest.Count; StagingFiles=$comparison.Count; DeployedFiles=$deployedFiles.Count; Sha256Mismatches=$mismatches.Count; Before=$before; After=$after; HashManifest=($evidence+'-deployed-hashes.csv'); BackupManifest=($evidence+'-backup-hashes.csv')} | ConvertTo-Json -Depth 5
+Stop-Transcript
+exit 0

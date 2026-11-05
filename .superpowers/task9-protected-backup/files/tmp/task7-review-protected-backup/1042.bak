@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Passed" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.5225205">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1084" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.522521" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1174" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.490090" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38788" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1175" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.485551" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1176" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="153" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.481752" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1179" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="150" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.477673" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1034" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="80" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.472944" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1101" name="InvalidMatchResultWiringFailsClosed" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:49Z" duration="12.456078" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1095" name="InvalidMatchResultWiringFailsClosed(&quot;missing presenter reference&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;missing presenter reference&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1266634179" result="Passed" start-time="2026-10-27 19:35:37Z" end-time="2026-10-27 19:35:40Z" duration="3.122601" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1096" name="InvalidMatchResultWiringFailsClosed(&quot;duplicate dialog&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;duplicate dialog&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1064681426" result="Passed" start-time="2026-10-27 19:35:40Z" end-time="2026-10-27 19:35:42Z" duration="2.077293" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1097" name="InvalidMatchResultWiringFailsClosed(&quot;wrong backdrop&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;wrong backdrop&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="557305443" result="Passed" start-time="2026-10-27 19:35:42Z" end-time="2026-10-27 19:35:44Z" duration="1.967750" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1098" name="InvalidMatchResultWiringFailsClosed(&quot;wrong collapse caption&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;wrong collapse caption&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="610502488" result="Passed" start-time="2026-10-27 19:35:44Z" end-time="2026-10-27 19:35:46Z" duration="1.772425" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1099" name="InvalidMatchResultWiringFailsClosed(&quot;active at rest&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;active at rest&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1372660888" result="Passed" start-time="2026-10-27 19:35:46Z" end-time="2026-10-27 19:35:48Z" duration="1.772887" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+]]></output>
+                </test-case>
+                <test-case id="1100" name="InvalidMatchResultWiringFailsClosed(&quot;not last sibling&quot;)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.InvalidMatchResultWiringFailsClosed(&quot;not last sibling&quot;)" methodname="InvalidMatchResultWiringFailsClosed" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1608403933" result="Passed" start-time="2026-10-27 19:35:48Z" end-time="2026-10-27 19:35:49Z" duration="1.716197" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Battle pass-block button wired.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

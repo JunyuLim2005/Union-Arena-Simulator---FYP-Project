@@ -75,7 +75,7 @@ namespace FYP.CardContent
                 }
                 else
                 {
-                    CardContentBackendResult<string> data =
+                    CardContentBackendResult<CardContentPayload> data =
                         await backend.LoadCardDataAsync(cancellationToken);
                     if (cancellationToken.IsCancellationRequested ||
                         data == null ||
@@ -196,7 +196,7 @@ namespace FYP.CardContent
                 return FallbackOrFirstInstallFailure(progress, canUseOldVersion, active, activated.ErrorMessage);
             }
 
-            CardContentBackendResult<string> newData =
+            CardContentBackendResult<CardContentPayload> newData =
                 await backend.LoadCardDataAsync(cancellationToken);
             bool dataCancelled = cancellationToken.IsCancellationRequested ||
                 newData == null ||
@@ -326,7 +326,7 @@ namespace FYP.CardContent
                     ResultError(catalog));
             }
 
-            CardContentBackendResult<string> data =
+            CardContentBackendResult<CardContentPayload> data =
                 await backend.LoadCardDataAsync(cancellationToken);
             string dataError;
             if (!TryActivateCardData(data, true, out dataError))
@@ -347,7 +347,7 @@ namespace FYP.CardContent
         }
 
         private static bool TryActivateCardData(
-            CardContentBackendResult<string> result,
+            CardContentBackendResult<CardContentPayload> result,
             bool allowLegacyFallback,
             out string error)
         {

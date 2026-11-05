@@ -189,7 +189,7 @@ namespace FYP.CardContent.Tests.PlayMode
                 LoadActiveCatalogAsync(ActiveContentVersion value,
                     System.Threading.CancellationToken token) =>
                     throw new NotSupportedException();
-            public System.Threading.Tasks.Task<CardContentBackendResult<string>>
+            public System.Threading.Tasks.Task<CardContentBackendResult<CardContentPayload>>
                 LoadCardDataAsync(System.Threading.CancellationToken token) =>
                     throw new NotSupportedException();
             public System.Threading.Tasks.Task<CardContentBackendResult<CardContentManifest>>

@@ -930,7 +930,7 @@ namespace FYP.CardContent.Tests.EditMode
         {
             public bool CancellationObserved { get; private set; }
             public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<CardContentBackendResult<string>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<CardContentBackendResult<CardContentPayload>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
             {
                 var source = new TaskCompletionSource<CardContentBackendResult<CardContentManifest>>();
@@ -953,7 +953,7 @@ namespace FYP.CardContent.Tests.EditMode
             public int DisposeCallCount { get; private set; }
             public OverlapBackend(CardContentManifest manifest) { this.manifest = manifest; }
             public Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<CardContentBackendResult<string>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
+            public Task<CardContentBackendResult<CardContentPayload>> LoadCardDataAsync(CancellationToken cancellationToken) { throw new NotSupportedException(); }
             public Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken)
             {
                 FetchCallCount++;

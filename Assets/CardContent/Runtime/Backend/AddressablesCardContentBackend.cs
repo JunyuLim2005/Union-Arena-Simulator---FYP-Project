@@ -58,7 +58,7 @@ namespace FYP.CardContent
                 new AddressableCardDataLoader(this.activeLocations);
         }
 
-        public Task<CardContentBackendResult<string>> LoadCardDataAsync(
+        public Task<CardContentBackendResult<CardContentPayload>> LoadCardDataAsync(
             CancellationToken cancellationToken)
         {
             ThrowIfDisposed();

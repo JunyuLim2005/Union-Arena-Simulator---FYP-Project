@@ -48,6 +48,30 @@ namespace FYP.CardContent.Tests.EditMode
 
     public sealed class AddressableCardDataLoaderTests
     {
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public async Task LoadAsync_EnglishIsOptionalAndBothHandlesAreReleased(bool hasEnglish, bool englishFails)
+        {
+            IResourceLocation main = Location();
+            var english = new ResourceLocationBase("english", "en.bundle", "provider", typeof(TextAsset));
+            int releases = 0;
+            var loader = new AddressableCardDataLoader(new FixedLocationResolver(main, hasEnglish ? english : null),
+                location => new CardDataAssetOperation(
+                    Task.FromResult(location == main ? new TextAsset("[{\"CardId\":\"A\"}]") :
+                        englishFails ? null : new TextAsset("English JSON")),
+                    () => location == main || !englishFails, () => null, () => releases++));
+            CardContentBackendResult<CardContentPayload> result = await loader.LoadAsync(CancellationToken.None);
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.CardJson, Is.EqualTo("[{\"CardId\":\"A\"}]"));
+            Assert.That(result.Value.EnglishTextJson, Is.EqualTo(hasEnglish && !englishFails ? "English JSON" : null));
+            Assert.That(releases, Is.EqualTo(hasEnglish ? 2 : 1));
+            CardContentData.SetValidated(result.Value);
+            Assert.That(CardContentData.TryGetEnglishTextJson(out string text), Is.EqualTo(hasEnglish && !englishFails));
+            CardContentData.Clear();
+            Assert.That(CardContentData.TryGetEnglishTextJson(out _), Is.False);
+        }
+
         [Test]
         public async Task LoadAsync_loads_the_exact_active_catalog_location()
         {
@@ -71,7 +95,7 @@ namespace FYP.CardContent.Tests.EditMode
                         () => { });
                 });
 
-            CardContentBackendResult<string> result =
+            CardContentBackendResult<CardContentPayload> result =
                 await loader.LoadAsync(CancellationToken.None);
 
             Assert.That(result.IsSuccess, Is.True);
@@ -88,7 +112,7 @@ namespace FYP.CardContent.Tests.EditMode
                 location => throw new AssertionException(
                     "Asset load must not start."));
 
-            CardContentBackendResult<string> result =
+            CardContentBackendResult<CardContentPayload> result =
                 await loader.LoadAsync(CancellationToken.None);
 
             Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.ContentNotFound));
@@ -107,11 +131,11 @@ namespace FYP.CardContent.Tests.EditMode
                     () => null,
                     () => assetReleases++));
 
-            CardContentBackendResult<string> result =
+            CardContentBackendResult<CardContentPayload> result =
                 await loader.LoadAsync(CancellationToken.None);
 
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value, Is.EqualTo(text.text));
+            Assert.That(result.Value.CardJson, Is.EqualTo(text.text));
             Assert.That(assetReleases, Is.EqualTo(1));
         }
 
@@ -152,11 +176,11 @@ namespace FYP.CardContent.Tests.EditMode
                     () => null,
                     () => releases++));
 
-            Task<CardContentBackendResult<string>> pending =
+            Task<CardContentBackendResult<CardContentPayload>> pending =
                 loader.LoadAsync(cancellation.Token);
             cancellation.Cancel();
             completion.SetResult(new TextAsset("late"));
-            CardContentBackendResult<string> result = await pending;
+            CardContentBackendResult<CardContentPayload> result = await pending;
 
             Assert.That(result.Status, Is.EqualTo(CardContentBackendStatus.Cancelled));
             Assert.That(result.Value, Is.Null);
@@ -176,10 +200,12 @@ namespace FYP.CardContent.Tests.EditMode
             IActiveCatalogLocationResolver
         {
             private readonly IResourceLocation location;
+            private readonly IResourceLocation english;
 
-            public FixedLocationResolver(IResourceLocation location)
+            public FixedLocationResolver(IResourceLocation location, IResourceLocation english = null)
             {
                 this.location = location;
+                this.english = english;
             }
 
             public object Key { get; private set; }
@@ -198,6 +224,11 @@ namespace FYP.CardContent.Tests.EditMode
             public bool TryLocate(object key, Type type,
                 out IResourceLocation resolved)
             {
+                if (Equals(key, "data/ua_card_text_en"))
+                {
+                    resolved = english;
+                    return english != null;
+                }
                 Key = key;
                 Type = type;
                 resolved = location;

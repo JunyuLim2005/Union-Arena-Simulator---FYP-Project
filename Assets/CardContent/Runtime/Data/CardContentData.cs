@@ -5,6 +5,19 @@ using Newtonsoft.Json.Linq;
 
 namespace FYP.CardContent
 {
+    public sealed class CardContentPayload
+    {
+        public CardContentPayload(string cardJson, string englishTextJson = null, string englishTextError = null)
+        {
+            CardJson = cardJson;
+            EnglishTextJson = englishTextJson;
+            EnglishTextError = englishTextError;
+        }
+        public string CardJson { get; }
+        public string EnglishTextJson { get; }
+        public string EnglishTextError { get; }
+    }
+
     public sealed class CardContentDataException : Exception
     {
         public CardContentDataException(string message, Exception inner = null)
@@ -16,7 +29,15 @@ namespace FYP.CardContent
     public static class CardContentData
     {
         public const string Address = "data/ua_cards_unity";
+        public const string EnglishTextAddress = "data/ua_card_text_en";
         private static string activeJson;
+        private static string activeEnglishJson;
+
+        public static bool TryGetEnglishTextJson(out string json)
+        {
+            json = activeEnglishJson;
+            return !string.IsNullOrEmpty(json);
+        }
 
         public static bool TryGetJson(out string json)
         {
@@ -26,13 +47,20 @@ namespace FYP.CardContent
 
         internal static void SetValidated(string json)
         {
-            CardContentDataValidator.Validate(json);
-            activeJson = json;
+            SetValidated(new CardContentPayload(json));
+        }
+
+        internal static void SetValidated(CardContentPayload payload)
+        {
+            CardContentDataValidator.Validate(payload?.CardJson);
+            activeJson = payload.CardJson;
+            activeEnglishJson = payload.EnglishTextJson;
         }
 
         internal static void Clear()
         {
             activeJson = null;
+            activeEnglishJson = null;
         }
     }
 

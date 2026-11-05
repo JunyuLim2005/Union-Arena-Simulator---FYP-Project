@@ -10,7 +10,7 @@ namespace FYP.CardContent
 {
     internal interface ICardDataLoader
     {
-        Task<CardContentBackendResult<string>> LoadAsync(
+        Task<CardContentBackendResult<CardContentPayload>> LoadAsync(
             CancellationToken cancellationToken);
     }
 
@@ -41,7 +41,20 @@ namespace FYP.CardContent
                 throw new ArgumentNullException(nameof(assetFactory));
         }
 
-        public async Task<CardContentBackendResult<string>> LoadAsync(
+        public async Task<CardContentBackendResult<CardContentPayload>> LoadAsync(
+            CancellationToken cancellationToken)
+        {
+            CardContentBackendResult<string> main = await LoadTextAsync(CardContentData.Address, cancellationToken);
+            if (!main.IsSuccess)
+                return CardContentBackendResult<CardContentPayload>.Failure(main.Status, main.ErrorMessage, main.Exception);
+            CardContentBackendResult<string> english = await LoadTextAsync(CardContentData.EnglishTextAddress, cancellationToken);
+            if (english.Status == CardContentBackendStatus.Cancelled)
+                return CardContentBackendResult<CardContentPayload>.Failure(english.Status, english.ErrorMessage, english.Exception);
+            return CardContentBackendResult<CardContentPayload>.Success(new CardContentPayload(
+                main.Value, english.IsSuccess ? english.Value : null, english.IsSuccess ? null : english.ErrorMessage));
+        }
+
+        private async Task<CardContentBackendResult<string>> LoadTextAsync(string address,
             CancellationToken cancellationToken)
         {
             CardDataAssetOperation asset = null;
@@ -50,7 +63,7 @@ namespace FYP.CardContent
                 if (cancellationToken.IsCancellationRequested)
                     return Cancelled();
                 if (!resolver.TryLocate(
-                        CardContentData.Address,
+                        address,
                         typeof(TextAsset),
                         out IResourceLocation location))
                 {

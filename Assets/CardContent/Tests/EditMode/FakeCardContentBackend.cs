@@ -59,13 +59,16 @@ namespace FYP.CardContent.Tests.EditMode
             return Task.FromResult(manifestResults.Dequeue());
         }
 
-        public Task<CardContentBackendResult<string>> LoadCardDataAsync(
+        public Task<CardContentBackendResult<CardContentPayload>> LoadCardDataAsync(
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(dataResults.Count == 0
+            CardContentBackendResult<string> result = dataResults.Count == 0
                 ? CardContentBackendResult<string>.Success(
                     "[{\"CardId\":\"TEST/DEFAULT-001C\",\"ImageUrl\":\"images/TEST_DEFAULT-001C\"}]")
-                : dataResults.Dequeue());
+                : dataResults.Dequeue();
+            return Task.FromResult(result.IsSuccess
+                ? CardContentBackendResult<CardContentPayload>.Success(new CardContentPayload(result.Value))
+                : CardContentBackendResult<CardContentPayload>.Failure(result.Status, result.ErrorMessage, result.Exception));
         }
 
         public bool IsBundleCached(CardBundleRecord record)

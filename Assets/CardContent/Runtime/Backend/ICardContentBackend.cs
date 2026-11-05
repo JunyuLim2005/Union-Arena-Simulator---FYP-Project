@@ -87,7 +87,7 @@ namespace FYP.CardContent
     public interface ICardContentBackend : IDisposable
     {
         Task<CardContentBackendResult> LoadActiveCatalogAsync(ActiveContentVersion version, CancellationToken cancellationToken);
-        Task<CardContentBackendResult<string>> LoadCardDataAsync(CancellationToken cancellationToken);
+        Task<CardContentBackendResult<CardContentPayload>> LoadCardDataAsync(CancellationToken cancellationToken);
         Task<CardContentBackendResult<CardContentManifest>> FetchManifestAsync(Uri uri, CancellationToken cancellationToken);
         bool IsBundleCached(CardBundleRecord record);
         Task<CardContentBackendResult> StageBundleAsync(CardBundleRecord record, IProgress<CardDownloadProgress> progress, CancellationToken cancellationToken);

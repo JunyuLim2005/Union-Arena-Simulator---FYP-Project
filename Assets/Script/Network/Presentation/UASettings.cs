@@ -4,6 +4,7 @@ using UnityEngine;
 namespace FYP.UA.Presentation
 {
     public enum UADisplayMode { Windowed = 0, Borderless = 1 }
+    public enum UACardLanguage { Japanese = 0, English = 1 }
 
     public readonly struct UADisplaySettings : IEquatable<UADisplaySettings>
     {
@@ -29,6 +30,18 @@ namespace FYP.UA.Presentation
     public static class UASettings
     {
         internal const string BgmVolumeKey = "ua.settings.bgmVolume";
+        internal const string CardLanguageKey = "ua.settings.cardLanguage";
+        public static UACardLanguage CardLanguage
+        {
+            get => PlayerPrefs.GetInt(CardLanguageKey, 0) == 1 ? UACardLanguage.English : UACardLanguage.Japanese;
+            set
+            {
+                if (value != UACardLanguage.Japanese && value != UACardLanguage.English)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                PlayerPrefs.SetInt(CardLanguageKey, (int)value);
+                PlayerPrefs.Save();
+            }
+        }
         internal const string SfxVolumeKey = "ua.settings.sfxVolume";
         internal const string DisplayModeKey = "ua.settings.displayMode";
         internal const string ResolutionWidthKey = "ua.settings.resolutionWidth";
@@ -89,7 +102,7 @@ namespace FYP.UA.Presentation
         internal static void ResetForTests()
         {
             foreach (string key in new[] { BgmVolumeKey, SfxVolumeKey, DisplayModeKey,
-                         ResolutionWidthKey, ResolutionHeightKey })
+                         ResolutionWidthKey, ResolutionHeightKey, CardLanguageKey })
                 PlayerPrefs.DeleteKey(key);
             PlayerPrefs.Save();
             BgmVolumeChanged = null;

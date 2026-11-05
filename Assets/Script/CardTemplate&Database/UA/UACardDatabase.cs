@@ -57,6 +57,7 @@ public class UACardDatabase : BaseCardDatabase<UACardTemplate>
                 else
                     Debug.LogWarning($"[Union Arena] 跳过重复卡牌 ID: {card.CardId}");
             }
+            UACardTranslationCatalog.Reload(Templates.Values);
         }
         catch (System.Exception e) { Debug.LogError($"[Union Arena] 解析失败: {e.Message}"); }
     }

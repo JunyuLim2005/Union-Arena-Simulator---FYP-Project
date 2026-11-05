@@ -4,18 +4,19 @@ public class UADeckEntryUI : BaseDeckEntryUI<UACardTemplate>
 {
     protected override void OnSetupCustomUI(UACardTemplate data)
     {
-        // UA×¨ÊôUIÂß¼­£¬±ÈÈçÏÔÊ¾BP¡¢ÑÕÉ«µÈ£¬ÔİÊ±Áô¿Õ
+        if (cardNameText != null) cardNameText.text = UACardDisplayText.Resolve(data).Name;
+        // UAä¸“å±UIé€»è¾‘ï¼Œæ¯”å¦‚æ˜¾ç¤ºBPã€é¢œè‰²ç­‰ï¼Œæš‚æ—¶ç•™ç©º
     }
 
     public override void OnPointerClick(PointerEventData eventData)
     {
-        // ×ó¼üµ¥»÷ ¡ú ÏÔÊ¾¿¨ÅÆÏêÇé
+        // å·¦é”®å•å‡» â†’ æ˜¾ç¤ºå¡ç‰Œè¯¦æƒ…
         if (eventData.button == PointerEventData.InputButton.Left)
         {
             deckBuilderUI?.ShowCardDetail(currentData);
         }
 
-        // ÓÒ¼ü ¡ú ´Ó¿¨×éÒÆ³ıÒ»ÕÅ
+        // å³é”® â†’ ä»å¡ç»„ç§»é™¤ä¸€å¼ 
         if (eventData.button == PointerEventData.InputButton.Right)
         {
             deckBuilderUI?.RemoveCardFromDeck(cardId);

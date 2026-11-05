@@ -108,5 +108,38 @@ namespace FYP.UA.EditorTests
             card.CardId = "UA44BT/EVA-1-003U★★";
             Assert.That(UACardDisplayText.Resolve(card).Name, Is.EqualTo("Rei Ayanami"));
         }
+
+        [Test]
+        public void DeckEntryDeckDetailAndBattleDetailUseSameEnglishText()
+        {
+            UACardTranslationCatalog.Activate(UACardTranslationCatalog.Parse(Catalog(Record()).ToString(), new[] { card }));
+            UASettings.CardLanguage = UACardLanguage.English;
+            var root = new GameObject("Translation UI test");
+            try
+            {
+                var deck = root.AddComponent<UADeckBuilderUI>();
+                var battle = root.AddComponent<UABattleDetailPanel>();
+                var entry = root.AddComponent<UADeckEntryUI>();
+                TMPro.TextMeshProUGUI NewText(string name)
+                {
+                    var child = new GameObject(name, typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+                    child.transform.SetParent(root.transform, false);
+                    return child.GetComponent<TMPro.TextMeshProUGUI>();
+                }
+                deck.cardNameText = NewText("Deck name");
+                deck.cardEffectText = NewText("Deck effect");
+                battle.effectText = NewText("Battle effect");
+                entry.cardNameText = NewText("Entry name");
+                deck.ShowCardDetail(card);
+                battle.ShowDetail(card);
+                entry.Setup(card, 1, deck);
+                Assert.That(deck.cardNameText.text, Is.EqualTo("Rei Ayanami"));
+                Assert.That(entry.cardNameText.text, Is.EqualTo("Rei Ayanami"));
+                Assert.That(deck.cardEffectText.text, Is.EqualTo(battle.effectText.text));
+                Assert.That(battle.effectText.text, Does.Contain("Second effect."));
+                Assert.That(battle.effectText.text, Does.Not.Contain("[Trigger] [Draw]"));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
     }
 }

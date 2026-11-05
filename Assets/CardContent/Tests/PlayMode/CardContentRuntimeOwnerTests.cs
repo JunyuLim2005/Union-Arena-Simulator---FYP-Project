@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,11 +11,21 @@ namespace FYP.CardContent.Tests.PlayMode
 {
     public sealed class CardContentRuntimeOwnerTests
     {
+        private bool originalRunInBackground;
+
         [SetUp]
-        public void SetUp() => CardContentData.Clear();
+        public void SetUp()
+        {
+            CardContentData.Clear();
+            originalRunInBackground = Application.runInBackground;
+        }
 
         [TearDown]
-        public void TearDown() => CardContentData.Clear();
+        public void TearDown()
+        {
+            Application.runInBackground = originalRunInBackground;
+            CardContentData.Clear();
+        }
 
         [UnityTest]
         public IEnumerator Owner_exposes_the_resolver_backed_sprite_provider()
@@ -93,6 +105,34 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Bootstrapper_enables_background_execution_only_while_update_runs()
+        {
+            Application.runInBackground = false;
+            var backend = new TrackingBackend();
+            var host = new GameObject("background-card-content-test");
+            host.SetActive(false);
+            CardContentBootstrapper bootstrapper =
+                host.AddComponent<CardContentBootstrapper>();
+            bootstrapper.ConfigureForTests(CreateCoordinator(backend));
+
+            host.SetActive(true);
+            yield return null;
+
+            Assert.That(backend.FetchManifestCallCount, Is.EqualTo(1));
+            Assert.That(Application.runInBackground, Is.True);
+
+            backend.CompleteManifest(CardContentBackendResult<CardContentManifest>
+                .Failure(CardContentBackendStatus.NetworkFailure, "offline"));
+            while (!bootstrapper.CurrentOperation.IsCompleted)
+                yield return null;
+
+            Assert.That(Application.runInBackground, Is.False);
+
+            UnityEngine.Object.Destroy(host);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Failed_initialization_does_not_publish_a_half_initialized_singleton()
         {
             Assert.That(
@@ -139,7 +179,12 @@ namespace FYP.CardContent.Tests.PlayMode
 
         private sealed class TrackingBackend : ICardContentBackend
         {
+            private readonly TaskCompletionSource<
+                CardContentBackendResult<CardContentManifest>> manifestCompletion =
+                new TaskCompletionSource<CardContentBackendResult<CardContentManifest>>();
+
             public int DisposeCallCount { get; private set; }
+            public int FetchManifestCallCount { get; private set; }
             public System.Threading.Tasks.Task<CardContentBackendResult>
                 LoadActiveCatalogAsync(ActiveContentVersion value,
                     System.Threading.CancellationToken token) =>
@@ -149,8 +194,16 @@ namespace FYP.CardContent.Tests.PlayMode
                     throw new NotSupportedException();
             public System.Threading.Tasks.Task<CardContentBackendResult<CardContentManifest>>
                 FetchManifestAsync(Uri value,
-                    System.Threading.CancellationToken token) =>
-                    throw new NotSupportedException();
+                    System.Threading.CancellationToken token)
+            {
+                FetchManifestCallCount++;
+                return manifestCompletion.Task;
+            }
+            public void CompleteManifest(
+                CardContentBackendResult<CardContentManifest> result)
+            {
+                manifestCompletion.SetResult(result);
+            }
             public bool IsBundleCached(CardBundleRecord value) => false;
             public System.Threading.Tasks.Task<CardContentBackendResult>
                 StageBundleAsync(CardBundleRecord value,

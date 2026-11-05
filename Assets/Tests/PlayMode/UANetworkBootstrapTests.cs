@@ -1300,8 +1300,11 @@ namespace FYP.UA.Networking.Tests
             Assert.That(statusTexts, Has.Length.EqualTo(1),
                 "Bootstrap must render connection state with one text only.");
             Assert.That(status.font, Is.Not.Null);
-            Assert.That(status.font.name, Does.Contain("SimHei"),
-                "Dynamic Chinese status text must use the project font.");
+            Assert.That(status.font, Is.SameAs(UAModernTheme.BodyFont),
+                "Connection status must retain the current UI body font.");
+            Assert.That(status.font.fallbackFontAssetTable.Any(font =>
+                font != null && font.name.StartsWith("NotoSansJP", StringComparison.Ordinal)), Is.True,
+                "The current UI font must retain its CJK fallback for dynamic status text.");
             Component[] components = SceneManager.GetActiveScene()
                 .GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Component>(true)).ToArray();

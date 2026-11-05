@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.3712248">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1178" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.371225" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1233" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.343615" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33408" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1234" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.339573" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1235" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.335116" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1238" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.332274" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:05Z" duration="2.324903" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1012" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1724878183" result="Failed" label="Error" start-time="2026-11-05 08:18:03Z" end-time="2026-11-05 08:18:04Z" duration="1.603106" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[UnityEngine.MissingComponentException : There is no 'CanvasGroup' attached to the "Enemy_Hand_Area" game object, but a script is trying to access it.
+You probably need to add a CanvasGroup to the game object "Enemy_Hand_Area". Or your script needs to check if the component is attached before using it.]]></message>
+                  <stack-trace><![CDATA[  at UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) [0x000cd] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) [0x00010] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.CanvasGroup.set_alpha (System.Single value) [0x00006] in <e38a05dc40cb4f9eb7c6234262785c89>:0 
+  at FYP.UA.Editor.UABattleStyleBuilder.Apply (UnityEngine.SceneManagement.Scene scene) [0x004a5] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UABattleStyleBuilder.cs:67 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.Battle (UnityEngine.SceneManagement.Scene scene) [0x003cf] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:428 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.ApplyToScene (UnityEngine.SceneManagement.Scene scene) [0x003d2] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:77 
+  at FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable () [0x00042] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UABattleStyleBuilderTests.cs:44 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1377298963" result="Failed" label="Error" start-time="2026-11-05 08:18:04Z" end-time="2026-11-05 08:18:05Z" duration="0.697907" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[UnityEngine.MissingComponentException : There is no 'CanvasGroup' attached to the "Enemy_Hand_Area" game object, but a script is trying to access it.
+You probably need to add a CanvasGroup to the game object "Enemy_Hand_Area". Or your script needs to check if the component is attached before using it.]]></message>
+                  <stack-trace><![CDATA[  at UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) [0x000cd] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) [0x00010] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.CanvasGroup.set_alpha (System.Single value) [0x00006] in <e38a05dc40cb4f9eb7c6234262785c89>:0 
+  at FYP.UA.Editor.UABattleStyleBuilder.Apply (UnityEngine.SceneManagement.Scene scene) [0x004a5] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UABattleStyleBuilder.cs:67 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.Battle (UnityEngine.SceneManagement.Scene scene) [0x003cf] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:428 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.ApplyToScene (UnityEngine.SceneManagement.Scene scene) [0x003d2] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:77 
+  at FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail () [0x0000a] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UABattleStyleBuilderTests.cs:21 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

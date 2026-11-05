@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Passed" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.9987957">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1178" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.998796" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1233" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.972976" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31684" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1234" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.969753" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1235" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="202" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.967593" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1238" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="199" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.964899" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.959819" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1012" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1502187449" result="Passed" start-time="2026-11-05 08:19:16Z" end-time="2026-11-05 08:19:18Z" duration="1.407968" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1254405689" result="Passed" start-time="2026-11-05 08:19:18Z" end-time="2026-11-05 08:19:18Z" duration="0.530428" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

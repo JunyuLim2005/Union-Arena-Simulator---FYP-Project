@@ -292,6 +292,7 @@ namespace FYP.UA.Editor
 
         private static void Save(Scene scene, string path)
         {
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new InvalidOperationException("Failed to save Tutorial authoring: " + path);
         }

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.3823308">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1178" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.382331" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1233" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.348872" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="45404" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1234" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.343269" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1235" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.339833" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1238" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.336565" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:26Z" duration="2.328019" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1012" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1501940301" result="Passed" start-time="2026-11-05 08:14:24Z" end-time="2026-11-05 08:14:25Z" duration="1.676562" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="151097538" result="Failed" start-time="2026-11-05 08:14:25Z" end-time="2026-11-05 08:14:26Z" duration="0.622864" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Battle still uses the old geometry.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail () [0x00032] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UABattleStyleBuilderTests.cs:25
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

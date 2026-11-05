@@ -205,6 +205,7 @@ namespace FYP.UA.Editor
             GameObject eventSystem = FindOrCreateRoot("EventSystem");
             GetOrAdd<EventSystem>(eventSystem);
             GetOrAdd<StandaloneInputModule>(eventSystem);
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             UANetworkBuildVerifier.ValidateOnlineLobbyRoots(scene.GetRootGameObjects());
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new InvalidOperationException("Failed to save UA Online Lobby scene.");
@@ -377,6 +378,7 @@ namespace FYP.UA.Editor
             new GameObject("EventSystem", typeof(EventSystem),
                 typeof(StandaloneInputModule));
 
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.NetworkBootstrapScenePath))
                 throw new InvalidOperationException(
@@ -604,6 +606,7 @@ namespace FYP.UA.Editor
             EnsureCollapsibleBattlePanels(roots, presenter, selectionModal,
                 optionModal);
             EnsureMatchResultDialog(roots, presenter);
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene,
                     CardContentBuildSceneOrder.BattleScenePath))
                 throw new InvalidOperationException(

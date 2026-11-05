@@ -200,7 +200,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(bar.sizeDelta.x, Is.LessThanOrEqualTo(canvasRect.rect.width * 0.7f + 0.1f));
             Assert.That(UACollapsiblePanel.Attach(panel.gameObject, content, backdrop), Is.SameAs(panel));
             Assert.That(content.transform.Find("Collapse Button").GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Minimize"));
-            Assert.That(bar.GetComponentInChildren<Button>().GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Expand"));
+            Assert.That(bar.GetComponentInChildren<Button>().GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Restore"));
         }
 
         [Test]

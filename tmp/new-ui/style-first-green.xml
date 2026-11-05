@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.6311326">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1175" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.631133" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1229" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.604624" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34720" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1230" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.602113" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1231" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.600126" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1234" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="196" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.597224" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1005" name="UAApplicationStyleBuilderTests" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:16Z" duration="3.590700" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1007" name="DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" methodname="DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="2010795552" result="Failed" label="Error" start-time="2026-11-05 01:43:13Z" end-time="2026-11-05 01:43:15Z" duration="1.906905" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[System.Reflection.TargetInvocationException : Exception has been thrown by the target of an invocation.
+  ----> System.NullReferenceException : Object reference not set to an instance of an object]]></message>
+                  <stack-trace><![CDATA[  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x0004f] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:79 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings () [0x0001d] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:47 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+--NullReferenceException
+  at FYP.UA.Editor.UAApplicationStyleBuilder.CreateFont (System.String name) [0x0008e] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:110 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.EnsureResources () [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:70 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.ApplyToScene (UnityEngine.SceneManagement.Scene scene) [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:40 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1006" name="MainMenuUsesModernPaletteAndPreservesNavigationBindings" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.MainMenuUsesModernPaletteAndPreservesNavigationBindings" methodname="MainMenuUsesModernPaletteAndPreservesNavigationBindings" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="417564351" result="Failed" label="Error" start-time="2026-11-05 01:43:15Z" end-time="2026-11-05 01:43:16Z" duration="0.924602" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[System.Reflection.TargetInvocationException : Exception has been thrown by the target of an invocation.
+  ----> System.NullReferenceException : Object reference not set to an instance of an object]]></message>
+                  <stack-trace><![CDATA[  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x0004f] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:79 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.MainMenuUsesModernPaletteAndPreservesNavigationBindings () [0x0001d] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:30 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+--NullReferenceException
+  at FYP.UA.Editor.UAApplicationStyleBuilder.CreateFont (System.String name) [0x0008e] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:110 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.EnsureResources () [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:70 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.ApplyToScene (UnityEngine.SceneManagement.Scene scene) [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:40 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1008" name="ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" methodname="ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="1544069539" result="Failed" label="Error" start-time="2026-11-05 01:43:16Z" end-time="2026-11-05 01:43:16Z" duration="0.687232" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[System.Reflection.TargetInvocationException : Exception has been thrown by the target of an invocation.
+  ----> System.NullReferenceException : Object reference not set to an instance of an object]]></message>
+                  <stack-trace><![CDATA[  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x0004f] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:79 
+  at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.ReapplyingStyleKeepsObjectCountsAndOriginalCardArt () [0x0000b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:62 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+--NullReferenceException
+  at FYP.UA.Editor.UAApplicationStyleBuilder.CreateFont (System.String name) [0x0008e] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:110 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.EnsureResources () [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:70 
+  at FYP.UA.Editor.UAApplicationStyleBuilder.ApplyToScene (UnityEngine.SceneManagement.Scene scene) [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\UAApplicationStyleBuilder.cs:40 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

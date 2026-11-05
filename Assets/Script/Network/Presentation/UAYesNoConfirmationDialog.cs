@@ -1,4 +1,5 @@
 using System;
+using FYP.UA.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -138,6 +139,7 @@ public sealed class UAYesNoConfirmationDialog : MonoBehaviour
         noButton.onClick.AddListener(() => Resolve(false));
         collapsiblePanel = UACollapsiblePanel.Attach(gameObject, panel,
             transform.Find("BackgroundBlocker").GetComponent<Image>());
+        UAModernTheme.ApplyHierarchy(gameObject);
     }
 
     private static TMP_Text CreateLabel(Transform parent, string name,

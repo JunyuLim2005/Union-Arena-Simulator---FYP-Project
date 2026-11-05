@@ -1,4 +1,5 @@
 using FYP.CardContent;
+using FYP.UA.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -114,7 +115,18 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     public void SetSelected(bool selected)
     {
         if (selectedFrame != null)
+        {
+            if (selectedFrame.TryGetComponent(out Image overlay))
+            {
+                overlay.color = new Color(UAModernTheme.Accent.r, UAModernTheme.Accent.g, UAModernTheme.Accent.b, .18f);
+                overlay.raycastTarget = false;
+                Outline outline = overlay.GetComponent<Outline>();
+                if (outline == null) outline = overlay.gameObject.AddComponent<Outline>();
+                outline.effectColor = UAModernTheme.Accent;
+                outline.effectDistance = new Vector2(2f, -2f);
+            }
             selectedFrame.SetActive(selected);
+        }
     }
 
     public void SetSelectionOrder(int order)
@@ -193,6 +205,10 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             zoneLabel.textWrappingMode = TextWrappingModes.NoWrap;
             zoneLabel.raycastTarget = false;
         }
+        zoneLabel.font = UAModernTheme.BodyFont;
+        zoneLabel.fontSize = 17;
+        zoneLabel.color = UAModernTheme.SecondaryText;
+        zoneLabel.overflowMode = TextOverflowModes.Ellipsis;
         zoneLabel.text = value ?? string.Empty;
         zoneLabel.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
     }

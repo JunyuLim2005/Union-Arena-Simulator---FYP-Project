@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.7914867">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1178" result="Failed" site="Child" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.791487" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1233" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.723194" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="21724" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1234" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.719683" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1235" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="202" result="Failed" site="Child" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.716858" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1238" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:50:00Z" duration="20.713437" total="4" passed="3" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:49:41Z" duration="2.248850" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1012" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1613352106" result="Passed" start-time="2026-11-05 08:49:39Z" end-time="2026-11-05 08:49:41Z" duration="1.683125" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="466887813" result="Passed" start-time="2026-11-05 08:49:41Z" end-time="2026-11-05 08:49:41Z" duration="0.538836" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1043" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="113" result="Passed" start-time="2026-11-05 08:49:41Z" end-time="2026-11-05 08:49:56Z" duration="14.882938" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1148" name="CurrentProjectPassesEveryCollectedInvariant" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.CurrentProjectPassesEveryCollectedInvariant" methodname="CurrentProjectPassesEveryCollectedInvariant" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1852896425" result="Passed" start-time="2026-11-05 08:49:41Z" end-time="2026-11-05 08:49:56Z" duration="14.863279" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1171" name="UANetworkSceneBuilderTests" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" testcasecount="25" result="Failed" site="Child" start-time="2026-11-05 08:49:56Z" end-time="2026-11-05 08:50:00Z" duration="3.570403" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1195" name="BattleWiringPassPreservesAuthoredWebBlueprint" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleWiringPassPreservesAuthoredWebBlueprint" methodname="BattleWiringPassPreservesAuthoredWebBlueprint" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" seed="1126960671" result="Failed" start-time="2026-11-05 08:49:56Z" end-time="2026-11-05 08:50:00Z" duration="3.510315" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Repeated Battle wiring must not change the scene file.
+  String lengths are both 1002441. Strings differ at index 243526.
+  Expected: "...set: {fileID: 11400000, guid: 8cbd130754ed42943bb30c698a0a..."
+  But was:  "...set: {fileID: 11400000, guid: 694fb89cd53b17344a3f9aaad00c..."
+  --------------------------------------------^
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleWiringPassPreservesAuthoredWebBlueprint () [0x00037] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkSceneBuilderTests.cs:509
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[UA Battle pass-block button wired.
+UA Battle pass-block button wired.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

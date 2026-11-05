@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 09:56:47Z" end-time="2026-11-05 09:56:52Z" duration="4.6290219">
+  <test-suite type="TestSuite" id="2185" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1073" result="Passed" start-time="2026-11-05 09:56:47Z" end-time="2026-11-05 09:56:52Z" duration="4.629022" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2177" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 09:56:47Z" end-time="2026-11-05 09:56:52Z" duration="4.565599" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="35312" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2178" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 09:56:47Z" end-time="2026-11-05 09:56:52Z" duration="4.525303" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2179" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 09:56:47Z" end-time="2026-11-05 09:56:52Z" duration="4.427989" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2180" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 09:56:48Z" end-time="2026-11-05 09:56:52Z" duration="4.324661" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2181" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 09:56:48Z" end-time="2026-11-05 09:56:52Z" duration="4.288682" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1147" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="367" result="Passed" start-time="2026-11-05 09:56:48Z" end-time="2026-11-05 09:56:52Z" duration="4.195564" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1513" name="SceneHasAuthoritativePresentationWiringAndNoMissingScripts" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SceneHasAuthoritativePresentationWiringAndNoMissingScripts" methodname="SceneHasAuthoritativePresentationWiringAndNoMissingScripts" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="68475472" result="Passed" start-time="2026-11-05 09:56:48Z" end-time="2026-11-05 09:56:52Z" duration="3.851485" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+]]></output>
+                </test-case>
+                <test-case id="1344" name="SnapshotDrivesEveryZoneOrientationRaidAttachmentsAndStatus" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SnapshotDrivesEveryZoneOrientationRaidAttachmentsAndStatus" methodname="SnapshotDrivesEveryZoneOrientationRaidAttachmentsAndStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="295681998" result="Passed" start-time="2026-11-05 09:56:52Z" end-time="2026-11-05 09:56:52Z" duration="0.066389" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1451" name="SnapshotHudUsesConfiguredSeatFitsLargeHandsAndRejectsStaleUpdates" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SnapshotHudUsesConfiguredSeatFitsLargeHandsAndRejectsStaleUpdates" methodname="SnapshotHudUsesConfiguredSeatFitsLargeHandsAndRejectsStaleUpdates" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2060891079" result="Passed" start-time="2026-11-05 09:56:52Z" end-time="2026-11-05 09:56:52Z" duration="0.020193" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

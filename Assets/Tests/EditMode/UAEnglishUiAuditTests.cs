@@ -83,6 +83,7 @@ namespace FYP.UA.Tests.EditMode
                     if (!IsApprovedMatchResultDisplayCopy(uiString) &&
                         !IsApprovedMainMenuDisplayCopy(path, uiString) &&
                         !IsApprovedTutorialDisplayCopy(path, uiString) &&
+                        !IsApprovedModernDisplayCopy(path, uiString) &&
                         !SceneCopyIsSentenceCase(uiString.Value))
                         violations.Add(path + ": " + uiString.Path + ": " +
                             uiString.Value);
@@ -193,7 +194,7 @@ namespace FYP.UA.Tests.EditMode
         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Confirm download")]
         [TestCase("Assets/Scenes/UA/Card Content Download Bootstrap UI Link.unity", "Checking card image resources...")]
         [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "Deck builder")]
-        [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "LAN TCG simulator")]
+        [TestCase("Assets/Scenes/UA/UA Main Menu.unity", "Build your deck. Find your opponent.\nBring your favorite characters to the arena.")]
         [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "Settings")]
         [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "BGM volume")]
         [TestCase(CardContentBuildSceneOrder.SettingsScenePath, "SFX volume")]
@@ -204,7 +205,7 @@ namespace FYP.UA.Tests.EditMode
         [TestCase("Assets/Scenes/UA/UA Network Bootstrap.unity", "Choose deck · connect · ready")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "AP draw")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Skip block")]
-        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Opponent AP 0/0")]
+        [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "AP 0/0")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Next phase")]
         [TestCase("Assets/Scenes/UA/UA Battle Zone.unity", "Choose an effect")]
         [TestCase("Assets/Scenes/UA/UA Deck Builder Scene.unity", "Deck count:")]
@@ -339,6 +340,33 @@ namespace FYP.UA.Tests.EditMode
                 "View Battlefield";
 
         // Preserve the user's exact button names at their existing scene locations.
+        private static bool IsApprovedModernDisplayCopy(string scenePath, UiString value)
+        {
+            if (scenePath == CardContentBuildSceneOrder.BattleScenePath &&
+                (value.Path == "Canvas/Modern Battle Header/Modern Brand" && value.Value == "UNION ARENA" ||
+                 value.Path == "Canvas/Modern Battle Header/Modern Arena Title" && value.Value == "THE ARENA" ||
+                 value.Path == "Canvas/Modern Battle Board/Modern Divider" && value.Value == "UNION ARENA     /     BATTLE FIELD")) return true;
+            string header = scenePath == CardContentBuildSceneOrder.CardContentBootstrapScenePath
+                ? "Card Content Canvas/Modern Header/" : "Canvas/Modern Header/";
+            if (value.Path == header + "Modern Brand") return value.Value == "UNION ARENA";
+            if (value.Path == header + "Modern Page")
+                return value.Value is "MAIN MENU" or "DECK BUILDER" or "LAN BATTLE" or "ONLINE BATTLE" or
+                    "SETTINGS" or "LEARN TO PLAY" or "CARD CONTENT";
+            if (value.Path == header + "Modern Caption")
+                return value.Value is "YOUR CARDS. YOUR STRATEGY." or "BUILD YOUR ADVANTAGE" or
+                    "SAME NETWORK. REAL COMPETITION." or "FIND YOUR NEXT OPPONENT" or "MAKE IT YOURS" or
+                    "ONE DECISION AT A TIME" or "PREPARING YOUR ARENA";
+            if (scenePath == CardContentBuildSceneOrder.MainMenuScenePath)
+                return value.Path == "Canvas/Background/Identity/Title" && value.Value == "EVERY CARD.\nA NEW POSSIBILITY." ||
+                    value.Path == "Canvas/Background/Actions/Menu title" && value.Value == "CHOOSE YOUR NEXT MOVE";
+            if (scenePath == CardContentBuildSceneOrder.NetworkBootstrapScenePath)
+                return value.Path == "Canvas/Background/Lobby panel/Title" && value.Value == "LOCAL NETWORK PLAY" ||
+                    value.Path == "Canvas/Background/Lobby panel/Modern Host Title" && value.Value == "HOST A MATCH" ||
+                    value.Path == "Canvas/Background/Lobby panel/Modern Join Title" && value.Value == "JOIN A MATCH";
+            return scenePath == CardContentBuildSceneOrder.OnlineLobbyScenePath &&
+                value.Path == "Canvas/Background/Lobby panel/Title" && value.Value == "FIND YOUR NEXT OPPONENT";
+        }
+
         private static bool IsApprovedMainMenuDisplayCopy(string scenePath, UiString value) =>
             scenePath == CardContentBuildSceneOrder.MainMenuScenePath &&
             ((value.Path == "Canvas/Background/Actions/LAN Battle/Label" && value.Value == "LAN Battle") ||

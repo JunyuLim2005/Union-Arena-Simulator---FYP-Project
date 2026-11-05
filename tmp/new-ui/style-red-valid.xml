@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.3711255">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1175" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.371126" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1229" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.341945" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38316" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1230" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.339571" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1231" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="199" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.336813" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1234" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="196" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.334398" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1005" name="UAApplicationStyleBuilderTests" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:16Z" duration="2.328724" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1007" name="DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" methodname="DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="904891365" result="Failed" start-time="2026-11-05 01:37:13Z" end-time="2026-11-05 01:37:14Z" duration="1.020931" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The approved modern application style authoring pass is missing.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x00019] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:76
+at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.DeckBuilderUsesSeparateLibraryAndDeckColumnsWithoutReplacingBindings () [0x0001d] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:47
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1006" name="MainMenuUsesModernPaletteAndPreservesNavigationBindings" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.MainMenuUsesModernPaletteAndPreservesNavigationBindings" methodname="MainMenuUsesModernPaletteAndPreservesNavigationBindings" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="1546570547" result="Failed" start-time="2026-11-05 01:37:14Z" end-time="2026-11-05 01:37:15Z" duration="0.546695" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The approved modern application style authoring pass is missing.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x00019] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:76
+at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.MainMenuUsesModernPaletteAndPreservesNavigationBindings () [0x0001d] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:30
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1008" name="ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" methodname="ReapplyingStyleKeepsObjectCountsAndOriginalCardArt" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="1693714519" result="Failed" start-time="2026-11-05 01:37:15Z" end-time="2026-11-05 01:37:16Z" duration="0.734317" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The approved modern application style authoring pass is missing.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.Apply (UnityEngine.SceneManagement.Scene scene) [0x00019] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:76
+at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.ReapplyingStyleKeepsObjectCountsAndOriginalCardArt () [0x0000b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:62
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

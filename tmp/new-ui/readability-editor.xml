@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Passed" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.7333025">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1180" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.733303" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1235" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="204" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.690922" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34712" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1236" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="204" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.686503" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1237" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="204" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.684332" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1240" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="201" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.681345" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:16Z" duration="4.674482" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1014" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1434748681" result="Passed" start-time="2026-11-05 09:30:12Z" end-time="2026-11-05 09:30:14Z" duration="2.385854" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1012" name="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.FieldRowsReserveSpaceAndBpStaysWithinEachSlot" methodname="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1361003879" result="Passed" start-time="2026-11-05 09:30:14Z" end-time="2026-11-05 09:30:15Z" duration="0.869728" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1013" name="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" methodname="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="161925071" result="Passed" start-time="2026-11-05 09:30:15Z" end-time="2026-11-05 09:30:16Z" duration="0.705858" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1377308569" result="Passed" start-time="2026-11-05 09:30:16Z" end-time="2026-11-05 09:30:16Z" duration="0.678978" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

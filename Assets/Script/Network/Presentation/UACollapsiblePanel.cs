@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using FYP.UA.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -290,13 +291,14 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         if (statusBar == null)
         {
             Transform existing = transform.Find("Collapsed Status Bar");
+            bool generated = existing == null;
             if (existing == null)
             {
                 var bar = new GameObject("Collapsed Status Bar", typeof(RectTransform),
                     typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement),
                     typeof(ContentSizeFitter));
                 bar.transform.SetParent(transform, false);
-                bar.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.18f, 1f);
+                UAModernTheme.Surface(bar.GetComponent<Image>(), UAModernTheme.Raised);
                 HorizontalLayoutGroup layout = bar.GetComponent<HorizontalLayoutGroup>();
                 layout.padding = new RectOffset(12, 12, 6, 6);
                 layout.spacing = 12f;
@@ -307,14 +309,19 @@ public sealed class UACollapsiblePanel : MonoBehaviour
                 LayoutElement textLayout = text.gameObject.AddComponent<LayoutElement>();
                 textLayout.minWidth = 0f;
                 textLayout.flexibleWidth = 1f;
-                CreateButton(bar.transform, "Expand Button", "Expand");
+                CreateButton(bar.transform, "Expand Button", "Restore");
                 ContentSizeFitter fitter = bar.GetComponent<ContentSizeFitter>();
                 fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                 existing = bar.transform;
             }
             statusBar = (RectTransform)existing;
-            statusBar.anchorMin = statusBar.anchorMax = statusBar.pivot = new Vector2(0.5f, 1f);
-            statusBar.anchoredPosition = new Vector2(0f, -12f);
+            if (generated)
+            {
+                statusBar.anchorMin = statusBar.anchorMax = statusBar.pivot = new Vector2(0.5f, 1f);
+                Canvas canvas = GetComponentInParent<Canvas>();
+                statusBar.anchoredPosition = canvas != null && canvas.transform.Find("Modern Battle Header") != null
+                    ? new Vector2(-36f, -104f) : new Vector2(0f, -12f);
+            }
             statusText = statusBar.Find("Status").GetComponent<TMP_Text>();
             barLayout = statusBar.GetComponent<LayoutElement>();
             expandButton = statusBar.GetComponentInChildren<Button>(true);
@@ -343,7 +350,6 @@ public sealed class UACollapsiblePanel : MonoBehaviour
     {
         var item = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
         item.transform.SetParent(parent, false);
-        item.GetComponent<Image>().color = new Color(0.24f, 0.28f, 0.38f, 1f);
         LayoutElement layout = item.GetComponent<LayoutElement>();
         layout.minWidth = layout.preferredWidth = 108f;
         layout.minHeight = layout.preferredHeight = 40f;
@@ -352,7 +358,9 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
-        return item.GetComponent<Button>();
+        Button button = item.GetComponent<Button>();
+        UAModernTheme.Button(button, name == "Expand Button");
+        return button;
     }
 
     private static TMP_Text CreateText(Transform parent, string name, string text)
@@ -362,7 +370,8 @@ public sealed class UACollapsiblePanel : MonoBehaviour
         TMP_Text label = item.GetComponent<TMP_Text>();
         label.text = text;
         label.fontSize = 22f;
-        label.color = Color.white;
+        if (UAModernTheme.BodyFont != null) label.font = UAModernTheme.BodyFont;
+        label.color = UAModernTheme.PrimaryText;
         label.alignment = TextAlignmentOptions.Center;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.textWrappingMode = TextWrappingModes.NoWrap;

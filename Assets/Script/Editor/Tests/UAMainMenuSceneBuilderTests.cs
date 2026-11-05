@@ -103,7 +103,7 @@ namespace FYP.UA.EditorTests
             GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
             Button[] buttons = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true)).ToArray();
             Assert.That(buttons.Select(button => button.name), Is.EquivalentTo(new[]
-            { "Play", "Tutorial", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
+            { "LAN Battle", "Tutorial", "Online Battle Button", "Deck builder", "Settings", "Exit" }));
             UAMainMenuUI menu = roots.SelectMany(root => root.GetComponentsInChildren<UAMainMenuUI>(true)).Single();
             var state = new SerializedObject(menu);
             Assert.That(state.FindProperty("onlineBattleButton")?.objectReferenceValue,

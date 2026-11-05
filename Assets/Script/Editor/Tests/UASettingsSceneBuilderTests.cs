@@ -32,17 +32,17 @@ namespace FYP.UA.EditorTests
             foreach (TMP_Dropdown dropdown in All<TMP_Dropdown>(roots))
             {
                 Toggle item = dropdown.template.GetComponentInChildren<Toggle>(true);
-                Assert.That(item.targetGraphic.color, Is.EqualTo(Hex("#172033")), dropdown.name);
+                Assert.That(item.targetGraphic.color, Is.EqualTo(UAModernTheme.Raised), dropdown.name);
                 Assert.That(item.transition, Is.EqualTo(Selectable.Transition.ColorTint));
                 ColorBlock colors = item.colors;
-                Assert.That(colors.normalColor, Is.EqualTo(Hex("#172033")));
-                Assert.That(colors.highlightedColor, Is.EqualTo(Hex("#101827")));
-                Assert.That(colors.selectedColor, Is.EqualTo(Hex("#101827")));
-                Assert.That(colors.pressedColor, Is.EqualTo(Hex("#090D16")));
-                Assert.That(colors.disabledColor, Is.EqualTo(Hex("#090D16")));
+                Assert.That(colors.normalColor, Is.EqualTo(Color.white));
+                Assert.That(colors.highlightedColor, Is.EqualTo(new Color(1.15f, 1.2f, 1.2f, 1f)));
+                Assert.That(colors.selectedColor, Is.EqualTo(colors.highlightedColor));
+                Assert.That(colors.pressedColor, Is.EqualTo(new Color(.75f, .85f, .85f, 1f)));
+                Assert.That(colors.disabledColor, Is.EqualTo(new Color(.65f, .7f, .75f, .45f)));
                 Assert.That(colors.colorMultiplier, Is.EqualTo(1));
                 foreach (TMP_Text text in dropdown.GetComponentsInChildren<TMP_Text>(true))
-                    Assert.That(text.color, Is.EqualTo(Hex("#F8FAFC")), text.name);
+                    Assert.That(text.color, Is.EqualTo(UAModernTheme.PrimaryText), text.name);
             }
         }
 
@@ -107,7 +107,7 @@ namespace FYP.UA.EditorTests
                 roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
                 CollectionAssert.AreEqual(new[] { "Canvas", "EventSystem" }, roots.Select(root => root.name));
                 canvas = roots.Single(root => root.name == "Canvas").transform;
-                CollectionAssert.AreEqual(new[] { "Background", "Display confirmation overlay" }, Children(canvas));
+                CollectionAssert.AreEqual(new[] { "Background", "Modern Header", "Display confirmation overlay" }, Children(canvas));
                 CollectionAssert.AreEqual(new[] { "Settings card" }, Children(canvas.Find("Background")));
                 CollectionAssert.AreEqual(new[]
                 {

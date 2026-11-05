@@ -61,7 +61,7 @@ namespace FYP.UA.Editor
                 "Union Arena", font, 34, new Vector2(0f, 285f),
                 new Vector2(520f, 55f));
             actionTitle.alignment = TextAnchor.MiddleCenter;
-            Button play = CreateButton(actions.transform, "Play", "Play",
+            Button play = CreateButton(actions.transform, "LAN Battle", "LAN Battle",
                 font, new Vector2(0f, 230f));
             Button tutorial = CreateButton(actions.transform, "Tutorial", "Tutorial",
                 font, new Vector2(0f, 150f));
@@ -292,6 +292,7 @@ namespace FYP.UA.Editor
 
         private static void Save(Scene scene, string path, string error)
         {
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new InvalidOperationException(error);
         }

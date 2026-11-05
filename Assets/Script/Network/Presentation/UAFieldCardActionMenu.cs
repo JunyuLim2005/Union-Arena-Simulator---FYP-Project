@@ -1,4 +1,5 @@
 using System;
+using FYP.UA.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -125,7 +126,9 @@ public sealed class UAFieldCardActionMenu : MonoBehaviour
         text.fontSizeMax = 24f;
         text.color = Color.black;
         text.raycastTarget = false;
-        return item.GetComponent<Button>();
+        Button button = item.GetComponent<Button>();
+        UAModernTheme.Button(button, name == "Attack" || name == "Activate Main");
+        return button;
     }
 
     private void SetAction(Button button, bool available, Action action)

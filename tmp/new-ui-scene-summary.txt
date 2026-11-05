@@ -1,0 +1,377 @@
+
+SCENE Assets/Scenes/UA/UA Deck Builder Scene.unity
+Canvas @{x: 0, y: 0} size={x: 0, y: 0}
+  SearchButton @{x: 701.25, y: 392.15} size={x: 160, y: 32} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Search
+  Series DropDown @{x: -185.08, y: 460.27} size={x: 350, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 2.0499, y: 30.7035} size={x: 345.9, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Series
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5000305, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1}
+  DeckName @{x: 76, y: -53} size={x: 200, y: 30} color={r: 1, g: 1, b: 1, a: 1}
+    Text Area @{x: 0, y: -0.5} size={x: -20, y: -13}
+      Text @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text="\u200B"
+      Placeholder @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Deck name
+  UA Deck Scroll View @{x: 289.15503, y: -274.63} size={x: 1300, y: 350} color={r: 1, g: 1, b: 1, a: 0.392}
+    Scrollbar Vertical @{x: 1310.6, y: -0.000015258789} size={x: 10, y: -1.0000153} color={r: 1, g: 1, b: 1, a: 1}
+      Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+        Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Viewport @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+      Content @{x: 0, y: 0} size={x: 0, y: 0}
+  Color DropDown @{x: 361.69, y: 459.29} size={x: 75, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 27.6} size={x: 75, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Color
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1} text=All
+  Deck Count @{x: 795.30005, y: -53} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text='Deck count:'
+  Save Button @{x: 317.70996, y: -53} size={x: 120, y: 30} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Save
+  Deck Count Num @{x: 902.4999, y: -53} size={x: 90.7857, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=0/50
+  Energy DropDown @{x: 498.31, y: 459.29} size={x: 75, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) (1) @{x: 0, y: 30.1} size={x: 75, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Energy
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1} text=All
+  CardType DropDown @{x: 150, y: 459.3} size={x: 200, y: 32} color={r: 1, g: 1, b: 1, a: 1}
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: -0.000015259, y: 31.673584} size={x: 200, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Card type
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    Label @{x: -7.500023, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1}
+  CardDetailPanel @{x: -650.14185, y: 12.830017} size={x: -1399.1555, y: -155.08} color={r: 1, g: 1, b: 1, a: 0.392}
+    BigCardImage @{x: 0.000011444, y: 165} size={x: 339.1548, y: 440.955} color={r: 1, g: 1, b: 1, a: 1}
+    Scroll View @{x: -6.6253, y: -269} size={x: 487.2806, y: 324.5699} color={r: 1, g: 1, b: 1, a: 0.392}
+      Viewport @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: -0.00068418635} size={x: 0, y: 0}
+          CardEffectText @{x: 259.01273, y: 0} size={x: 518.02545, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar Vertical @{x: 16.6069, y: 0} size={x: 16.6069, y: 0.000030518} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+  AP DropDown @{x: 657.8, y: 459.29} size={x: 75, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5, y: -0.5000019} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1} text=All
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 27.599976} size={x: 75, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=AP
+  Back @{x: -875, y: 504.29004} size={x: 170, y: 58} color={r: 0.12, g: 0.2, b: 0.33, a: 1}
+    Label @{x: 0, y: 0} size={x: 170, y: 58} color={r: 1, g: 1, b: 1, a: 1} text=Back
+  SearchInputField @{x: 430, y: 392.15} size={x: 211.6232, y: 32} color={r: 1, g: 1, b: 1, a: 1}
+    Text Area @{x: 0, y: -0.5} size={x: -20, y: -13}
+      Placeholder @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Search...
+      Text @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text="\u200B"
+  DeleteButton @{x: 501, y: -53} size={x: 120, y: 30} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Delete
+  SaveDeck DropDown List @{x: -217.4021, y: -52.99999} size={x: 285.3559, y: 30} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+  Traits DropDown @{x: -185.08, y: 391.07} size={x: 350, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0, y: 29.5} size={x: 345.9, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Traits
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+    Label @{x: -7.5, y: -0.5} size={x: -35, y: -13} color={r: 1, g: 1, b: 1, a: 1}
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+  UA Database Scroll View @{x: 289.15503, y: 162.41455} size={x: 1300, y: 350} color={r: 1, g: 1, b: 1, a: 0.392}
+    Viewport @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+      Content @{x: 0, y: 0} size={x: 0, y: 0}
+    Scrollbar Vertical @{x: 1310.6, y: -0.000015258789} size={x: 10, y: -1.0000153} color={r: 1, g: 1, b: 1, a: 1}
+      Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+        Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+  Trigger DropDown @{x: 150, y: 391.07} size={x: 200, y: 32} color={r: 1, g: 1, b: 1, a: 1} color={r: 1, g: 1, b: 1, a: 1}
+    Text (TMP) @{x: 0.000045776, y: 29.5} size={x: 200, y: 26.793} color={r: 1, g: 1, b: 1, a: 1} text=Trigger
+    Template @{x: 0, y: 2} size={x: 0, y: 150} color={r: 1, g: 1, b: 1, a: 1}
+      Scrollbar @{x: 0, y: 0} size={x: 20, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+          Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Viewport @{x: 0, y: 0} size={x: -18, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+        Content @{x: 0, y: 0} size={x: 0, y: 28}
+          Item @{x: 0, y: 0} size={x: 0, y: 20}
+            Item Background @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+            Item Checkmark @{x: 10, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Item Label @{x: 5, y: -0.5} size={x: -30, y: -3} color={r: 1, g: 1, b: 1, a: 1} text=Option A
+    Label @{x: -5.8, y: 0.50007} size={x: -22.0068, y: -8.9999} color={r: 1, g: 1, b: 1, a: 1} text=All
+    Arrow @{x: -15, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+
+SCENE Assets/Scenes/UA/UA Battle Zone.unity
+Canvas @{x: 0, y: 0} size={x: 0, y: 0}
+  Root_Horizontal_Layout @{x: 0, y: 0} size={x: 0, y: 0}
+    Right_Battle_Field @{x: 0, y: 0} size={x: 0, y: 0}
+      Phase Section @{x: 627.8, y: -170} size={x: 196.356, y: 203}
+        AP Draw Button @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.18, g: 0.28, b: 0.42, a: 1}
+          Label @{x: 0, y: 0} size={x: 170, y: 52} color={r: 1, g: 1, b: 1, a: 1} text=AP draw
+        Switch Phase Button @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+          Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Next phase
+        CurrentPhaseText @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Current phase
+        Pass Block Button @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0.18, g: 0.28, b: 0.42, a: 1}
+          Label @{x: 0, y: 0} size={x: 170, y: 52} color={r: 1, g: 1, b: 1, a: 1} text=Skip block
+      Opponent Zone Panel @{x: 0, y: 0} size={x: 0, y: 0}
+        Opponent Deck Zone @{x: -719, y: 86} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Label @{x: 0, y: 10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Deck
+          Count @{x: 0, y: -9} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=0
+        Opponent Graveyard Zone @{x: -719, y: 70} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Count @{x: 0, y: -10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=0
+          Label @{x: 0, y: 10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Sideline
+        Opponent Remove Zone @{x: 776, y: 76} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Count @{x: 0, y: -10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=0
+          Label @{x: 0, y: 10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Remove
+      Player Life Area @{x: -498, y: -509} size={x: 161.95337, y: 550.6151}
+      Enemy_Hand_Area @{x: 48.276733, y: 367.41} size={x: 1192.5535, y: 147.5892}
+      Enemy_Field_Area @{x: -302, y: -238} size={x: 0, y: 0}
+        EnergyLine Panel @{x: 325.79, y: 96} size={x: -970.8191, y: 140}
+          Image @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (2) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (3) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (1) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+        FrontLine Panel @{x: 325.79, y: -82} size={x: -987.238, y: 61.5333}
+          Image (3) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (2) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (1) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+      Enemy Life Area @{x: 645, y: -98.615} size={x: 161.9534, y: 613.6151}
+      Opponent Action Points @{x: -530, y: 322} size={x: 280, y: 52} color={r: 1, g: 1, b: 1, a: 1} text=Opponent AP 0/0
+      Player_Hand_Area @{x: 89.997, y: -518} size={x: 1200, y: 160}
+      Player_Field_Area @{x: 0, y: 106.46167} size={x: 0, y: 0}
+        EnergyLine Panel @{x: 21.998, y: -380} size={x: -966.71, y: 140}
+          Image (3) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (2) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (1) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+        Information @{x: -911.4651, y: 313.89557} size={x: -482.3112, y: 78.6659}
+          AP Remaining @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text='Your AP: '
+          Energy Remaining @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text='Energy: '
+        FrontLine Panel @{x: 22, y: -195} size={x: -966.7145, y: 140}
+          Image (2) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (1) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image (3) @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Image @{x: 0, y: 0} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+      Player Zone Panel @{x: 0, y: 0} size={x: 0, y: 0}
+        Graveyart slot @{x: 7, y: -55} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Label @{x: 0, y: 33} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Sideline
+          Count @{x: 0, y: -10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=0
+        DeckSlot @{x: 7, y: -70} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Label @{x: 0, y: 37} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Deck
+          Count @{x: 0, y: -10} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=0
+        Remove Slot @{x: 36, y: -55} size={x: 100, y: 140} color={r: 0.12, g: 0.17, b: 0.24, a: 0.9}
+          Label @{x: 0, y: 36} size={x: -8, y: -28} color={r: 1, g: 1, b: 1, a: 1} text=Remove
+          Count @{x: 0, y: -10} size={x: -8, y: -28.000002} color={r: 1, g: 1, b: 1, a: 1} text=0
+      Player Zone Viewer UI @{x: 0, y: 0} size={x: 100, y: 100}
+      Opponent Outside Area @{x: 1158, y: -160} size={x: 100, y: 140}
+      Opponent Removed Area @{x: 385, y: -160} size={x: 100, y: 140}
+    Left_Detail_Panel @{x: 0, y: 0} size={x: 0, y: 0}
+      Scroll View @{x: 0, y: -234.14581} size={x: 360, y: 437.5849} color={r: 1, g: 1, b: 1, a: 0.392}
+        Scrollbar Vertical @{x: 22.177, y: 0} size={x: 22.1771, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+          Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+            Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+        Viewport @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+          Content @{x: 0, y: 0} size={x: 0, y: 0}
+            CardEffectText @{x: 170.41145, y: -10} size={x: 340.8229, y: 0} color={r: 1, g: 1, b: 1, a: 1}
+      Image @{x: 0, y: 281} size={x: 290, y: 406} color={r: 1, g: 1, b: 1, a: 1}
+  SelectionModalUI @{x: 0, y: 0} size={x: 0, y: 0}
+    Collapsed Status Bar @{x: 0, y: -12} size={x: 144, y: 52} color={r: 0.1, g: 0.12, b: 0.18, a: 1}
+      Expand Button @{x: 78, y: -26} size={x: 108, y: 40} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Expand
+      Status @{x: 12, y: -26} size={x: 0, y: 22.01} color={r: 1, g: 1, b: 1, a: 1} text=Action pending
+    MainFrame @{x: 226, y: -270} size={x: 1200, y: 540} color={r: 0.101960786, g: 0.11764706, b: 0.14117648, a: 0.9607843}
+      Header @{x: 600, y: -148.75} size={x: 1130, y: 247.5}
+        LeftTitles @{x: 50, y: -50} size={x: 100, y: 100}
+          DescText @{x: 2087.2, y: 15.4} size={x: 720.57, y: 30.8} color={r: 1, g: 1, b: 1, a: 1}
+          TitleText @{x: 360.2866, y: -18.8027} size={x: 720.5732, y: 37.6054} color={r: 1, g: 1, b: 1, a: 1}
+        SelectedCountText @{x: 615, y: -25} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=Selected 0/1
+      Collapse Button @{x: -12, y: -12} size={x: 120, y: 40} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Minimize
+      CardGridScrollView @{x: 600, y: -361.25} size={x: 1130, y: 147.5}
+        Scroll View @{x: 0.000011683, y: 62.70237} size={x: 1162.376, y: 288.0597} color={r: 1, g: 1, b: 1, a: 0.392}
+          Viewport @{x: 0, y: 0} size={x: 0, y: -17} color={r: 1, g: 1, b: 1, a: 1}
+            Content @{x: 0, y: 128} size={x: 0, y: -256}
+          Scrollbar Horizontal @{x: 0, y: 0} size={x: -17, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+            Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+              Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      Footer @{x: 600, y: -485} size={x: 1130, y: 70}
+        HintText @{x: 345, y: -35} size={x: 650, y: 40} color={r: 1, g: 1, b: 1, a: 1} text=Cannot perform other actions while selecting a target.
+        ConfirmButton @{x: 1030, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+          Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Confirm
+        CancelButton @{x: 858, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+          Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Cancel
+        Spacer @{x: 724, y: -35} size={x: 84, y: 0}
+    AuthoritativeCandidates @{x: 0, y: 0} size={x: 360, y: 300}
+    BackgroundBlocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.7058824}
+  EffectSelectionModalUI @{x: 0, y: 0} size={x: 0, y: 0}
+    Collapsed Status Bar @{x: 0, y: -12} size={x: 100, y: 100} color={r: 0.1, g: 0.12, b: 0.18, a: 1}
+      Expand Button @{x: 0, y: 0} size={x: 100, y: 100} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Expand
+      Status @{x: 0, y: 0} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=Action pending
+    MainFrame @{x: 226, y: -290} size={x: 1200, y: 500} color={r: 0.101960786, g: 0.11764706, b: 0.14117648, a: 0.9607843}
+      Collapse Button @{x: -12, y: -12} size={x: 120, y: 40} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Minimize
+      Header @{x: 600, y: -195} size={x: 1130, y: 340}
+        TitleText @{x: 360.2866, y: -18.8027} size={x: 720.5732, y: 37.6054} color={r: 1, g: 1, b: 1, a: 1} text=Choose an effect
+      Footer @{x: 600, y: -445} size={x: 1130, y: 70}
+        HintText @{x: 345, y: -35} size={x: 650, y: 40} color={r: 1, g: 1, b: 1, a: 1} text=Cannot perform other actions while selecting a target.
+        ConfirmButton @{x: 1030, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+          Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Confirm
+        Spacer @{x: 724, y: -35} size={x: 84, y: 0}
+        CancelButton @{x: 858, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+          Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Cancel
+      Tab Bar @{x: 600, y: -380} size={x: 1130, y: 0}
+        Content @{x: 0.000045776, y: 223} size={x: 1159.8062, y: 53.7924}
+      Body @{x: 600, y: -395} size={x: 1130, y: 0}
+        Effect Text @{x: 0, y: 93.240555} size={x: 1130, y: 161.3182} color={r: 1, g: 1, b: 1, a: 1}
+    BackgroundBlocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.7058824}
+  Effect Session Root @{x: 0, y: 0} size={x: 0, y: 0}
+    BackgroundBlocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.7}
+    Collapsed Status Bar @{x: 0, y: -12} size={x: 100, y: 100} color={r: 0.1, g: 0.12, b: 0.18, a: 1}
+      Expand Button @{x: 0, y: 0} size={x: 100, y: 100} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Expand
+      Status @{x: 0, y: 0} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=Action pending
+    MainFrame @{x: 0, y: 0} size={x: 800, y: 560} color={r: 0.0627451, g: 0.09411765, b: 0.15294118, a: 1}
+      Submit @{x: -110, y: -230} size={x: 180, y: 48} color={r: 0.7882353, g: 0.21176471, b: 0.21176471, a: 1}
+        Label @{x: 0, y: 0} size={x: 180, y: 48} color={r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1} text=Confirm
+      Collapse Button @{x: -12, y: -12} size={x: 120, y: 40} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Minimize
+      Cancel @{x: 110, y: -230} size={x: 180, y: 48} color={r: 0.7882353, g: 0.21176471, b: 0.21176471, a: 1}
+        Label @{x: 0, y: 0} size={x: 180, y: 48} color={r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1} text=Cancel
+      Candidates @{x: 0, y: -2} size={x: -96, y: -188}
+      Summary @{x: 0, y: -24} size={x: -40, y: 56} color={r: 1, g: 1, b: 1, a: 1} text=Choose an effect
+  Tutorial Overlay @{x: 0, y: 0} size={x: 0, y: 0}
+    Coach card @{x: -680, y: 180} size={x: 500, y: 620} color={r: 0.063, g: 0.094, b: 0.153, a: 1}
+      Continue @{x: 0, y: -275} size={x: 440, y: 48} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+        Label @{x: 0, y: 0} size={x: 440, y: 48} color={r: 1, g: 1, b: 1, a: 1} text=Continue
+      Progress @{x: 0, y: 270} size={x: 440, y: 35} color={r: 1, g: 1, b: 1, a: 1} text=Card basics 1 / 5
+      Pause modal @{x: 0, y: 0} size={x: 500, y: 620}
+        Resume @{x: -112, y: -232} size={x: 216, y: 44} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+          Label @{x: 0, y: 0} size={x: 216, y: 44} color={r: 1, g: 1, b: 1, a: 1} text=Resume
+      Summary modal @{x: 0, y: 0} size={x: 500, y: 620}
+        Play Again @{x: 0, y: -232} size={x: 440, y: 44} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+          Label @{x: 0, y: 0} size={x: 440, y: 44} color={r: 1, g: 1, b: 1, a: 1} text=Play Again
+      Title @{x: 0, y: 220} size={x: 440, y: 60} color={r: 1, g: 1, b: 1, a: 1} text=Read a Card
+      Recovery controls @{x: 0, y: 0} size={x: 500, y: 620}
+        Retry Step @{x: -112, y: -232} size={x: 216, y: 44} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+          Label @{x: 0, y: 0} size={x: 216, y: 44} color={r: 1, g: 1, b: 1, a: 1} text=Retry Step
+      Feedback @{x: 0, y: -220} size={x: 440, y: 30} color={r: 1, g: 1, b: 1, a: 1}
+      Body @{x: 0, y: 0} size={x: 440, y: 370} color={r: 1, g: 1, b: 1, a: 1} text='Required energy
+      Hint @{x: 0, y: -185} size={x: 440, y: 40} color={r: 1, g: 1, b: 1, a: 1} text=Read the highlighted part, then continue.
+      Trigger cards @{x: 0, y: -65} size={x: 440, y: 200}
+        Trigger source @{x: -110, y: 0} size={x: 210, y: 200}
+          Card art @{x: 0, y: 20} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+          Caption @{x: 0, y: -83} size={x: 210, y: 66} color={r: 1, g: 1, b: 1, a: 1} text="Source \xB7 Misato Katsuragi\nUA44BT/EVA-1-084C\n[Draw
+        Drawn card @{x: 110, y: 0} size={x: 210, y: 200}
+          Caption @{x: 0, y: -83} size={x: 210, y: 66} color={r: 1, g: 1, b: 1, a: 1} text='Drawn card
+          Card art @{x: 0, y: 20} size={x: 100, y: 140} color={r: 1, g: 1, b: 1, a: 1}
+      Modal actions @{x: 0, y: 0} size={x: 500, y: 620}
+        Exit to Main Menu @{x: 0, y: -282} size={x: 440, y: 44} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+          Label @{x: 0, y: 0} size={x: 440, y: 44} color={r: 1, g: 1, b: 1, a: 1} text=Exit to Main Menu
+        Restart Tutorial @{x: 112, y: -232} size={x: 216, y: 44} color={r: 0.09, g: 0.15, b: 0.25, a: 1}
+          Label @{x: 0, y: 0} size={x: 216, y: 44} color={r: 1, g: 1, b: 1, a: 1} text=Restart Tutorial
+    Card anatomy @{x: 260, y: 0} size={x: 430, y: 600} color={r: 1, g: 1, b: 1, a: 1}
+      AP cost @{x: 0, y: 0} size={x: 0, y: 0}
+      Required energy @{x: 0, y: 0} size={x: 0, y: 0}
+      Card effect @{x: 0, y: 0} size={x: 0, y: 0}
+      Card name @{x: 0, y: 0} size={x: 0, y: 0}
+      Trigger @{x: 0, y: 0} size={x: 0, y: 0}
+    Focus border @{x: 0, y: 0} size={x: 200, y: 100} color={r: 0, g: 0, b: 0, a: 0}
+      Right @{x: 0, y: 0} size={x: 3, y: 0} color={r: 0.96, g: 0.73, b: 0.25, a: 1}
+      Bottom @{x: 0, y: 0} size={x: 0, y: 3} color={r: 0.96, g: 0.73, b: 0.25, a: 1}
+      Left @{x: 0, y: 0} size={x: 3, y: 0} color={r: 0.96, g: 0.73, b: 0.25, a: 1}
+      Top @{x: 0, y: 0} size={x: 0, y: 3} color={r: 0.96, g: 0.73, b: 0.25, a: 1}
+    Right blocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.72}
+    Top blocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.72}
+    Bottom blocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.72}
+    Left blocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.72}
+  Read Only Card Inspector @{x: 0, y: 0} size={x: 0, y: 0}
+    Inspector Selection Modal @{x: 0, y: 0} size={x: 0, y: 0}
+      MainFrame @{x: 226, y: -290} size={x: 1200, y: 500} color={r: 0.101960786, g: 0.11764706, b: 0.14117648, a: 0.9607843}
+        Header @{x: 600, y: -138.75} size={x: 1130, y: 227.5}
+          SelectedCountText @{x: 615, y: -25} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=Selected 0/1
+          LeftTitles @{x: 50, y: -50} size={x: 100, y: 100}
+            TitleText @{x: 360.2866, y: -18.8027} size={x: 720.5732, y: 37.6054} color={r: 1, g: 1, b: 1, a: 1}
+            DescText @{x: 2087.2, y: 15.4} size={x: 720.57, y: 30.8} color={r: 1, g: 1, b: 1, a: 1}
+        Footer @{x: 600, y: -445} size={x: 1130, y: 70}
+          HintText @{x: 345, y: -35} size={x: 650, y: 40} color={r: 1, g: 1, b: 1, a: 1} text=Cannot perform other actions while selecting a target.
+          ConfirmButton @{x: 1030, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+            Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Confirm
+          CancelButton @{x: 858, y: -35} size={x: 160, y: 42} color={r: 1, g: 1, b: 1, a: 1}
+            Text (TMP) @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Cancel
+          Spacer @{x: 724, y: -35} size={x: 84, y: 0}
+        CardGridScrollView @{x: 600, y: -331.25} size={x: 1130, y: 127.5}
+          Scroll View @{x: 0.000011683, y: 62.70237} size={x: 1162.376, y: 288.0597} color={r: 1, g: 1, b: 1, a: 0.392}
+            Viewport @{x: 0, y: 0} size={x: 0, y: -17} color={r: 1, g: 1, b: 1, a: 1}
+              Content @{x: 0, y: 128} size={x: 0, y: -256}
+            Scrollbar Horizontal @{x: 0, y: 0} size={x: -17, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+              Sliding Area @{x: 0, y: 0} size={x: -20, y: -20}
+                Handle @{x: 0, y: 0} size={x: 20, y: 20} color={r: 1, g: 1, b: 1, a: 1}
+      BackgroundBlocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.7058824}
+  Match Result Modal @{x: 0, y: 0} size={x: 0, y: 0}
+    BackgroundBlocker @{x: 0, y: 0} size={x: 0, y: 0} color={r: 0, g: 0, b: 0, a: 0.62}
+    MainFrame @{x: 0, y: 0} size={x: 620, y: 390} color={r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1}
+      Accent @{x: 0, y: 0} size={x: 0, y: 8} color={r: 0.09803922, g: 0.5294118, b: 0.32941177, a: 1}
+      Description @{x: 0, y: 42} size={x: 560, y: 48} color={r: 1, g: 1, b: 1, a: 1} text=You won the match.
+      Feedback @{x: 0, y: -10} size={x: 560, y: 40} color={r: 1, g: 1, b: 1, a: 1}
+      Return to Lobby @{x: -140, y: -112} size={x: 250, y: 58} color={r: 0.050980393, g: 0.43137255, b: 0.99215686, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Return to Lobby
+      Collapse Button @{x: 140, y: -112} size={x: 250, y: 58} color={r: 0.972549, g: 0.98039216, b: 0.9882353, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=View Battlefield
+      Title @{x: 0, y: 106} size={x: 560, y: 72} color={r: 1, g: 1, b: 1, a: 1} text=VICTORY
+    Collapsed Status Bar @{x: 0, y: -12} size={x: 100, y: 100} color={r: 0.1, g: 0.12, b: 0.18, a: 1}
+      Status @{x: 0, y: 0} size={x: 200, y: 50} color={r: 1, g: 1, b: 1, a: 1} text=Action pending
+      Expand Button @{x: 0, y: 0} size={x: 100, y: 100} color={r: 0.24, g: 0.28, b: 0.38, a: 1}
+        Label @{x: 0, y: 0} size={x: 0, y: 0} color={r: 1, g: 1, b: 1, a: 1} text=Expand

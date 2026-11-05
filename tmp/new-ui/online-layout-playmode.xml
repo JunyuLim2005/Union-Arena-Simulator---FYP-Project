@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.3909884">
+  <test-suite type="TestSuite" id="2185" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1073" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.390988" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2177" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.335598" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="1700" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2178" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.305426" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2179" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.275031" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2180" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.245941" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2181" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1016" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.199348" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1915" name="UAOnlineLobbyUITests" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="1.017702" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1938" name="EmptyListAndFullRoomCannotJoin" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.EmptyListAndFullRoomCannotJoin" methodname="EmptyListAndFullRoomCannotJoin" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1193080888" result="Passed" start-time="2026-11-05 13:49:18Z" end-time="2026-11-05 13:49:19Z" duration="0.897560" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1940" name="QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" methodname="QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1956710373" result="Passed" start-time="2026-11-05 13:49:19Z" end-time="2026-11-05 13:49:19Z" duration="0.062931" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1935" name="RoomRowShowsAllRequiredColumns" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.RoomRowShowsAllRequiredColumns" methodname="RoomRowShowsAllRequiredColumns" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1504227798" result="Passed" start-time="2026-11-05 13:49:19Z" end-time="2026-11-05 13:49:19Z" duration="0.016223" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

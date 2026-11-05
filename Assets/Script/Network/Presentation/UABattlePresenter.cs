@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using FYP.CardContent;
 using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -74,6 +75,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     [SerializeField] private UAMatchResultDialog matchResultDialog;
 
     [Header("Authoritative Public Zones")]
+    [SerializeField] private bool showPublicZonePreviews = true;
     [SerializeField] private MonoBehaviour localZonePanelProvider;
     [SerializeField] private MonoBehaviour opponentZonePanelProvider;
 
@@ -722,6 +724,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         bool canPlayCardSounds = latestAcceptedSnapshot != null &&
             !recovery && !recoveryInProgress;
         latestAcceptedSnapshot = snapshot;
+        GetComponent<UABattleHud>()?.Apply(snapshot, localPlayerSeat);
         if (!HasDeferredAnimations())
             PresentMatchResult(snapshot);
         PlayPendingCardSounds(snapshot.Revision, canPlayCardSounds);
@@ -1005,6 +1008,8 @@ public sealed class UABattlePresenter : MonoBehaviour
     private bool ShowCompletedRetirementPreview(UACombatPreparedSequence sequence,
         UACombatAnimationCue cue, string key)
     {
+        if (!showPublicZonePreviews)
+            return false;
         PlayerId owner = cue.Type == UACombatAnimationCueType.Block &&
             key != cue.SourceKeys.FirstOrDefault() ? cue.DefendingPlayer : cue.AttackingPlayer;
         ZoneSnapshot outside = latestAcceptedSnapshot?.Players.FirstOrDefault(player =>
@@ -1584,10 +1589,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         string side = player.Id.Value.ToString();
         ReconcileTopPreview(player.Deck,
             local ? playerDeck : opponentDeck, desired, "deck-back:" + side);
-        ReconcileTopPreview(player.Outside,
-            local ? playerOutside : opponentOutside, desired, null);
-        ReconcileTopPreview(player.Removed,
-            local ? playerRemoved : opponentRemoved, desired, null);
+        if (showPublicZonePreviews)
+        {
+            ReconcileTopPreview(player.Outside,
+                local ? playerOutside : opponentOutside, desired, null);
+            ReconcileTopPreview(player.Removed,
+                local ? playerRemoved : opponentRemoved, desired, null);
+        }
     }
 
     private void ReconcileZone(ZoneSnapshot zone, Transform root,
@@ -1895,7 +1903,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         }
         if (opponent != null)
             SetText(opponentActionPointsText,
-                $"Opponent AP {opponent.AvailableActionPoints}/" +
+                (GetComponent<UABattleHud>() != null ? "AP " : "Opponent AP ") + $"{opponent.AvailableActionPoints}/" +
                 opponent.MaximumActionPoints);
         if (matchStatusText == null)
             return;
@@ -2580,6 +2588,8 @@ public sealed class UABattlePresenter : MonoBehaviour
             new Vector2(178f, -272f));
         mulliganCollapsiblePanel = UACollapsiblePanel.Attach(mulliganDialog,
             panel, shade.GetComponent<Image>());
+        UAModernTheme.ApplyHierarchy(mulliganDialog);
+        UAModernTheme.Button(mulliganRedrawButton, true);
     }
 
     private void HandleMulliganChoice(bool redraw)

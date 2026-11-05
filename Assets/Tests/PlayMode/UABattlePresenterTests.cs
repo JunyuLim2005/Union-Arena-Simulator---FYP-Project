@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using FYP.CardContent;
 using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -8964,6 +8965,86 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void SnapshotHudUsesConfiguredSeatFitsLargeHandsAndRejectsStaleUpdates()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(1));
+            UABattleHud hud = fixture.Presenter.gameObject.AddComponent<UABattleHud>();
+            hud.localSummary = Track(new GameObject("local-hud", typeof(RectTransform), typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            hud.opponentSummary = Track(new GameObject("opponent-hud", typeof(RectTransform), typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            hud.opponentEnergy = Track(new GameObject("opponent-energy", typeof(RectTransform), typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            hud.logText = Track(new GameObject("phase-log", typeof(RectTransform), typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            hud.handRoot = Track(new GameObject("hand-layout", typeof(RectTransform), typeof(HorizontalLayoutGroup))).GetComponent<RectTransform>();
+            hud.handRoot.sizeDelta = new Vector2(1060, 140);
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0, hand: new ZoneSnapshot(2, Array.Empty<CardSnapshot>()), generatedEnergyTotal: 6),
+                Player(1, hand: new ZoneSnapshot(14, Array.Empty<CardSnapshot>()), generatedEnergyTotal: 4), active: new PlayerId(1)));
+            Assert.That(hud.localSummary.text, Does.Contain("Hand  14"));
+            Assert.That(hud.opponentSummary.text, Does.Contain("Hand  2"));
+            Assert.That(hud.opponentEnergy.text, Is.EqualTo("Energy: 6"));
+            Assert.That(fixture.LocalEnergy.text, Is.EqualTo("Energy: 4"));
+            Assert.That(hud.handRoot.GetComponent<HorizontalLayoutGroup>().spacing, Is.LessThan(0));
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            Assert.That(hud.localSummary.text, Does.Contain("Hand  14"));
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0), Player(1), phase: UAPhase.End, matchId: "new-hud-match"));
+            Assert.That(hud.logText.text, Does.Contain("End"));
+            Assert.That(hud.logText.text, Does.Not.Contain("Main"));
+        }
+
+        [Test]
+        public void CountOnlyPublicZonesKeepCountsWithoutCreatingCardPreviews()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            SetField(fixture.Presenter, "showPublicZonePreviews", false);
+            var local = new RecordingZonePanel();
+            var opponent = new RecordingZonePanel();
+            SetField(fixture.Presenter, "localZonePanel", local);
+            SetField(fixture.Presenter, "opponentZonePanel", opponent);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(Card("local-g", "DEF/LG", null, 0, CardZone.Outside, 0)),
+                    removed: Zone(Card("local-r", "DEF/LR", null, 0, CardZone.Removed, 0))),
+                Player(1, outside: Zone(Card("enemy-g", "DEF/EG", null, 1, CardZone.Outside, 0)),
+                    removed: Zone(Card("enemy-r", "DEF/ER", null, 1, CardZone.Removed, 0)))));
+            foreach (Transform area in new[] { fixture.PlayerOutside, fixture.PlayerRemoved, fixture.OpponentOutside, fixture.OpponentRemoved })
+                Assert.That(ActivePreviewCount(area), Is.Zero);
+            Assert.That(local.Last.GraveyardCount, Is.EqualTo(1));
+            Assert.That(opponent.Last.RemovedCount, Is.EqualTo(1));
+            Assert.That(opponent.Last.GraveyardDefinitionIds, Is.EqualTo(new[] { "DEF/EG" }));
+        }
+
+        [Test]
+        public void PhaseHistoryKeepsEarlierEntriesAndResetsForNewMatch()
+        {
+            var hud = Track(new GameObject("history-hud")).AddComponent<UABattleHud>();
+            hud.logText = Track(new GameObject("phase-history", typeof(RectTransform), typeof(TextMeshProUGUI))).GetComponent<TMP_Text>();
+            foreach (UAPhase phase in new[] { UAPhase.Start, UAPhase.Draw, UAPhase.Move, UAPhase.Main, UAPhase.Attack, UAPhase.End })
+                hud.Apply(Snapshot(1, Player(0), Player(1), phase: phase), 0);
+            Assert.That(hud.logText.text, Does.Contain("Start"));
+            Assert.That(hud.logText.text, Does.Contain("End"));
+            hud.Apply(Snapshot(2, Player(0), Player(1), phase: UAPhase.Main, matchId: "next-history-match"), 0);
+            Assert.That(hud.logText.text, Does.Not.Contain("Start"));
+        }
+
+        [UnityTest]
+        public IEnumerator SceneHistoryScrollbarScrollsOverflowWithoutBattleCommands()
+        {
+            yield return LoadBattleScene();
+            UABattleHud hud = UnityEngine.Object.FindFirstObjectByType<UABattleHud>();
+            ScrollRect scroll = hud.logText.GetComponentInParent<ScrollRect>();
+            var commands = new List<MatchCommand>();
+            UnityEngine.Object.FindFirstObjectByType<UAInputCommandAdapter>().Configure(commands.Add, 0);
+            hud.logText.text = string.Join("\n\n", Enumerable.Range(1, 16).Select(index => $"Turn {index:00} · Your turn · Main"));
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)scroll.transform);
+            yield return null;
+            Assert.That(scroll.content.rect.height, Is.GreaterThan(scroll.viewport.rect.height));
+            scroll.verticalScrollbar.value = 0;
+            yield return null;
+            Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0));
+            Assert.That(scroll.verticalNormalizedPosition, Is.EqualTo(0).Within(.01));
+            Assert.That(commands, Is.Empty);
+        }
+
+        [Test]
         public void SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -10520,17 +10601,15 @@ namespace FYP.UA.Networking.Tests
             Assert.That(passBlock.name, Is.EqualTo("Pass Block Button"));
             Assert.That(passBlock.transform.parent.name,
                 Is.EqualTo("Phase Section"),
-                "Pass-block belongs below the phase controls, not on the board.");
-            Assert.That(passBlock.transform.GetSiblingIndex(),
-                Is.GreaterThan(1));
+                "Pass-block belongs in the phase controls, not on the board.");
             Button apDraw = GetField<Button>(presenter, "apDrawCardButton");
             Assert.That(apDraw, Is.Not.Null);
             Assert.That(apDraw.name, Is.EqualTo("AP Draw Button"));
             Assert.That(apDraw.transform.parent,
                 Is.SameAs(passBlock.transform.parent));
-            Assert.That(apDraw.transform.GetSiblingIndex(),
-                Is.GreaterThan(passBlock.transform.GetSiblingIndex()),
-                "AP draw must sit below pass-block.");
+            Assert.That(((RectTransform)apDraw.transform).anchoredPosition.x,
+                Is.LessThan(((RectTransform)passBlock.transform).anchoredPosition.x),
+                "The web blueprint places AP draw before skip-block in the horizontal footer.");
             Assert.That(GetField<MonoBehaviour>(presenter,
                 "definitionArtResolverProvider"), Is.Not.Null,
                 "Visible cards need the scene catalog art adapter.");
@@ -10644,8 +10723,8 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo("Opponent Action Points"));
             Component opponentApComponent = opponentApTarget as Component;
             Assert.That(opponentApComponent.transform.parent.name,
-                Is.EqualTo("Right_Battle_Field"),
-                "Opponent AP belongs above the opponent hand on the field.");
+                Is.EqualTo("Modern Opponent Summary"),
+                "The web blueprint groups opponent AP with the opponent's public status.");
             Type layoutType = Type.GetType(
                 "UABattleRelativeLayout, Assembly-CSharp");
             Assert.That(layoutType, Is.Not.Null);
@@ -10663,7 +10742,7 @@ namespace FYP.UA.Networking.Tests
                 Is.Not.EqualTo(info.transform),
                 "Opponent AP must not appear as a duplicate under local Energy.");
             Assert.That(ReadText(opponentApTarget),
-                Does.StartWith("Opponent AP"));
+                Does.StartWith("AP "));
 
             Type phaseType = Type.GetType("UAPhaseSectionUI, Assembly-CSharp");
             Component phaseUi = SceneManager.GetActiveScene()

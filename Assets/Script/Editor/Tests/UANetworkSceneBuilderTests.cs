@@ -65,7 +65,7 @@ namespace FYP.UA.EditorTests
                 Text rebuilt = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
                 Assert.That(rebuilt.text, Is.EqualTo("Online lobby"));
-                Assert.That(rebuilt.rectTransform.anchoredPosition, Is.EqualTo(new Vector2(0f, 420f)));
+                Assert.That(rebuilt.rectTransform.anchoredPosition, Is.EqualTo(new Vector2(0f, 380f)));
             }
             finally
             {
@@ -73,7 +73,7 @@ namespace FYP.UA.EditorTests
                 Text restored = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(root =>
                     root.GetComponentsInChildren<Text>(true)).Single(item => item.name == "Title");
                 restored.text = "Online lobby";
-                restored.rectTransform.anchoredPosition = new Vector2(0f, 420f);
+                restored.rectTransform.anchoredPosition = new Vector2(0f, 380f);
                 EditorSceneManager.SaveScene(SceneManager.GetActiveScene(), OnlineScenePath);
                 FYP.UA.Editor.UANetworkSceneBuilder.BuildOnlineLobby();
             }
@@ -360,8 +360,8 @@ namespace FYP.UA.EditorTests
             foreach (string expected in new[]
             {
                 "Network lobby", "Choose deck · connect · ready", "Deck",
-                "IP address", "Port", "Host", "Join", "Room status",
-                "Ready", "Back"
+                "IP address", "Port", "Create local room", "Connect to host", "Room status",
+                "Ready up", "Back"
             })
                 Assert.That(copy, Does.Contain(expected), expected);
             UANetworkBootstrapUI ui = roots.SelectMany(root =>
@@ -408,7 +408,7 @@ namespace FYP.UA.EditorTests
         [Test]
         public void DeckBuilderAndBattleUseMainMenuThemeBackground()
         {
-            var expected = new Color(0.035f, 0.055f, 0.09f, 1f);
+            Color expected = UAModernTheme.Background;
             Scene mainMenu = EditorSceneManager.OpenScene(
                 CardContentBuildSceneOrder.MainMenuScenePath,
                 OpenSceneMode.Single);
@@ -460,16 +460,16 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
-        public void BattleSceneMatchesLocalMainExceptUiText()
+        public void BattleSceneMatchesApprovedWebBlueprint()
         {
-            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-            string scenePath = CardContentBuildSceneOrder.BattleScenePath;
-            string workingScene = File.ReadAllText(Path.Combine(projectRoot, scenePath));
-            string localMainScene = ReadLocalMainBattleScene(projectRoot, scenePath);
-
-            Assert.That(AuthoredUiGeometry(workingScene, localMainScene),
-                Is.EqualTo(AuthoredUiGeometry(localMainScene, localMainScene)),
-                "Original Battle UI geometry must match local main.");
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath);
+            RectTransform[] rects = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<RectTransform>(true)).ToArray();
+            RectTransform board = rects.Single(rect => rect.name == "Modern Battle Board");
+            RectTransform detail = rects.Single(rect => rect.name == "Left_Detail_Panel");
+            RectTransform summary = rects.Single(rect => rect.name == "Modern Player Summary");
+            Assert.That(summary.anchoredPosition.x, Is.LessThan(board.anchoredPosition.x));
+            Assert.That(detail.anchoredPosition.x, Is.GreaterThan(board.anchoredPosition.x));
+            Assert.That(board.sizeDelta.x, Is.GreaterThan(1000));
         }
 
         [Test]
@@ -486,7 +486,7 @@ namespace FYP.UA.EditorTests
 
             Assert.That(copy, Does.Contain("AP draw"));
             Assert.That(copy, Does.Contain("Skip block"));
-            Assert.That(copy, Does.Contain("Opponent AP 0/0"));
+            Assert.That(copy, Does.Contain("AP 0/0"));
             Assert.That(copy, Does.Contain("Current phase"));
             Assert.That(copy, Does.Contain("Next phase"));
             Assert.That(copy, Does.Contain("Choose an effect"));
@@ -496,7 +496,7 @@ namespace FYP.UA.EditorTests
         }
 
         [Test]
-        public void BattleWiringPassPreservesAuthoredLocalMainUi()
+        public void BattleWiringPassPreservesAuthoredWebBlueprint()
         {
             string projectRoot = Directory.GetParent(Application.dataPath).FullName;
             string scenePath = CardContentBuildSceneOrder.BattleScenePath;
@@ -508,9 +508,7 @@ namespace FYP.UA.EditorTests
             string after = File.ReadAllText(Path.Combine(projectRoot, scenePath));
             Assert.That(after, Is.EqualTo(before),
                 "Repeated Battle wiring must not change the scene file.");
-            string localMain = ReadLocalMainBattleScene(projectRoot, scenePath);
-            Assert.That(AuthoredUiGeometry(after, localMain),
-                Is.EqualTo(AuthoredUiGeometry(localMain, localMain)));
+            BattleSceneMatchesApprovedWebBlueprint();
         }
 
         [Test]
@@ -641,7 +639,10 @@ namespace FYP.UA.EditorTests
             Assert.That(result.name, Is.EqualTo("Match Result Modal"));
             Assert.That(result.gameObject.activeSelf, Is.False);
             Assert.That(result.transform.GetSiblingIndex(),
-                Is.EqualTo(result.transform.parent.childCount - 1));
+                Is.EqualTo(result.transform.parent.childCount - 2));
+            Transform tutorial = result.transform.parent.GetChild(result.transform.parent.childCount - 1);
+            Assert.That(tutorial.GetComponent<UATutorialOverlayUI>(), Is.Not.Null);
+            Assert.That(tutorial.gameObject.activeSelf, Is.False);
             Assert.That(result.GetComponents<UACollapsiblePanel>(),
                 Has.Length.EqualTo(1));
             Assert.That(result.transform.Find("BackgroundBlocker"),

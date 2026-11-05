@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.4377878">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1180" result="Failed" site="Child" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.437788" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1235" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="204" result="Failed" site="Child" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.368446" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42680" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1236" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="204" result="Failed" site="Child" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.363849" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1237" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="204" result="Failed" site="Child" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.358377" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1240" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="201" result="Failed" site="Child" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:36:23Z" duration="29.355140" total="6" passed="5" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1010" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:35:59Z" duration="4.790737" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1014" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1754673106" result="Passed" start-time="2026-11-05 09:35:54Z" end-time="2026-11-05 09:35:57Z" duration="2.427429" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1012" name="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.FieldRowsReserveSpaceAndBpStaysWithinEachSlot" methodname="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="890585346" result="Passed" start-time="2026-11-05 09:35:57Z" end-time="2026-11-05 09:35:57Z" duration="0.748550" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1013" name="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" methodname="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="120883699" result="Passed" start-time="2026-11-05 09:35:57Z" end-time="2026-11-05 09:35:58Z" duration="0.808105" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1011" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="33649287" result="Passed" start-time="2026-11-05 09:35:58Z" end-time="2026-11-05 09:35:59Z" duration="0.774736" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1045" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="113" result="Passed" start-time="2026-11-05 09:35:59Z" end-time="2026-11-05 09:36:18Z" duration="19.262669" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1150" name="CurrentProjectPassesEveryCollectedInvariant" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.CurrentProjectPassesEveryCollectedInvariant" methodname="CurrentProjectPassesEveryCollectedInvariant" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2144179602" result="Passed" start-time="2026-11-05 09:35:59Z" end-time="2026-11-05 09:36:18Z" duration="19.180252" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1173" name="UANetworkSceneBuilderTests" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" testcasecount="25" result="Failed" site="Child" start-time="2026-11-05 09:36:18Z" end-time="2026-11-05 09:36:23Z" duration="5.286604" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1197" name="BattleWiringPassPreservesAuthoredWebBlueprint" fullname="FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleWiringPassPreservesAuthoredWebBlueprint" methodname="BattleWiringPassPreservesAuthoredWebBlueprint" classname="FYP.UA.EditorTests.UANetworkSceneBuilderTests" runstate="Runnable" seed="993879175" result="Failed" start-time="2026-11-05 09:36:18Z" end-time="2026-11-05 09:36:23Z" duration="5.267860" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Repeated Battle wiring must not change the scene file.
+  Expected string length 1128746 but was 1128671. Strings differ at index 1043534.
+  Expected: "...}\n    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: ..."
+  But was:  "...}\n    m_HighlightedColor: {r: 1.15, g: 1.2, b: 1.2, a: 1}\n..."
+  ---------------------------------------------^
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UANetworkSceneBuilderTests.BattleWiringPassPreservesAuthoredWebBlueprint () [0x00037] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UANetworkSceneBuilderTests.cs:509
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[UA Battle pass-block button wired.
+UA Battle pass-block button wired.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

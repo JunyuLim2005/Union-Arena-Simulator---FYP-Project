@@ -36,6 +36,7 @@ public sealed class UABoardBpBadge : MonoBehaviour
     public void Apply(int? printedBP, int? currentBP)
     {
         EnsureLabel();
+        transform.SetAsLastSibling();
         transform.localRotation = Quaternion.identity;
         label.text = currentBP.HasValue
             ? currentBP.Value.ToString(CultureInfo.InvariantCulture)

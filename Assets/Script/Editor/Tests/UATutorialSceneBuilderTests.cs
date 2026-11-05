@@ -104,7 +104,7 @@ namespace FYP.UA.EditorTests
             var body = (TMP_Text)new SerializedObject(ui).FindProperty("body").objectReferenceValue;
 
             Assert.That(AssetDatabase.GetAssetPath(body.font),
-                Is.EqualTo("Assets/TextMesh Pro/Fonts/NotoSansJP-VariableFont_wght SDF.asset"));
+                Is.EqualTo("Assets/Resources/UA-UI/Barlow-Regular SDF.asset"));
             Assert.That(body.textWrappingMode, Is.EqualTo(TextWrappingModes.Normal));
             Assert.That(body.characterSpacing, Is.Zero);
             Assert.That(body.wordSpacing, Is.Zero);

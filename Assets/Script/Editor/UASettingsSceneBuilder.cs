@@ -117,7 +117,7 @@ namespace FYP.UA.Editor
             state.ApplyModifiedPropertiesWithoutUndo();
             if (!scene.GetRootGameObjects().Any(root => root.name == "EventSystem"))
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            ReconcileChildren(canvasObject.transform, "Background", "Display confirmation overlay");
+            ReconcileChildren(canvasObject.transform, "Background", "Display confirmation overlay", "Modern Header");
             ReconcileChildren(background.transform, "Settings card");
             ReconcileChildren(card,
                 "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
@@ -133,6 +133,7 @@ namespace FYP.UA.Editor
             };
             foreach (Transform item in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
                 item.gameObject.SetActive(!hidden.Contains(item.gameObject));
+            UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene, CardContentBuildSceneOrder.SettingsScenePath))
                 throw new InvalidOperationException("Failed to save UA Settings scene.");
             EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths.Select(path =>

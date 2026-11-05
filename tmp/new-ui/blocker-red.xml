@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.5420089">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1176" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.542009" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1230" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="200" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.495990" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42532" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1231" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="200" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.491494" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1232" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="200" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.487536" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1235" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="197" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.476289" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1005" name="UAApplicationStyleBuilderTests" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.444301" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1008" name="StylingPreservesNonVisualModalInputBlockers" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.StylingPreservesNonVisualModalInputBlockers" methodname="StylingPreservesNonVisualModalInputBlockers" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="805585769" result="Failed" start-time="2026-11-05 01:50:56Z" end-time="2026-11-05 01:50:56Z" duration="0.362222" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: RGBA(0.012, 0.043, 0.078, 0.745)
+  But was:  RGBA(0.090, 0.129, 0.169, 1.000)
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.StylingPreservesNonVisualModalInputBlockers () [0x00064] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:72
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

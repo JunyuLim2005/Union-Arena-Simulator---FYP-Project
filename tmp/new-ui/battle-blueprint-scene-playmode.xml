@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.856914">
+  <test-suite type="TestSuite" id="2182" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1070" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.856914" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2174" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1013" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.826950" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="25252" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2175" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1013" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.810069" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2176" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1013" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.793019" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2177" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1013" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.776850" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2178" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1013" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.759659" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1147" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="364" result="Failed" site="Child" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.735879" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1510" name="SceneHasAuthoritativePresentationWiringAndNoMissingScripts" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SceneHasAuthoritativePresentationWiringAndNoMissingScripts" methodname="SceneHasAuthoritativePresentationWiringAndNoMissingScripts" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1037306182" result="Failed" start-time="2026-11-05 08:54:52Z" end-time="2026-11-05 08:54:54Z" duration="1.666736" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Opponent AP belongs above the opponent hand on the field.
+  Expected string length 18 but was 23. Strings differ at index 0.
+  Expected: "Right_Battle_Field"
+  But was:  "Modern Opponent Summary"
+  -----------^
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests+<SceneHasAuthoritativePresentationWiringAndNoMissingScripts>d__335.MoveNext () [0x00837] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:10668
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

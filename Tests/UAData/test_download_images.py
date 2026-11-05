@@ -23,6 +23,7 @@ DOWNLOADER_PATH = (
     / "download_images.py"
 )
 IDENTITY_PATH = DOWNLOADER_PATH.with_name("card_identity.py")
+sys.path.insert(0, str(DOWNLOADER_PATH.parent))
 
 
 class FakeRequestException(Exception):
@@ -912,6 +913,69 @@ class DownloaderFlowTests(unittest.TestCase):
         self.assertTrue(any(card["Series"] != "ヱヴァンゲリヲン新劇場版" for card in cards))
 
 
+class EnglishPublishingTests(unittest.TestCase):
+    def setUp(self):
+        self.downloader = load_downloader()
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.formal = self.root / 'english.json'
+        self.mirror = self.root / 'mirror.json'
+        self.candidate = self.root / 'candidate.json'
+        self.cards = [sample_card('UA44BT/EVA-1-003U')]
+        self.data = json.dumps({'SchemaVersion': 1, 'Source': 'https://exburst.dev/ua/series/EVA',
+                               'Translations': [{'CanonicalKey': 'EVA-1-003', 'Name': 'Rei',
+                                                 'EffectText': [], 'TriggerEffect': '-'}]}).encode()
+
+    def select(self, error=None):
+        return self.downloader.select_english_catalog(self.candidate, self.cards,
+            error, english_path=self.formal, english_mirror_path=self.mirror)
+
+    def test_success_uses_candidate_but_failure_preserves_valid_previous_bytes(self):
+        self.candidate.write_bytes(self.data)
+        self.assertEqual(self.select().status, 'updated')
+        self.formal.write_bytes(self.data)
+        self.mirror.write_bytes(self.data)
+        self.candidate.write_bytes(b'{broken')
+        selected = self.select('ExBurst offline')
+        self.assertEqual(selected.status, 'retained')
+        self.assertEqual(selected.raw_bytes, self.data)
+        self.assertEqual(self.formal.read_bytes(), self.data)
+        self.assertIn('offline', selected.detail)
+
+    def test_first_failure_is_optional_but_corrupt_previous_pair_is_fatal(self):
+        self.assertEqual(self.select().status, 'unavailable')
+        self.formal.write_bytes(self.data)
+        with self.assertRaises(ValueError):
+            self.select()
+        self.mirror.write_bytes(b'{}')
+        with self.assertRaises(ValueError):
+            self.select()
+
+    def test_english_replacement_participates_in_transaction_rollback(self):
+        cloud = self.cards
+        unity = self.downloader._unity_catalog(cloud)
+        cloud_path, unity_path = self.root / 'cloud.json', self.root / 'unity.json'
+        main_mirror = self.root / 'main-mirror.json'
+        targets = [cloud_path, unity_path, main_mirror, self.formal, self.mirror]
+        for target in targets:
+            target.write_bytes(b'previous')
+        real_replace = self.downloader.os.replace
+        failed = False
+        def fail_last(source, destination):
+            nonlocal failed
+            if Path(destination) == self.mirror and not failed:
+                failed = True
+                raise OSError('last English mirror failed')
+            return real_replace(source, destination)
+        with mock.patch.object(self.downloader.os, 'replace', side_effect=fail_last):
+            with self.assertRaises(OSError):
+                self.downloader.commit_source_transaction(cloud, unity, [],
+                    cloud_path=cloud_path, unity_path=unity_path, mirror_path=main_mirror,
+                    english_bytes=self.data, english_path=self.formal, english_mirror_path=self.mirror)
+        self.assertEqual([x.read_bytes() for x in targets], [b'previous'] * 5)
+
+
 class PublishPipelineTests(unittest.TestCase):
     def setUp(self):
         self.downloader = load_downloader()
@@ -939,6 +1003,9 @@ class PublishPipelineTests(unittest.TestCase):
             mock.patch.object(self.downloader, "INPUT_FILE", str(self.cloud)),
             mock.patch.object(self.downloader, "OUTPUT_FILE", str(self.unity_json)),
             mock.patch.object(self.downloader, "REMOTE_DATA_FILE", self.mirror),
+            mock.patch.object(self.downloader, "ENGLISH_TEXT_FILE", self.cloud.with_name("ua_card_text_en.json")),
+            mock.patch.object(self.downloader, "REMOTE_ENGLISH_TEXT_FILE", self.mirror.with_name("ua_card_text_en.json")),
+            mock.patch.object(self.downloader, "_prepare_english_cache", return_value="ExBurst unavailable"),
             mock.patch.object(self.downloader, "REMOTE_IMAGE_DIRECTORY", self.images),
             mock.patch.object(self.downloader, "RUN_RECEIPT_ROOT", self.root / "CardContentPublish" / ".runs"),
             mock.patch.object(self.downloader, "PUBLISH_SCRIPT", self.publisher),
@@ -962,7 +1029,7 @@ class PublishPipelineTests(unittest.TestCase):
             patcher.stop()
         self.temporary.cleanup()
 
-    def _fake_source_sync(self, crawl_output, full_image_verification):
+    def _fake_source_sync(self, crawl_output, full_image_verification, english_output=None, english_error=None):
         for path in (self.cloud, self.unity_json, self.mirror):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("[]\n", encoding="utf-8")
@@ -1245,6 +1312,8 @@ class PublishPipelineTests(unittest.TestCase):
         self.downloader._perform_source_sync.assert_called_once_with(
             cache,
             False,
+            None,
+            "ExBurst unavailable",
         )
 
     def test_source_sync_failure_keeps_completed_cache(self):

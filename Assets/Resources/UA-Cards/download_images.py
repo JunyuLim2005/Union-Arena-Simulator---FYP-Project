@@ -92,7 +92,11 @@ CONTROLLED_GIT_PATHS = (
     "Assets/Resources/UA-Cards/ua_cards_cloud.json",
     "Assets/Resources/UA-Cards/ua_cards_unity.json",
     "Assets/AddressableAssetsData",
+    "Assets/Resources/UA-Cards/ua_card_text_en.json",
+    "Assets/RemoteContent/UA-Cards/data/ua_card_text_en.json",
 )
+ENGLISH_TEXT_FILE = SCRIPT_DIRECTORY_PATH / "ua_card_text_en.json"
+REMOTE_ENGLISH_TEXT_FILE = REMOTE_DATA_FILE.with_name("ua_card_text_en.json")
 
 
 @dataclass(frozen=True)
@@ -120,6 +124,17 @@ class SourceUpdateReport:
     changed_images: int
     unchanged_images: int
     synchronized_image_paths: tuple
+    english_status: str = "unavailable"
+    english_detail: str = "No English catalog"
+    english_translations: int = 0
+
+
+@dataclass(frozen=True)
+class EnglishCatalogSelection:
+    raw_bytes: object
+    status: str
+    detail: str
+    translation_count: int
 
 
 @dataclass(frozen=True)
@@ -526,6 +541,9 @@ def commit_source_transaction(
     mirror_path=REMOTE_DATA_FILE,
     previous_cards=None,
     retained_card_ids=(),
+    english_bytes=None,
+    english_path=None,
+    english_mirror_path=None,
 ):
     validate_catalog_pair(cloud_cards, unity_cards, [])
     cloud_target = Path(cloud_path)
@@ -557,6 +575,17 @@ def commit_source_transaction(
             unity_target: unity_temporary,
             mirror_target: mirror_temporary,
         }
+        if english_bytes is not None:
+            from eva_en_crawler import validate_catalog
+            for target in (Path(english_path or ENGLISH_TEXT_FILE),
+                           Path(english_mirror_path or REMOTE_ENGLISH_TEXT_FILE)):
+                if target.resolve() in targets:
+                    raise ValueError("English targets must have distinct paths.")
+                targets.add(target.resolve())
+                temporary = _prepare_bytes(target, english_bytes)
+                prepared.append(temporary)
+                validate_catalog(load_json_strict(temporary), cloud_cards)
+                replacements[target] = temporary
         new_images = 0
         changed_images = 0
         synchronized_paths = []
@@ -627,6 +656,51 @@ def crawl_cache_path(tag):
     return RUN_RECEIPT_ROOT / f"{tag}.crawl.json"
 
 
+def english_crawl_cache_path(tag):
+    validate_tag(tag)
+    return RUN_RECEIPT_ROOT / f"{tag}.english-crawl.json"
+
+
+def select_english_catalog(candidate, official_cards, error=None, *,
+                           english_path=None, english_mirror_path=None):
+    from eva_en_crawler import validate_catalog
+    formal = Path(english_path or ENGLISH_TEXT_FILE)
+    mirror = Path(english_mirror_path or REMOTE_ENGLISH_TEXT_FILE)
+    # Validate controlled old content even when a fresh candidate is available.
+    previous = None
+    count = 0
+    if formal.exists() or mirror.exists():
+        if not formal.is_file() or not mirror.is_file() or formal.read_bytes() != mirror.read_bytes():
+            raise ValueError("Existing English catalog mirror is missing or differs.")
+        previous_catalog = validate_catalog(load_json_strict(formal), official_cards)
+        previous = formal.read_bytes()
+        count = len(previous_catalog['Translations'])
+    detail = error or 'English candidate unavailable'
+    if not error and candidate is not None and Path(candidate).is_file():
+        try:
+            catalog = validate_catalog(load_json_strict(candidate), official_cards)
+            return EnglishCatalogSelection(Path(candidate).read_bytes(), 'updated',
+                                           'EVA English crawl validated', len(catalog['Translations']))
+        except (ValueError, OSError) as invalid:
+            detail = str(invalid)
+    return EnglishCatalogSelection(previous, 'retained' if previous is not None else 'unavailable',
+                                   detail, count)
+
+
+def _prepare_english_cache(tag, crawl_output, runner):
+    output = english_crawl_cache_path(tag)
+    if output.exists():
+        return None
+    try:
+        _run_visible_command(runner, [sys.executable,
+            str(SCRIPT_DIRECTORY_PATH / 'eva_en_crawler.py'),
+            '--official-catalog', str(crawl_output), '--output', str(output)],
+            'English EVA crawl', env=_python_child_environment(), heartbeat_label='English crawler')
+    except RuntimeError as error:
+        return str(error)
+    return None
+
+
 def baseline_path(tag):
     validate_tag(tag)
     return RUN_RECEIPT_ROOT / f"{tag}.baseline"
@@ -692,6 +766,8 @@ def _collect_controlled_hashes(image_paths):
         Path(INPUT_FILE),
         Path(OUTPUT_FILE),
         Path(REMOTE_DATA_FILE),
+        Path(ENGLISH_TEXT_FILE),
+        Path(REMOTE_ENGLISH_TEXT_FILE),
         *(Path(path) for path in image_paths),
     }
     addressables = PROJECT_ROOT / "Assets" / "AddressableAssetsData"
@@ -1179,13 +1255,15 @@ def _preflight_publish(tag, command_runner):
     return unity_executable, receipt
 
 
-def _perform_source_sync(crawl_output, full_image_verification):
+def _perform_source_sync(crawl_output, full_image_verification, english_output=None, english_error=None):
     crawled_cards = load_json_strict(crawl_output)
     previous_cards = load_cloud_cards()
     cloud_cards, unity_cards, retained = build_catalog_pair(
         crawled_cards,
         previous_cards=previous_cards,
     )
+    english = select_english_catalog(english_output, cloud_cards, english_error)
+    print(f"English translations: {english.status} ({english.detail})", flush=True)
     updates = plan_image_updates(
         previous_cards,
         cloud_cards,
@@ -1216,13 +1294,17 @@ def _perform_source_sync(crawl_output, full_image_verification):
                     flush=True,
                 ),
             )
-            return commit_source_transaction(
+            report = commit_source_transaction(
                 cloud_cards,
                 unity_cards,
                 staged,
                 previous_cards=previous_cards,
                 retained_card_ids=retained,
+                english_bytes=english.raw_bytes,
             )
+            return dataclass_replace(report, english_status=english.status,
+                                     english_detail=english.detail,
+                                     english_translations=english.translation_count)
     finally:
         session.close()
 
@@ -1303,10 +1385,14 @@ def run_publish_pipeline(
                 heartbeat_label="Crawler",
             )
         _validate_crawl_cache(crawl_output)
+        english_error = _prepare_english_cache(tag, crawl_output, visible_command_runner)
+        english_output = english_crawl_cache_path(tag)
         _print_phase(3, "Aligning catalogs and synchronizing images")
         source_report = _perform_source_sync(
             crawl_output,
             full_image_verification,
+            english_output if english_output.exists() else None,
+            english_error,
         )
         receipt = _write_receipt(
             tag,
@@ -1319,6 +1405,7 @@ def run_publish_pipeline(
             {},
         )
         crawl_output.unlink()
+        english_output.unlink(missing_ok=True)
 
     if receipt["Phase"] == "source-synced":
         _print_phase(4, "Starting Windows and Android Addressables build")
@@ -1383,6 +1470,7 @@ def run_publish_pipeline(
     print()
     print(f"Validated card-content release: {tag}")
     if source_report is not None:
+        print(f"English translations: {source_report.english_status} ({source_report.english_detail})")
         print(
             "Cards "
             f"total={source_report.total_cards}, "

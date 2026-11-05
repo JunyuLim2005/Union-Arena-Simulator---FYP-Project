@@ -16,7 +16,7 @@ namespace FYP.UA.Tests.EditMode
     public sealed class UAEnglishUiAuditTests
     {
         private const string BattleEffectBodyPath =
-            "Canvas/Root_Horizontal_Layout/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText";
+            "Canvas/Left_Detail_Panel/Scroll View/Viewport/Content/CardEffectText";
         private const string DeckEffectBodyPath =
             "Canvas/CardDetailPanel/Scroll View/Viewport/Content/CardEffectText";
 

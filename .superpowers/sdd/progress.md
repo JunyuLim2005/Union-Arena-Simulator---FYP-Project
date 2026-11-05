@@ -262,3 +262,9 @@ Task 9: complete (commits 59fc38f2..788d1591; Chinese Windows Player acceptance 
 Final review fixes: complete (commit 9864f273; Summary waits for final presentation readiness, Lesson 1 tours Front/Energy/Life/Hand/AP without changing match revision, Summary uses a centralized eight-item recap, Hint timers reset on resume/readiness recovery, and Fatal emits one structured diagnostic; focused Core 27/27, Host/Overlay/Owner 46/46, Editor 36/36, FullFlow+Host 20/20; MatchCore 610/610, Networking 1005/1005, full EditMode 1159/1161 with the same two Battle geometry baselines; two independent Tutorial builder runs kept all four hashes identical; final re-review Ready to merge with 0 Critical/0 Important/0 Minor)
 Manual acceptance: pending Windows Player 1920x1080, 1600x900 and 1280x720 full visual/interaction matrix plus controlled Recovery/Fatal visual checks; current codex/public-network branch intentionally preserved without merge, push or cleanup.
 
+Plan: docs/superpowers/plans/2026-11-05-card-content-background-update-implementation.md
+Mode: in-place on codex/public-network, explicitly selected subagent-driven development; no worktree switch
+Baseline: HEAD 836eb739; preserve all unrelated dirty files and stage only the two task files
+Task 1: complete (commit 836eb739..1ea9a610; focused RED failed at the intended background-setting assertion, focused GREEN 1/1; full CardContent PlayMode 52 passed/2 known scene-name baseline failures/3 skipped; task review approved 0 Critical/0 Important/1 Minor: test failure-path host cleanup is not guaranteed)
+Final review: ready to merge at 1ea9a610; 0 Critical/0 Important/1 nonblocking Minor (guaranteed cleanup after a regression assertion failure). Fresh controller verification: focused background-update PlayMode 1/1 PASS. Full suite remains 52 passed/2 known CardDownloadView scene-name baseline failures/3 skipped, so branch-wide tests are not reported fully green.
+

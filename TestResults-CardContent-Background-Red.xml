@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.2015777">
+  <test-suite type="TestSuite" id="2181" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1069" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.201578" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1070" name="FYP.CardContent.PlayModeTests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.CardContent.PlayModeTests.dll" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.144603" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42656" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1071" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.140100" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1072" name="CardContent" fullname="FYP.CardContent" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.136590" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1073" name="Tests" fullname="FYP.CardContent.Tests" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.132195" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1074" name="PlayMode" fullname="FYP.CardContent.Tests.PlayMode" runstate="Runnable" testcasecount="57" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.124459" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1028" name="CardContentRuntimeOwnerTests" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.117824" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1032" name="Bootstrapper_enables_background_execution_only_while_update_runs" fullname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests.Bootstrapper_enables_background_execution_only_while_update_runs" methodname="Bootstrapper_enables_background_execution_only_while_update_runs" classname="FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests" runstate="Runnable" seed="985861481" result="Failed" start-time="2026-11-05 00:32:57Z" end-time="2026-11-05 00:32:57Z" duration="0.080150" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.CardContent.Tests.PlayMode.CardContentRuntimeOwnerTests+<Bootstrapper_enables_background_execution_only_while_update_runs>d__6.MoveNext () [0x000ba] in C:\Users\Inori\Unity\FYP\Assets\CardContent\Tests\PlayMode\CardContentRuntimeOwnerTests.cs:122
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

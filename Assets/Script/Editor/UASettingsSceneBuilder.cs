@@ -44,7 +44,7 @@ namespace FYP.UA.Editor
             scaler.matchWidthOrHeight = 0.5f;
             Image background = CreatePanel(canvasObject.transform, "Background", Background, Vector2.zero, Vector2.zero);
             Stretch(background.rectTransform);
-            Transform card = CreatePanel(background.transform, "Settings card", Panel, Vector2.zero, new Vector2(1180, 860)).transform;
+            Transform card = CreatePanel(background.transform, "Settings card", Panel, Vector2.zero, new Vector2(1180, 960)).transform;
             CreateText(card, "Title", "Settings", font, 48, new Vector2(-40, 345), new Vector2(1000, 70));
             CreateText(card, "Audio title", "Audio", font, 30, new Vector2(-40, 245), new Vector2(1000, 50));
             CreateText(card, "BGM volume label", "BGM volume", font, 24, new Vector2(-390, 155), new Vector2(300, 50));
@@ -61,10 +61,13 @@ namespace FYP.UA.Editor
             CreateText(card, "Resolution label", "Resolution", font, 24, new Vector2(-390, -205), new Vector2(300, 50));
             TMP_Dropdown resolution = CreateDropdown(card, "Resolution dropdown", tmpFont, new Vector2(210, -205),
                 new[] { "1280 × 720", "1600 × 900", "1920 × 1080" }, 2);
-            TMP_Text error = CreateTmpText(card, "Error", "", tmpFont, new Vector2(0, -280), new Vector2(1040, 50));
+            CreateText(card, "Card language label", "Card language", font, 24, new Vector2(-390, -285), new Vector2(300, 50));
+            TMP_Dropdown language = CreateDropdown(card, "Card language dropdown", tmpFont, new Vector2(210, -285),
+                new[] { "Japanese", "English" }, 0);
+            TMP_Text error = CreateTmpText(card, "Error", "", tmpFont, new Vector2(0, -350), new Vector2(1040, 50));
             error.color = Accent;
-            Button back = CreateButton(card, "Back", font, new Vector2(-395, -355), new Vector2(250, 64));
-            Button apply = CreateButton(card, "Apply", font, new Vector2(395, -355), new Vector2(250, 64));
+            Button back = CreateButton(card, "Back", font, new Vector2(-395, -415), new Vector2(250, 64));
+            Button apply = CreateButton(card, "Apply", font, new Vector2(395, -415), new Vector2(250, 64));
             apply.image.color = Accent;
             apply.interactable = false;
 
@@ -106,6 +109,7 @@ namespace FYP.UA.Editor
                 ["sfxSlider"] = sfx, ["sfxValueText"] = sfxValue,
                 ["testSfxButton"] = test, ["displayModeDropdown"] = mode,
                 ["resolutionDropdown"] = resolution, ["backButton"] = back,
+                ["cardLanguageDropdown"] = language,
                 ["applyButton"] = apply, ["errorText"] = error,
                 ["confirmationOverlay"] = overlay.gameObject, ["countdownText"] = countdown,
                 ["keepButton"] = keep, ["revertButton"] = revert,
@@ -123,13 +127,14 @@ namespace FYP.UA.Editor
                 "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
                 "SFX volume label", "SFX slider", "SFX value", "Test SFX", "Display title",
                 "Display mode label", "Display mode dropdown", "Resolution label", "Resolution dropdown",
+                "Card language label", "Card language dropdown",
                 "Error", "Back", "Apply");
             ReconcileChildren(overlay.transform, "Modal");
             ReconcileChildren(modal, "Title", "Countdown", "Keep changes", "Revert");
             ReconcileChildren(scene.GetRootGameObjects().Single(root => root.name == "EventSystem").transform);
             var hidden = new HashSet<GameObject>
             {
-                overlay.gameObject, mode.template.gameObject, resolution.template.gameObject
+                overlay.gameObject, mode.template.gameObject, resolution.template.gameObject, language.template.gameObject
             };
             foreach (Transform item in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
                 item.gameObject.SetActive(!hidden.Contains(item.gameObject));

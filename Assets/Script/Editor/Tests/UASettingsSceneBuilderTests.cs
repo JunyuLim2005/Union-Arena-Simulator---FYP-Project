@@ -20,6 +20,7 @@ namespace FYP.UA.EditorTests
         {
             "bgmSlider", "bgmValueText", "sfxSlider", "sfxValueText",
             "testSfxButton", "displayModeDropdown", "resolutionDropdown",
+            "cardLanguageDropdown",
             "backButton", "applyButton", "errorText", "confirmationOverlay",
             "countdownText", "keepButton", "revertButton", "bgmSource", "sfxSource"
         };
@@ -114,6 +115,7 @@ namespace FYP.UA.EditorTests
                     "Title", "Audio title", "BGM volume label", "BGM slider", "BGM value",
                     "SFX volume label", "SFX slider", "SFX value", "Test SFX", "Display title",
                     "Display mode label", "Display mode dropdown", "Resolution label", "Resolution dropdown",
+                    "Card language label", "Card language dropdown",
                     "Error", "Back", "Apply"
                 }, Children(canvas.Find("Background/Settings card")));
                 CollectionAssert.AreEqual(new[] { "Modal" }, Children(canvas.Find("Display confirmation overlay")));
@@ -155,7 +157,7 @@ namespace FYP.UA.EditorTests
             Assert.That(All<EventSystem>(roots), Has.Length.EqualTo(1));
             Assert.That(All<UASettingsUI>(roots), Has.Length.EqualTo(1));
             Assert.That(All<Slider>(roots), Has.Length.EqualTo(2));
-            Assert.That(All<TMP_Dropdown>(roots), Has.Length.EqualTo(2));
+            Assert.That(All<TMP_Dropdown>(roots), Has.Length.EqualTo(3));
             Assert.That(All<AudioSource>(roots), Has.Length.EqualTo(2));
             Assert.That(All<AudioListener>(roots), Has.Length.EqualTo(1));
             AudioListener listener = All<AudioListener>(roots).Single();
@@ -189,6 +191,8 @@ namespace FYP.UA.EditorTests
             }, All<Text>(roots).Select(text => text.text).Concat(All<TMP_Text>(roots).Select(text => text.text)).ToArray());
             var mode = (TMP_Dropdown)state.FindProperty("displayModeDropdown").objectReferenceValue;
             var resolution = (TMP_Dropdown)state.FindProperty("resolutionDropdown").objectReferenceValue;
+            var language = (TMP_Dropdown)state.FindProperty("cardLanguageDropdown").objectReferenceValue;
+            CollectionAssert.AreEqual(new[] { "Japanese", "English" }, language.options.Select(option => option.text));
             CollectionAssert.AreEqual(new[] { "Windowed", "Borderless" }, mode.options.Select(option => option.text));
             CollectionAssert.AreEqual(new[] { "1280 × 720", "1600 × 900", "1920 × 1080" }, resolution.options.Select(option => option.text));
             Assert.That(mode.value, Is.EqualTo(1));

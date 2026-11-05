@@ -18,6 +18,7 @@ namespace FYP.UA.Presentation
         [SerializeField] private Button testSfxButton;
         [SerializeField] private TMP_Dropdown displayModeDropdown;
         [SerializeField] private TMP_Dropdown resolutionDropdown;
+        [SerializeField] private TMP_Dropdown cardLanguageDropdown;
         [SerializeField] private Button backButton;
         [SerializeField] private Button applyButton;
         [SerializeField] private TMP_Text errorText;
@@ -59,6 +60,8 @@ namespace FYP.UA.Presentation
             displayModeDropdown.AddOptions(new List<string> { "Windowed", "Borderless" });
             resolutionDropdown.ClearOptions();
             resolutionDropdown.AddOptions(new List<string> { "1280 × 720", "1600 × 900", "1920 × 1080" });
+            cardLanguageDropdown.ClearOptions();
+            cardLanguageDropdown.AddOptions(new List<string> { "Japanese", "English" });
         }
 
         private void SubscribeControls()
@@ -68,6 +71,7 @@ namespace FYP.UA.Presentation
             testSfxButton.onClick.AddListener(PlayTestSfx);
             displayModeDropdown.onValueChanged.AddListener(HandleDisplaySelectionChanged);
             resolutionDropdown.onValueChanged.AddListener(HandleDisplaySelectionChanged);
+            cardLanguageDropdown.onValueChanged.AddListener(SetCardLanguage);
             backButton.onClick.AddListener(HandleBack);
             applyButton.onClick.AddListener(ApplyDisplaySelection);
             keepButton.onClick.AddListener(KeepDisplayChanges);
@@ -81,6 +85,7 @@ namespace FYP.UA.Presentation
             testSfxButton.onClick.RemoveListener(PlayTestSfx);
             displayModeDropdown.onValueChanged.RemoveListener(HandleDisplaySelectionChanged);
             resolutionDropdown.onValueChanged.RemoveListener(HandleDisplaySelectionChanged);
+            cardLanguageDropdown.onValueChanged.RemoveListener(SetCardLanguage);
             backButton.onClick.RemoveListener(HandleBack);
             applyButton.onClick.RemoveListener(ApplyDisplaySelection);
             keepButton.onClick.RemoveListener(KeepDisplayChanges);
@@ -90,6 +95,7 @@ namespace FYP.UA.Presentation
         private void OnEnable()
         {
             SubscribeControls();
+            cardLanguageDropdown.SetValueWithoutNotify((int)UASettings.CardLanguage);
             bgmSlider.SetValueWithoutNotify(UASettings.BgmVolume);
             sfxSlider.SetValueWithoutNotify(UASettings.SfxVolume);
             bgmValueText.text = $"{Mathf.RoundToInt(bgmSlider.value * 100f)}%";
@@ -228,6 +234,7 @@ namespace FYP.UA.Presentation
             testSfxButton.interactable = canEdit;
             displayModeDropdown.interactable = canEdit;
             resolutionDropdown.interactable = canEdit;
+            cardLanguageDropdown.interactable = canEdit;
             backButton.interactable = canEdit;
             applyButton.interactable = canEdit && SelectedDisplay != UASettings.ConfirmedDisplay;
             keepButton.interactable = isActiveAndEnabled && awaitingConfirmation;
@@ -235,6 +242,7 @@ namespace FYP.UA.Presentation
         }
 
         private void HandleDisplaySelectionChanged(int value) => RefreshInteractableState();
+        private void SetCardLanguage(int value) => UASettings.CardLanguage = (UACardLanguage)value;
 
         private void UpdateCountdownCopy() => countdownText.text =
             $"Reverting in {Mathf.Clamp(Mathf.CeilToInt(remainingSeconds), 1, 10)} seconds.";

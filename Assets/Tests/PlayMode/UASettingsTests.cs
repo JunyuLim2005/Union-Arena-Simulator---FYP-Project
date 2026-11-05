@@ -326,6 +326,20 @@ namespace FYP.UA.Networking.Tests
 
         private SettingsFixture CreateFixture() => fixture = new SettingsFixture();
 
+        [Test]
+        public void LanguageDropdownPersistsImmediatelyWithoutDisplayApply()
+        {
+            SettingsFixture ui = CreateFixture();
+            Assert.That(ui.Language.value, Is.EqualTo(0));
+            ui.Language.value = 1;
+            Assert.That(UASettings.CardLanguage, Is.EqualTo(UACardLanguage.English));
+            Assert.That(PlayerPrefs.GetInt("ua.settings.cardLanguage"), Is.EqualTo(1));
+            Assert.That(ui.Apply.interactable, Is.False);
+            ui.Root.SetActive(false);
+            ui.Root.SetActive(true);
+            Assert.That(ui.Language.value, Is.EqualTo(1));
+        }
+
         private static void AssertRolledBack(SettingsFixture ui)
         {
             Assert.That(ui.ScreenCalls, Is.EqualTo(new[]
@@ -351,7 +365,7 @@ namespace FYP.UA.Networking.Tests
             internal readonly UASettingsUI View;
             internal readonly Slider BgmSlider, SfxSlider;
             internal readonly TMP_Text BgmText, SfxText, Countdown;
-            internal readonly TMP_Dropdown Mode, Resolution;
+            internal readonly TMP_Dropdown Mode, Resolution, Language;
             internal readonly Button Apply, Back, TestButton, Keep, Revert;
             internal readonly AudioSource BgmSource, SfxSource;
             internal readonly Image OverlayImage;
@@ -366,6 +380,7 @@ namespace FYP.UA.Networking.Tests
                 SfxText = Bind<TextMeshProUGUI>("sfxValueText");
                 Mode = Bind<TMP_Dropdown>("displayModeDropdown");
                 Resolution = Bind<TMP_Dropdown>("resolutionDropdown");
+                Language = Bind<TMP_Dropdown>("cardLanguageDropdown");
                 Apply = Bind<Button>("applyButton");
                 Back = Bind<Button>("backButton");
                 TestButton = Bind<Button>("testSfxButton");

@@ -591,10 +591,10 @@ namespace FYP.UA.Editor
             AudioListener listener = FindSingle<AudioListener>(roots);
             if (!listener.enabled || !listener.gameObject.activeInHierarchy)
                 throw new InvalidOperationException("Settings scene requires an active and enabled audio listener.");
-            if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 2 ||
+            if (Count<Slider>(roots) != 2 || Count<TMP_Dropdown>(roots) != 3 ||
                 Count<AudioSource>(roots) != 2)
                 throw new InvalidOperationException(
-                    "Settings scene requires exactly two sliders, dropdowns and audio sources.");
+                    "Settings scene requires two sliders, three dropdowns and two audio sources.");
             string[] buttonNames = roots.SelectMany(root => root.GetComponentsInChildren<Button>(true))
                 .Select(button => button.name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
             if (!buttonNames.SequenceEqual(new[] { "Apply", "Back", "Keep changes", "Revert", "Test SFX" }))
@@ -605,6 +605,7 @@ namespace FYP.UA.Editor
             AddSerializedReferences(references, ui,
                 "bgmSlider", "bgmValueText", "sfxSlider", "sfxValueText",
                 "testSfxButton", "displayModeDropdown", "resolutionDropdown",
+                "cardLanguageDropdown",
                 "backButton", "applyButton", "errorText", "confirmationOverlay",
                 "countdownText", "keepButton", "revertButton", "battleMusic",
                 "testSfx", "bgmSource", "sfxSource");

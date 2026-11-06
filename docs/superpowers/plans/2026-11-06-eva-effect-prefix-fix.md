@@ -14,7 +14,7 @@
 - [x] 在 `eva_en_crawler.py` 的最终目录生成处加入小型明确映射，执行 GREEN 和 Python 全量。
 - [x] 用已保存的真实 173 页重新生成 121 条目录，通过原 source transaction 同步正式和镜像；核对只有 16 条首段前缀改变，官方日文文件无语义改变。
 - [x] 更新来源修正文档，记录两份英文新哈希。
-- [ ] 基于已发布的 schema-v2 内容构建双平台增量载荷，验证及检查只有数据 Bundle 更新；保留现有用户 UI 改动。
+- [x] 基于已发布的 schema-v2 内容构建双平台增量载荷，验证及检查只有数据 Bundle 更新；保留现有用户 UI 改动。
 - [ ] 在具体新版载荷可审阅后处理发布授权与交付，旧 Release 不覆盖。
 
 ## 当前验证
@@ -29,3 +29,15 @@
 
 本地证据：`Logs/EvaEnglish-Prefix-Red.log`、`Logs/EvaEnglish-Prefix-Green.log`；
 重建和逐记录差异断言保存在 `.superpowers/sdd/2026-11-06-eva-effect-prefix-fix/regenerate.py`。
+
+双平台增量 BuildAll 退出 0；载荷为 `CardContentPublish/eva-en-fix-2026.11.06.2`，
+基线为已公开的 `eva-en-local-2026.11.06.1`。载荷共 8 个文件、7.87 MiB；
+Windows/Android 各仅新增一个 611,093 字节的数据 Bundle，各继承 182 个既有卡图 Bundle。
+`publish-card-content.ps1 -ValidateOnly` 通过；实际 Windows Bundle 实载测试 1/1 通过，
+确认包内英文等于修正版全文、121 条均可解析、日文 MatchCore 数据不变。
+证据：`Logs/EvaEnglish-Prefix-Build.log`、`Logs/EvaEnglish-Prefix-Validate.log`、
+`Logs/EvaEnglish-tests/eva-prefix-bundle-smoke.xml`。
+
+构建前已有 Settings 场景和两个 UI builder 脚本与构建后逐字节一致；64 项构建生成的
+Addressables 配置/旧 ServerData 输出已恢复为构建前快照，完整差异保存在
+`Logs/EvaEnglish-Prefix-build-side-effects.patch`。没有用 HEAD 覆盖用户原有 UI 工作。

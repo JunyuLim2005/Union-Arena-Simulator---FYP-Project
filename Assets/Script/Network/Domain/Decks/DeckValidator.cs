@@ -43,7 +43,6 @@ namespace FYP.UA.MatchCore
     {
         private const int DeckSize = 50;
         private const int CopyCap = 4;
-        private const string EvaWorkCode = "EVA";
 
         public static DeckValidationResult Validate(
             IReadOnlyList<string> ids,
@@ -93,7 +92,9 @@ namespace FYP.UA.MatchCore
                 }
             }
 
-            if (ids.Any(id => GetWorkCode(id) != EvaWorkCode))
+            string workCode = ids.Count > 0 ? GetWorkCode(ids[0]) : null;
+            if (ids.Count > 0 && (string.IsNullOrWhiteSpace(workCode) ||
+                ids.Any(id => !string.Equals(GetWorkCode(id), workCode, StringComparison.Ordinal))))
             {
                 errors.Add(DeckValidationError.WrongWorkCode);
             }

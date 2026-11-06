@@ -86,48 +86,24 @@ public class UADeckManager : BaseDeckManager
 
     public override bool SaveDeck(string deckName, out string errorMessage)
     {
+        if (!ValidateDeck(out errorMessage))
+            return false;
+        return base.SaveDeck(deckName, out errorMessage);
+    }
+
+    public override bool ValidateDeck(out string errorMessage)
+    {
         try
         {
             CardUsageRestrictionPolicy policy = EvaRedDeckLoader.LoadRestrictions(
                 Resources.Load<TextAsset>("UA-Rules/card_usage_restrictions_jp"));
-            if (!TryCreateDefinition(policy, out _, out errorMessage))
-                return false;
-
-            return base.SaveDeck(deckName, out errorMessage);
+            return TryCreateDefinition(policy, out _, out errorMessage);
         }
         catch (System.Exception exception)
         {
-            errorMessage = "Deck cannot be saved because official restrictions are unavailable: " +
+            errorMessage = "Deck cannot be validated because official restrictions are unavailable: " +
                 exception.Message;
             return false;
         }
-    }
-
-
-    public override bool ValidateDeck(out string errorMessage)
-    {
-        errorMessage = "";
-        if (deckList.Count != MaxDeckSize)
-        {
-            errorMessage = $"UA卡组必须刚好是 50 张！当前：{deckList.Count} 张。";
-            return false;
-        }
-
-        int colorCount = 0, specialCount = 0, finalCount = 0;
-        foreach (string id in deckList)
-        {
-            UACardTemplate data = UACardDatabase.Instance.GetCardData(id);
-            if (data == null || string.IsNullOrEmpty(data.TriggerEffect)) continue;
-
-            if (data.TriggerEffect.Contains("カラー")) colorCount++;
-            if (data.TriggerEffect.Contains("スペシャル")) specialCount++;
-            if (data.TriggerEffect.Contains("ファイナル")) finalCount++;
-        }
-
-        if (colorCount > 4) { errorMessage = "カラー Trigger 超过 4 张！"; return false; }
-        if (specialCount > 4) { errorMessage = "スペシャル Trigger 超过 4 张！"; return false; }
-        if (finalCount > 4) { errorMessage = "ファイナル Trigger 超过 4 张！"; return false; }
-
-        return true;
     }
 }

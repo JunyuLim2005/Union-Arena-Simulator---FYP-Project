@@ -15,7 +15,7 @@
 - [x] 用已保存的真实 173 页重新生成 121 条目录，通过原 source transaction 同步正式和镜像；核对只有 16 条首段前缀改变，官方日文文件无语义改变。
 - [x] 更新来源修正文档，记录两份英文新哈希。
 - [x] 基于已发布的 schema-v2 内容构建双平台增量载荷，验证及检查只有数据 Bundle 更新；保留现有用户 UI 改动。
-- [ ] 在具体新版载荷可审阅后处理发布授权与交付，旧 Release 不覆盖。
+- [x] 在具体新版载荷可审阅后处理发布授权与交付，旧 Release 不覆盖。
 
 ## 当前验证
 
@@ -41,3 +41,16 @@ Windows/Android 各仅新增一个 611,093 字节的数据 Bundle，各继承 18
 构建前已有 Settings 场景和两个 UI builder 脚本与构建后逐字节一致；64 项构建生成的
 Addressables 配置/旧 ServerData 输出已恢复为构建前快照，完整差异保存在
 `Logs/EvaEnglish-Prefix-build-side-effects.patch`。没有用 HEAD 覆盖用户原有 UI 工作。
+
+## 公开发布
+
+用户明确授权将上述 8 个文件公开至 `JunyuLim2005/FYP-CardContent`，tag 为
+`eva-en-fix-2026.11.06.2`。现有发布脚本完成预检、草稿上传、公开发布及独立公开 HTTP
+验证，退出码 0。两平台 latest manifest、catalog、新数据 Bundle、继承资源样本和
+内容状态文件均通过检查，旧 Release 未覆盖或删除。
+
+公开版本：[eva-en-fix-2026.11.06.2](https://github.com/JunyuLim2005/FYP-CardContent/releases/tag/eva-en-fix-2026.11.06.2)。
+日志：`Logs/EvaEnglish-Prefix-Publish.log`。
+
+已有英文功能的客户端无需重建程序，重启并经过 Card Content 启动下载页完成增量更新后
+即可使用修正。尚未观察用户设备更新后的 GUI 结果；该交付已通过实际 Bundle 与公开下载验证。

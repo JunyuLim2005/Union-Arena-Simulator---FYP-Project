@@ -22,6 +22,15 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parent
 FORMAL_PATHS = {SCRIPT_DIRECTORY / 'ua_card_text_en.json',
                 SCRIPT_DIRECTORY.parents[1] / 'RemoteContent/UA-Cards/data/ua_card_text_en.json'}
 FIELDS = {'CanonicalKey', 'Name', 'EffectText', 'TriggerEffect'}
+# Verified against official Japanese first effects; never strip numbers globally.
+VERIFIED_EFFECT_PREFIXES = {
+    'EVA-1-013': '7 [On Play]', 'EVA-1-018': "2 [Opponent's Turn]",
+    'EVA-1-033': '3 [Raid]', 'EVA-1-034': '3 [Raid]', 'EVA-1-036': '2 [Raid]',
+    'EVA-1-042': '5 [Raid]', 'EVA-1-043': '6 [Raid]', 'EVA-1-053': '2 [Raid]',
+    'EVA-1-058': '3 [On Play]', 'EVA-1-075': '2 [Main]', 'EVA-1-079': '9 [Raid]',
+    'EVA-1-080': '2 [Raid]', 'EVA-1-081': '4 [Raid]', 'EVA-1-082': '2 [Raid]',
+    'EVA-1-092': "4 [Opponent's Turn]", 'EVA-1-104': '3 [Raid]',
+}
 
 
 @dataclass(frozen=True)
@@ -222,6 +231,10 @@ def build_catalog(records, official_cards, sources=None):
                 continue
             selected = best[0][1]
             print(f'English effect variants differ: {key}; using ordinary printing {best[0][2]}')
+        prefix = VERIFIED_EFFECT_PREFIXES.get(key)
+        effects = selected['EffectText']
+        if prefix and effects and (effects[0] == prefix or effects[0].startswith(prefix + ' ')):
+            selected = {**selected, 'EffectText': [effects[0].split(' ', 1)[1], *effects[1:]]}
         merged[key] = selected
     if conflicts:
         raise ValueError('Conflicting English translations: ' + '; '.join(sorted(conflicts)))

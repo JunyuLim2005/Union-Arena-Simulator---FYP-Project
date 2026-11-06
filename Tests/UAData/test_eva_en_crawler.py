@@ -105,6 +105,39 @@ class EnglishCrawlerTests(unittest.TestCase):
                 self.crawler.build_catalog([original, {**alternate, field: 'Different'}],
                     [{'CardId': 'UA44BT/EVA-1-003U'}], sources=sources)
 
+    def test_verified_source_prefixes_are_removed_after_selecting_ordinary_effects(self):
+        verified = {
+            '013': ('7', '[On Play]'), '018': ('2', "[Opponent's Turn]"),
+            '033': ('3', '[Raid]'), '034': ('3', '[Raid]'), '036': ('2', '[Raid]'),
+            '042': ('5', '[Raid]'), '043': ('6', '[Raid]'), '053': ('2', '[Raid]'),
+            '058': ('3', '[On Play]'), '075': ('2', '[Main]'), '079': ('9', '[Raid]'),
+            '080': ('2', '[Raid]'), '081': ('4', '[Raid]'), '082': ('2', '[Raid]'),
+            '092': ('4', "[Opponent's Turn]"), '104': ('3', '[Raid]'),
+        }
+        for number, (digit, marker) in verified.items():
+            with self.subTest(number=number):
+                key = 'EVA-1-' + number
+                source = 'UA44BT-' + key
+                correct = marker + ' Draw 2 cards. [Pay 1 AP]'
+                ordinary = self.crawler.parse_card_page(page(source, effect=digit + ' ' + correct + '@9 [Raid] Unreviewed later effect.'))
+                alternate = self.crawler.parse_card_page(page(source + '-ALT1', effect='Different alternate effect.'))
+                result = self.crawler.build_catalog([alternate, ordinary], [{'CardId': 'UA44BT/' + key + 'SR'}],
+                    sources=[source + '-ALT1', source])
+                self.assertEqual(result['Translations'][0]['EffectText'], [correct, '9 [Raid] Unreviewed later effect.'])
+                self.assertEqual(ordinary['EffectText'][0], digit + ' ' + correct)
+                self.assertEqual(result['Translations'][0]['TriggerEffect'], ordinary['TriggerEffect'])
+
+    def test_prefix_correction_preserves_fixed_sources_unknown_cards_and_real_numbers(self):
+        for key, effect in [('EVA-1-080', '[Raid] Draw 2 cards.'),
+                            ('EVA-1-080', '3 [Raid] Different source prefix.'),
+                            ('EVA-1-080', '2 cards with [Raid].'),
+                            ('EVA-1-080', '-2 [Raid] Different source prefix.'),
+                            ('EVA-1-003', '2 [Raid] Unreviewed card.')]:
+            with self.subTest(key=key, effect=effect):
+                record = self.crawler.parse_card_page(page('UA44BT-' + key, effect=effect))
+                result = self.crawler.build_catalog([record], [{'CardId': 'UA44BT/' + key + 'SR'}])
+                self.assertEqual(result['Translations'][0]['EffectText'], [effect])
+
     def test_catalog_rejects_unknown_fields_keys_and_versions(self):
         record = self.crawler.parse_card_page(page())
         official = [{'CardId': 'UA44BT/EVA-1-003U'}]

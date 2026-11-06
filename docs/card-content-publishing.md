@@ -49,6 +49,13 @@ does not call ExBurst's restricted API. Nuxt status references are ignored;
 names and Trigger text must agree after whitespace normalization. For effect
 text, original BT/ST ordinary printings take priority over ordinary UAPR/UAPB
 reprints and alternate art; differences are reported with their sources.
+After ordinary-printing selection, the importer corrects 16 explicitly reviewed
+EVA first-effect numeric prefixes using the canonical card key and exact prefix
+in `VERIFIED_EFFECT_PREFIXES`. For example, `EVA-1-079` loses only the `9 ` before
+`[Raid]`; other effects, genuine quantities/costs, unknown cards and changed
+source prefixes remain untouched. Do not replace this mapping with a global
+number-stripping regex. The reviewed scope is recorded in
+`docs/superpowers/plans/2026-11-06-eva-effect-prefix-fix.md`.
 Conflicting top-priority ordinary effects, names or Trigger text still reject
 the whole candidate. `Source` retains
 `https://exburst.dev/ua/series/EVA`; confirm translation redistribution permission

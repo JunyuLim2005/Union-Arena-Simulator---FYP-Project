@@ -576,7 +576,7 @@ namespace FYP.UA.Networking.Tests
                 BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(battle, new object[] { card });
             Assert.That(battleBody.text, Does.Contain("[Effect]\n攻撃時にカードを引く"));
-            Assert.That(battleBody.text, Does.Contain("Energy requirement: 1"));
+            Assert.That(battleBody.text, Does.Contain("\nBP: 0\nEnergy Requirement: 1\nAP Cost: 0\n"));
 
             Type deckType = Type.GetType("UADeckBuilderUI, Assembly-CSharp", true);
             Component deck = Track(new GameObject("deck-detail"))
@@ -586,7 +586,7 @@ namespace FYP.UA.Networking.Tests
                     BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(deck, new object[] { card });
             Assert.That(deckBody, Does.Contain("[Effect]\n攻撃時にカードを引く"));
-            Assert.That(deckBody, Does.Contain("Energy requirement: 1"));
+            Assert.That(deckBody, Does.Contain("\nBP: 0\nEnergy Requirement: 1\nAP Cost: 0\n"));
         }
 
         [Test]

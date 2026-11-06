@@ -634,7 +634,7 @@ namespace FYP.UA.Editor
             Directory.CreateDirectory(output);
             PopulatePreviewContent(scene);
             UADeckBuilderUI deck = All<UADeckBuilderUI>(scene).Single();
-            deck.cardEffectText.text = "<b>Evangelion Unit-01</b>\nBP: 4000\nEnergy requirement: 4 | Cost: 1\n\n"
+            deck.cardEffectText.text = "<b>Evangelion Unit-01</b>\nBP: 4000\nEnergy Requirement: 4 Red\nAP Cost: 1\n\n"
                 + "<b>[Effect]</b>\nWhen played, choose one of your characters. That character gains BP +1000 until the end of this turn.\n\n"
                 + "You may move this character to the front line. If you do, draw one card, then place one card from your hand into your sideline.\n\n"
                 + "<b>[Trigger]</b>\nChoose one character from your sideline and return it to your hand.";

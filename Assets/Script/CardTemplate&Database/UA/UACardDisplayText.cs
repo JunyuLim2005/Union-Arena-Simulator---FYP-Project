@@ -52,7 +52,20 @@ public static class UACardDisplayText
         UACardTextView view = Resolve(card);
         string effects = string.Join("\n", view.Effects);
         if (HasText(view.TriggerEffect)) effects += "\n\n" + view.TriggerEffect;
-        return $"<b>{view.Name}</b>\nBP: {card.BP} | Energy requirement: {card.EnergyReq} | Cost: {card.APConsumption}\n\n[Effect]\n{effects.Trim()}";
+        return $"<b>{view.Name}</b>\nBP: {card.BP}\nEnergy Requirement: {FormatEnergyRequirement(card)}\nAP Cost: {card.APConsumption}\n\n[Effect]\n{effects.Trim()}";
+    }
+
+    private static string FormatEnergyRequirement(UACardTemplate card)
+    {
+        if (UASettings.CardLanguage != UACardLanguage.English) return card.EnergyReq;
+        try
+        {
+            EnergyRequirement energy = UACardDataParser.ParseRequiredEnergy(card.EnergyReq);
+            string colors = energy.Colors.Count == 5 ? "Rainbow" :
+                string.Join(" / ", energy.Colors.Keys.OrderBy(color => color));
+            return energy.Total + (colors.Length == 0 ? "" : " " + colors);
+        }
+        catch (FormatException) { return card.EnergyReq; }
     }
 
     public static bool MatchesName(UACardTemplate card, string keyword) =>

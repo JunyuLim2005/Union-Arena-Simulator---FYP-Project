@@ -111,6 +111,38 @@ namespace FYP.UA.EditorTests
             Assert.That(UACardDisplayText.Resolve(card).Name, Is.EqualTo("Rei Ayanami"));
         }
 
+        [TestCase(UACardLanguage.Japanese, "6赤1")]
+        [TestCase(UACardLanguage.English, "6 Red")]
+        public void DetailStatsUseSeparateLinesAndKeepJapaneseRules(UACardLanguage language, string expectedEnergy)
+        {
+            card.BP = 4000;
+            card.EnergyReq = "6赤1";
+            card.APConsumption = 1;
+            UASettings.CardLanguage = language;
+            UACardTranslationCatalog.Activate(UACardTranslationCatalog.Parse(Catalog(Record()).ToString(), new[] { card }));
+            string text = UACardDisplayText.FormatDetails(card);
+            Assert.That(text, Does.Contain("\nBP: 4000\nEnergy Requirement: " + expectedEnergy + "\nAP Cost: 1\n\n[Effect]\n"));
+            Assert.That(card.EnergyReq, Is.EqualTo("6赤1"));
+            Assert.That(UACardCatalogAdapter.Adapt(card).EnergyRequirement.Total, Is.EqualTo(6));
+            Assert.That(UACardCatalogAdapter.Adapt(card).EnergyRequirement.Colors[UAColor.Red], Is.EqualTo(1));
+        }
+
+        [TestCase("6赤1", "6 Red")]
+        [TestCase("5黄1", "5 Yellow")]
+        [TestCase("3青2", "3 Blue")]
+        [TestCase("2緑1", "2 Green")]
+        [TestCase("4紫1", "4 Purple")]
+        [TestCase("4赤1青1", "4 Red / Blue")]
+        [TestCase("4赤1青1緑1紫1黄1", "4 Rainbow")]
+        [TestCase("0", "0")]
+        [TestCase("-", "-")]
+        public void EnglishEnergyRequirementUsesTotalAndColorNames(string raw, string expected)
+        {
+            UASettings.CardLanguage = UACardLanguage.English;
+            card.EnergyReq = raw;
+            Assert.That(UACardDisplayText.FormatDetails(card), Does.Contain("\nEnergy Requirement: " + expected + "\n"));
+        }
+
         [Test]
         public void DeckEntryDeckDetailAndBattleDetailUseSameEnglishText()
         {

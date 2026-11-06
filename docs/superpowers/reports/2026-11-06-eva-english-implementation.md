@@ -1,6 +1,6 @@
 # EVA 英文卡牌文字实施记录
 
-在 `new-ui` 分支直接实施，没有创建 worktree。功能及初始资料已落地，保留分支供后续使用；没有 push、merge 或远端 Release 发布。
+在 `new-ui` 分支直接实施，没有创建 worktree。初次交付仅完成本地构建验证；随后按用户对具体仓库和完整载荷的明确授权，公开发布了英文 Card Content，详情见下文。没有 push 或 merge 游戏源码分支。
 
 ## 功能与资料
 
@@ -49,3 +49,20 @@ Addressables 自查覆盖 10,854 个唯一源地址，英文与日文数据地�
 - 最终审查者发现的真实 catalog 地址 gate、source-sync 事务测试与恢复流程摘要问题已修复；审查者随后因额度限制中止，未出具最终独立审查结论。剩余检查为作者自查。
 - 尚未进行独立 Windows Player 的手动 GUI 验收；已完成编辑器 PlayMode、场景渲染与实际 Bundle 读取验证。
 - 可选英文资源传输失败会回退日文；尚未新增该可选错误的运行时诊断日志。
+
+## 后续：英文内容公开发布（2026-11-06）
+
+用户报告 Settings 已选 English，但 EVA 在 Deck Builder 和 Battle 的效果文字栏仍为日文。检查实际 Windows Player `D:/FYP/Cards/active-version.json`，已安装版本为 `STEIN_GATE`；其缓存 catalog 有 `data/ua_cards_unity`，没有 `data/ua_card_text_en`。GitHub 当时的 latest 也仍是 `STEIN_GATE`，因此两个共用显示目录的场景均按既定规则回退日文。
+
+本地已验证载荷包含英文地址。用户随后明确授权将 `CardContentPublish/eva-en-local-2026.11.06.1` 的全部 372 个文件（约 7.1 GiB，Windows/Android 完整内容）公开上传至指定的 `JunyuLim2005/FYP-CardContent` 仓库。发布前 ValidateOnly 再次通过，之后使用现有发布脚本创建草稿、上传、公开发布并完成全部公开 HTTP 完整性校验，退出码为 0。
+
+公开版本：[eva-en-local-2026.11.06.1](https://github.com/JunyuLim2005/FYP-CardContent/releases/tag/eva-en-local-2026.11.06.1)
+
+额外从两平台 latest 公共地址下载 manifest、catalog 和数据 Bundle，确认版本正确、英文地址存在、catalog 与本地验证版本字节一致、数据 Bundle SHA-256 同时匹配 manifest 和本地包。Windows 本地同一包此前已实载验证全部 121 条翻译。
+
+| 平台 | 公开 CatalogHash | 公开数据 Bundle SHA-256 |
+| --- | --- | --- |
+| Windows | `14f1a182e062b9fa44ab3827a8f3e4ab` | `29F23C8CE97013CFAEA725A5689DBC6B3AEE0EA94C8584DBD554E68B3E01C9F1` |
+| Android | `c2512e45294494645971c1bb0362832c` | `3F784585BB0D667D5011DCB35076334BB7DD71031089AB468D4B5F0EE3DA3924` |
+
+证据：`Logs/EvaEnglish-ReleasePreflight.log`、`Logs/EvaEnglish-ReleasePublish.log`、`Logs/EvaEnglish-PublicVerification/english-public-proof.json`。客户端需重启并经过 Card Content 启动下载页完成更新，再进入 Deck Builder 或 Battle；本轮没有改动 UI 或玩法代码，尚未观察用户设备更新后的手动 GUI 结果。

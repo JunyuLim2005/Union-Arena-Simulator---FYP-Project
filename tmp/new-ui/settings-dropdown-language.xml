@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.8406342">
+  <test-suite type="TestSuite" id="2186" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.840634" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2178" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1017" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.778530" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="17584" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2179" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1017" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.735334" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2180" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1017" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.673744" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2181" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1017" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.611995" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2182" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1017" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.578235" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2098" name="UASettingsTests" fullname="FYP.UA.Networking.Tests.UASettingsTests" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-11-05 23:41:30Z" end-time="2026-11-05 23:41:31Z" duration="0.520151" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2113" name="LanguageDropdownPersistsImmediatelyWithoutDisplayApply" fullname="FYP.UA.Networking.Tests.UASettingsTests.LanguageDropdownPersistsImmediatelyWithoutDisplayApply" methodname="LanguageDropdownPersistsImmediatelyWithoutDisplayApply" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1639948346" result="Passed" start-time="2026-11-05 23:41:31Z" end-time="2026-11-05 23:41:31Z" duration="0.450065" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

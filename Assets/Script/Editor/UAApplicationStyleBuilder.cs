@@ -624,6 +624,43 @@ namespace FYP.UA.Editor
             RenderPreviews();
         }
 
+        [MenuItem("FYP/UA/Render Settings Dropdown Previews")]
+        public static void RenderSettingsDropdownPreviews()
+        {
+            UASettingsSceneBuilder.Build();
+            string output = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "tmp/new-ui/settings-dropdowns");
+            Directory.CreateDirectory(output);
+            foreach (string name in new[] { "Card language dropdown", "Display mode dropdown", "Resolution dropdown" })
+                foreach (int width in new[] { 1920, 1280 })
+                {
+                    Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+                    TMP_Dropdown dropdown = All<TMP_Dropdown>(scene).Single(item => item.name == name);
+                    dropdown.SetValueWithoutNotify(dropdown.options.Count - 1);
+                    // Initialize TMP's tween runner before opening the actual popup outside Play Mode.
+                    dropdown.SendMessage("Start");
+                    Canvas.ForceUpdateCanvases();
+                    dropdown.Show();
+                    Transform popup = dropdown.transform.Find("Dropdown List");
+                    if (popup == null) throw new InvalidOperationException("Settings dropdown did not open: " + name);
+                    popup.GetComponent<CanvasGroup>().alpha = 1;
+                    Render(scene, width, width * 9 / 16, Path.Combine(output, name.Replace(" dropdown", "").Replace(' ', '-') + "-" + width + ".png"));
+                    Toggle[] rows = popup.GetComponentsInChildren<Toggle>().Where(row => row.gameObject.activeInHierarchy).ToArray();
+                    if (rows.Length != dropdown.options.Count)
+                        throw new InvalidOperationException("Settings dropdown is missing options: " + name);
+                    foreach (Toggle row in rows)
+                    {
+                        TMP_Text text = row.GetComponentInChildren<TMP_Text>();
+                        if (text.rectTransform.rect.height < text.preferredHeight)
+                            throw new InvalidOperationException("Settings option text exceeds its row: " + name);
+                    }
+                    UnityEngine.Object.DestroyImmediate(popup.gameObject);
+                    Transform blocker = dropdown.GetComponentInParent<Canvas>().rootCanvas.transform.Find("Blocker");
+                    if (blocker != null) UnityEngine.Object.DestroyImmediate(blocker.gameObject);
+                }
+            EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+            Debug.Log("UA_SETTINGS_DROPDOWN_PREVIEWS " + output);
+        }
+
         [MenuItem("FYP/UA/Render Deck Builder Previews")]
         public static void RenderDeckBuilderPreviews()
         {

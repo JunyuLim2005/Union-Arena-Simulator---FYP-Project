@@ -288,6 +288,8 @@ namespace FYP.UA.Editor
                 text.font = font;
                 text.fontSize = 24;
                 text.color = PrimaryText;
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                text.overflowMode = TextOverflowModes.Ellipsis;
             }
             go.GetComponent<Image>().color = Control;
             go.transform.Find("Template").GetComponent<Image>().color = Control;
@@ -299,6 +301,24 @@ namespace FYP.UA.Editor
             ReconcileChildren(template.Find("Viewport"), "Content");
             ReconcileChildren(template.Find("Viewport/Content"), "Item");
             Transform item = template.Find("Viewport/Content/Item");
+            const float rowHeight = 48;
+            RectTransform templateRect = (RectTransform)template;
+            templateRect.anchoredPosition = new Vector2(0, -6);
+            templateRect.sizeDelta = new Vector2(0, Mathf.Min(248, options.Length * rowHeight + 8));
+            ScrollRect optionsScroll = template.GetComponent<ScrollRect>();
+            optionsScroll.horizontal = false;
+            optionsScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
+            optionsScroll.scrollSensitivity = 24;
+            ((RectTransform)item.parent).sizeDelta = new Vector2(0, rowHeight + 8);
+            ((RectTransform)item).sizeDelta = new Vector2(0, rowHeight);
+            RectTransform itemLabel = (RectTransform)item.Find("Item Label");
+            itemLabel.offsetMin = new Vector2(40, 6);
+            itemLabel.offsetMax = new Vector2(-12, -6);
+            itemLabel.GetComponent<TMP_Text>().alignment = TextAlignmentOptions.MidlineLeft;
+            RectTransform checkmark = (RectTransform)item.Find("Item Checkmark");
+            checkmark.anchoredPosition = new Vector2(20, 0);
+            checkmark.sizeDelta = new Vector2(20, 20);
+            checkmark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
             ReconcileChildren(item, "Item Background", "Item Checkmark", "Item Label");
             foreach (Transform child in item)
                 ReconcileChildren(child);

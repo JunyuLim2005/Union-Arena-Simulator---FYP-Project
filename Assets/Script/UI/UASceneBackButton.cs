@@ -11,6 +11,7 @@ namespace FYP.UA.Presentation
 
         private Action<string> loadScene = SceneManager.LoadScene;
         private bool wired;
+        public Action BackRequested { get; set; }
 
         private void Awake()
         {
@@ -19,6 +20,11 @@ namespace FYP.UA.Presentation
 
         public void GoBack()
         {
+            if (BackRequested != null)
+            {
+                BackRequested();
+                return;
+            }
             loadScene(UAMainMenuUI.SceneName);
         }
 

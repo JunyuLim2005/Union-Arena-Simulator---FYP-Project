@@ -27,17 +27,18 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                "Assets/Scenes/UA/UA My Decks.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, FYP.CardContent.Editor.CardContentBuildSceneOrder.Paths);
         }
 
         [Test]
-        public void BuiltBootstrapUsesOnlyEightEnabledScenes()
+        public void BuiltBootstrapUsesNineEnabledScenes()
         {
             FYP.CardContent.Editor.CardContentBootstrapSceneBuilder.Build();
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
 
-            Assert.That(scenes, Has.Length.EqualTo(8));
+            Assert.That(scenes, Has.Length.EqualTo(9));
             Assert.That(scenes.All(scene => scene.enabled), Is.True);
             CollectionAssert.AreEqual(new[]
             {
@@ -48,6 +49,7 @@ namespace FYP.CardContent.Tests.EditMode
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                "Assets/Scenes/UA/UA My Decks.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, scenes.Select(scene => scene.path));
         }

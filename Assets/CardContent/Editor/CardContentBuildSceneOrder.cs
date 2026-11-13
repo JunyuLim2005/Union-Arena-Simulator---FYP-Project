@@ -24,6 +24,8 @@ namespace FYP.CardContent.Editor
             "Assets/Scenes/UA/UA Battle Zone.unity";
         public const string DeckBuilderScenePath =
             "Assets/Scenes/UA/UA Deck Builder Scene.unity";
+        public const string MyDecksScenePath =
+            "Assets/Scenes/UA/UA My Decks.unity";
 
         private static readonly ReadOnlyCollection<string> ScenePaths =
             Array.AsReadOnly(new[]
@@ -35,6 +37,7 @@ namespace FYP.CardContent.Editor
                 NetworkBootstrapScenePath,
                 OnlineLobbyScenePath,
                 BattleScenePath,
+                MyDecksScenePath,
                 DeckBuilderScenePath
             });
 

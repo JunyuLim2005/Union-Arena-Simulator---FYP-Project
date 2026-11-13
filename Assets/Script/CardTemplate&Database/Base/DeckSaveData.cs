@@ -8,6 +8,7 @@ public class DeckSaveData
     public string GameType;        // "UA", "XX" 等，方便区分不同游戏的卡组
     public List<string> CardIds;
     public string LastModified;
+    public string CoverCardId;
 
     public DeckSaveData(string deckName, string gameType, List<string> cardIds)
     {

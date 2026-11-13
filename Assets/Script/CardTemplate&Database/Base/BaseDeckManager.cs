@@ -56,6 +56,16 @@ public abstract class BaseDeckManager : MonoBehaviour
         if (UADeckFileStore.TryRead(deckName, out DeckSaveData saveData,
             out errorMessage))
         {
+            if (saveData.CardIds == null || saveData.CardIds.Any(string.IsNullOrWhiteSpace))
+            {
+                errorMessage = "Deck data is invalid: the saved card list is missing or contains an empty card ID.";
+                return false;
+            }
+            if (!string.Equals(saveData.GameType, GameType, System.StringComparison.Ordinal))
+            {
+                errorMessage = "This deck belongs to a different game and cannot be loaded here.";
+                return false;
+            }
             deckList = saveData.CardIds;
             Debug.Log($"[读档] 卡组 {deckName} 读取成功，共 {deckList.Count} 张");
             return true;
@@ -65,7 +75,11 @@ public abstract class BaseDeckManager : MonoBehaviour
 
     public virtual void DeleteDeck(string deckName)
     {
-        if (UADeckFileStore.TryDelete(deckName, out _))
-            Debug.Log($"[删除] 卡组 {deckName} 已删除");
+        TryDeleteDeck(deckName, out _);
+    }
+
+    public virtual bool TryDeleteDeck(string deckName, out string errorMessage)
+    {
+        return UADeckFileStore.TryDelete(deckName, out errorMessage);
     }
 }

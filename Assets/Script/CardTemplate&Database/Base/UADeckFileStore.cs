@@ -16,6 +16,8 @@ public static class UADeckFileStore
 
 #if UNITY_EDITOR
         return Path.Combine(Application.dataPath, "Decks", "UA");
+#elif UNITY_STANDALONE_WIN
+        return Path.Combine(Path.GetDirectoryName(Application.dataPath), "Save Decks");
 #else
         return Path.Combine(Application.persistentDataPath, "Decks", "UA");
 #endif
@@ -24,8 +26,7 @@ public static class UADeckFileStore
     public static List<string> GetAllDeckNames()
     {
         string folder = ResolveFolder();
-        if (!Directory.Exists(folder))
-            return new List<string>();
+        Directory.CreateDirectory(folder);
 
         return Directory.EnumerateFiles(folder)
             .Where(path => string.Equals(Path.GetExtension(path), ".json",
@@ -105,6 +106,78 @@ public static class UADeckFileStore
         {
             error = "Deck could not be deleted: " + exception.Message;
             return false;
+        }
+    }
+
+    public static bool TrySaveEditedDeck(string originalName, string deckName,
+        DeckSaveData data, out string error)
+    {
+        if (!TryGetPath(deckName, out string destination, out error))
+            return false;
+
+        string source = null;
+        if (originalName != null && !TryGetPath(originalName, out source, out error))
+            return false;
+
+        string staged = null;
+        bool createdDestination = false;
+        try
+        {
+            Directory.CreateDirectory(ResolveFolder());
+            if (source != null && !File.Exists(source))
+            {
+                error = "The original deck no longer exists. Return to My decks and create a new deck.";
+                return false;
+            }
+
+            bool sameName = string.Equals(originalName, deckName, StringComparison.OrdinalIgnoreCase);
+            bool collision = GetAllDeckNames().Any(name =>
+                string.Equals(name, deckName, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(name, originalName, StringComparison.OrdinalIgnoreCase));
+            if (collision)
+            {
+                error = "A deck with this name already exists. Choose a different name.";
+                return false;
+            }
+
+            staged = Path.Combine(ResolveFolder(), Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllText(staged, JsonConvert.SerializeObject(data, Formatting.Indented));
+            if (sameName)
+            {
+                File.Replace(staged, source, null);
+            }
+            else
+            {
+                // Move refuses an existing destination even if another save created it after the check.
+                File.Move(staged, destination);
+                createdDestination = true;
+                if (source != null)
+                    File.Delete(source);
+            }
+            return true;
+        }
+        catch (Exception exception)
+        {
+            if (createdDestination)
+            {
+                try { File.Delete(destination); }
+                catch (Exception cleanupException)
+                {
+                    error = "The original deck was preserved, but a second copy could not be removed. " + cleanupException.Message;
+                    return false;
+                }
+            }
+            error = "Deck could not be saved: " + exception.Message;
+            return false;
+        }
+        finally
+        {
+            if (staged != null && File.Exists(staged))
+            {
+                try { File.Delete(staged); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
     }
 

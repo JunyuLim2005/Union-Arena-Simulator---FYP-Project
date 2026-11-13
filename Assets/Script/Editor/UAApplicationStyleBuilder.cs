@@ -40,6 +40,7 @@ namespace FYP.UA.Editor
         public static void ApplyToScene(Scene scene)
         {
             EnsureResources();
+            if (scene.name == "UA My Decks") return;
             foreach (GameObject root in scene.GetRootGameObjects())
                 UAModernTheme.ApplyHierarchy(root);
             Font inputFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Fonts/SimHei.ttf");
@@ -72,6 +73,7 @@ namespace FYP.UA.Editor
             {
                 case "UA Main Menu": MainMenu(scene, canvas); break;
                 case "UA Deck Builder Scene": DeckBuilder(scene, canvas); break;
+                case "UA My Decks": break;
                 case "UA Network Bootstrap": LanLobby(scene, canvas); break;
                 case "UA Online Lobby": OnlineLobby(scene, canvas); break;
                 case "UA Battle Zone": Battle(scene); break;
@@ -180,7 +182,7 @@ namespace FYP.UA.Editor
             actionTitle.fontSize = 30;
             Place(actionTitle.rectTransform, new Vector2(0, 125), new Vector2(1680, 45));
             MenuTile(scene, "Online Battle Button", "Online Battle", "Find your next opponent", -575, true);
-            MenuTile(scene, "Deck builder", "Deck builder", "Make every card count", 0, false);
+            MenuTile(scene, "Deck builder", "My decks", "Manage and build your decks", 0, false);
             MenuTile(scene, "Play", "LAN Battle", "Connect on your local network", 575, false);
             PositionButton(scene, "Tutorial", new Vector2(-590, -120), new Vector2(340, 50), "Learn to play");
             PositionButton(scene, "Settings", new Vector2(0, -120), new Vector2(240, 50), "Settings");
@@ -278,6 +280,7 @@ namespace FYP.UA.Editor
                 text.margin = new Vector4(10, 8, 10, 8);
             }
             MoveBack(scene);
+            UAMyDecksSceneBuilder.StyleDeckBuilder(scene);
         }
 
         private static void ConfigureGrid(ScrollRect scroll, int columns, Vector2 cell)
@@ -758,7 +761,7 @@ namespace FYP.UA.Editor
             Debug.Log("UA_WEB_BATTLE_PREVIEWS " + output);
         }
 
-        private static void Render(Scene scene, int width, int height, string output)
+        internal static void Render(Scene scene, int width, int height, string output)
         {
             var cameraRoot = new GameObject("Modern UI preview camera", typeof(Camera));
             Camera camera = cameraRoot.GetComponent<Camera>();

@@ -29,6 +29,7 @@ namespace FYP.UA.EditorTests
                 "Assets/Scenes/UA/UA Network Bootstrap.unity",
                 "Assets/Scenes/UA/UA Online Lobby.unity",
                 "Assets/Scenes/UA/UA Battle Zone.unity",
+                "Assets/Scenes/UA/UA My Decks.unity",
                 "Assets/Scenes/UA/UA Deck Builder Scene.unity"
             }, CardContentBuildSceneOrder.Paths);
         }
@@ -84,7 +85,7 @@ namespace FYP.UA.EditorTests
                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.TutorialSceneName));
                 deckBuilder.onClick.Invoke();
                 Assert.That(loaded,
-                    Is.EqualTo(UAMainMenuUI.DeckBuilderSceneName));
+                    Is.EqualTo("UA My Decks"));
                 settings.onClick.Invoke();
                 Assert.That(loaded, Is.EqualTo(UAMainMenuUI.SettingsSceneName));
                 exit.onClick.Invoke();

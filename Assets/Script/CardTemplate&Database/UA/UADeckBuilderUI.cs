@@ -23,6 +23,7 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     public Button saveDeckButton;
     public Button deleteDeckButton;
     public TMP_Dropdown savedDecksDropdown;
+    public Button useCoverButton;
 
     private readonly List<string> seriesTokens = new List<string> { "All" };
     private readonly List<string> traitTokens = new List<string> { "All" };
@@ -30,6 +31,14 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     private bool isDeckModified = false;
     private UAYesNoConfirmationDialog saveErrorDialog;
+    private string loadedDeckName;
+    private string originalDisplayName;
+    private string coverCardId;
+    private UACardTemplate selectedCard;
+    private bool openedFromCollection;
+    private System.Action<string> loadScene = UnityEngine.SceneManagement.SceneManager.LoadScene;
+
+    private void OnDisable() => saveErrorDialog?.Hide();
 
     private void OnDestroy()
     {
@@ -50,10 +59,32 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
         // 删掉 loadDeckButton 的 listener，改成 dropdown 监听
         if (savedDecksDropdown != null)
-            savedDecksDropdown.onValueChanged.AddListener(delegate { OnLoadDeck(); SyncDeckNameToInput(); });
+            savedDecksDropdown.onValueChanged.AddListener(delegate { OnLoadDeck(); });
         if (deleteDeckButton != null) deleteDeckButton.onClick.AddListener(OnDeleteDeck);
 
-        RefreshSavedDecksList();
+        FYP.UA.Presentation.UASceneBackButton back = FindFirstObjectByType<FYP.UA.Presentation.UASceneBackButton>();
+        if (back != null) back.BackRequested = ReturnToMyDecks;
+        if (useCoverButton != null) useCoverButton.onClick.AddListener(UseSelectedCover);
+
+        openedFromCollection = UADeckEditorNavigation.TryTake(out string requestedName);
+        if (openedFromCollection)
+        {
+            if (savedDecksDropdown != null) savedDecksDropdown.gameObject.SetActive(false);
+            if (deleteDeckButton != null) deleteDeckButton.gameObject.SetActive(false);
+            if (requestedName != null)
+                LoadDeckWithFeedback(requestedName);
+            else
+            {
+                deckManager.deckList.Clear();
+                loadedDeckName = null;
+                originalDisplayName = "Untitled deck";
+                deckNameInput.SetTextWithoutNotify(originalDisplayName);
+                RefreshDeckUI();
+            }
+        }
+        else RefreshSavedDecksList();
+        UpdateCoverButton();
+        if (selectedCard == null && bigCardImage != null) bigCardImage.color = Color.clear;
     }
 
     protected override IEnumerable<UACardTemplate> GetCardTemplates() => UACardDatabase.Instance.Templates.Values;
@@ -62,8 +93,48 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     public override void ShowCardDetail(UACardTemplate data)
     {
+        selectedCard = data;
         base.ShowCardDetail(data);
         if (cardNameText != null) cardNameText.text = UACardDisplayText.Resolve(data).Name;
+        UpdateCoverButton();
+    }
+
+    private void UseSelectedCover()
+    {
+        if (selectedCard == null) return;
+        if (!deckManager.deckList.Contains(selectedCard.CardId))
+        {
+            ShowDeckMessage("Cover not changed", "Add this card to your deck before using it as the cover.");
+            return;
+        }
+        coverCardId = selectedCard.CardId;
+        isDeckModified = true;
+        UpdateCoverButton();
+    }
+
+    private void UpdateCoverButton()
+    {
+        if (useCoverButton == null) return;
+        useCoverButton.interactable = selectedCard != null;
+        TMP_Text label = useCoverButton.GetComponentInChildren<TMP_Text>();
+        if (label != null) label.text = selectedCard != null && selectedCard.CardId == coverCardId ? "Current cover" : "Use as cover";
+    }
+
+    public void ReturnToMyDecks()
+    {
+        bool nameChanged = deckNameInput != null && deckNameInput.text.Trim() != (originalDisplayName ?? loadedDeckName ?? "");
+        if (!isDeckModified && !nameChanged)
+        {
+            loadScene(UADeckEditorNavigation.CollectionSceneName);
+            return;
+        }
+        ShowDeckMessage("Leave without saving?", "Your changes have not been saved.", false);
+        saveErrorDialog.Show("Leave without saving?", "Your changes have not been saved.",
+            "Discard changes", "Keep editing", () => loadScene(UADeckEditorNavigation.CollectionSceneName), null);
+        ((RectTransform)saveErrorDialog.transform.Find("Panel/Yes Button")).anchoredPosition = new Vector2(-178, -346);
+        ((RectTransform)saveErrorDialog.transform.Find("Panel/No Button")).anchoredPosition = new Vector2(178, -346);
+        Transform collapse = saveErrorDialog.transform.Find("Panel/Collapse Button");
+        if (collapse != null) collapse.gameObject.SetActive(false);
     }
 
     protected override void SetupCardUI(GameObject cardObj, UACardTemplate data)
@@ -320,6 +391,12 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
 
     public override void ApplyFilters()
     {
+        if (UACardDatabase.Instance == null || UACardDatabase.Instance.Templates == null ||
+            UACardDatabase.Instance.Templates.Count == 0)
+        {
+            ShowDeckMessage("Card library unavailable", "The card database is unavailable. Reload Deck Builder and try again.");
+            return;
+        }
         foreach (Transform child in libraryContentParent) Destroy(child.gameObject);
 
         string keyword = searchInput != null ? searchInput.text.ToLower().Trim() : "";
@@ -369,24 +446,20 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     // 双击加入时调用
     public override void AddCardToDeck(string cardId)
     {
-        if (deckManager == null) return;
-
-        // 系列冲突检查，提前给出明确提示
-        UACardTemplate newCard = UACardDatabase.Instance.GetCardData(cardId);
-        string lockedSeries = deckManager.GetLockedSeries();
-
-        if (newCard != null && lockedSeries != null && newCard.Series != lockedSeries)
+        if (deckManager == null)
         {
-            Debug.Log($"卡组已锁定系列【{lockedSeries}】\n无法加入【{newCard.Series}】的卡牌！");
+            ShowDeckMessage("Card not added", "The deck is unavailable. Reload Deck Builder and try again.");
             return;
         }
 
-        bool result = deckManager.TryAddCard(cardId);
+        bool result = deckManager.TryAddCard(cardId, out string error);
         if (result) {
+            if (string.IsNullOrEmpty(coverCardId)) coverCardId = cardId;
             isDeckModified = true;  // 新增
             RefreshDeckUI();
+            UpdateCoverButton();
         }
-        else Debug.Log("无法加入卡牌，已达上限或不符合规则");
+        else ShowDeckMessage("Card not added", error);
     }
 
     // 右键移除时调用
@@ -395,112 +468,132 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
         if (deckManager != null)
         {
             deckManager.RemoveCard(cardId);
+            if (!deckManager.deckList.Contains(coverCardId)) coverCardId = deckManager.deckList.FirstOrDefault();
             isDeckModified = true;
             RefreshDeckUI();
+            UpdateCoverButton();
         }
     }
 
     private void OnSaveDeck()
     {
-        if (deckNameInput == null || deckManager == null) return;
-        string newName = deckNameInput.text.Trim();
-        if (string.IsNullOrEmpty(newName)) return;
-
-        string currentName = savedDecksDropdown != null && savedDecksDropdown.options.Count > 0
-            ? savedDecksDropdown.options[savedDecksDropdown.value].text
-            : "";
-
-        bool isRenamed = newName != currentName && hasSavedDecks;
-        bool needToSave = isDeckModified || isRenamed || !hasSavedDecks;
-
-        if (!needToSave)
+        if (deckNameInput == null || deckManager == null)
         {
-            Debug.Log("[存档] 卡组未变更，无需保存");
+            ShowDeckMessage("Deck not saved", "The deck or name field is unavailable. Reload Deck Builder and try again.");
+            return;
+        }
+        string newName = deckNameInput.text.Trim();
+        if (string.IsNullOrEmpty(newName))
+        {
+            ShowDeckMessage("Deck not saved", "Enter a deck name before saving.");
             return;
         }
 
-        if (deckManager.SaveDeck(newName, out string error))
+        string currentName = loadedDeckName;
+
+        bool isRenamed = newName != (originalDisplayName ?? currentName);
+        bool needToSave = isDeckModified || isRenamed || currentName == null;
+
+        if (!needToSave)
+        {
+            if (openedFromCollection)
+            {
+                loadScene(UADeckEditorNavigation.CollectionSceneName);
+                return;
+            }
+            ShowDeckMessage("Deck already saved", "There are no changes to save for this deck.", false);
+            return;
+        }
+
+        if (deckManager.SaveEditedDeck(currentName, newName, coverCardId, out string error))
         {
             saveErrorDialog?.Hide();
             Debug.Log($"[存档] 保存成功: {newName}");
             isDeckModified = false;
-            RefreshSavedDecksList();
-
-            // 保存后让 dropdown 定位到刚保存的卡组
-            int index = deckManager.GetAllDeckNames().IndexOf(newName);
-            if (index >= 0)
+            loadedDeckName = newName;
+            originalDisplayName = newName;
+            if (openedFromCollection)
             {
-                isInitializingDropdown = true;
-                savedDecksDropdown.value = index;
-                savedDecksDropdown.RefreshShownValue();
-                isInitializingDropdown = false;
+                loadScene(UADeckEditorNavigation.CollectionSceneName);
+                return;
             }
+            UpdateSavedDecksList(newName, false);
         }
         else
         {
             Debug.LogWarning($"[存档] 失败: {error}");
-            if (saveErrorDialog == null)
-            {
-                Canvas canvas = GetComponentInParent<Canvas>() ??
-                    FindFirstObjectByType<Canvas>();
-                saveErrorDialog = UAYesNoConfirmationDialog.Create(
-                    canvas != null ? canvas.transform : transform,
-                    "Deck save error");
-            }
-            saveErrorDialog.ShowMessage("Deck not saved", error);
+            ShowDeckMessage("Deck not saved", error);
         }
+    }
+
+    private void ShowDeckMessage(string title, string description, bool error = true)
+    {
+        if (saveErrorDialog == null)
+        {
+            Canvas canvas = GetComponentInParent<Canvas>() ?? FindFirstObjectByType<Canvas>();
+            saveErrorDialog = UAYesNoConfirmationDialog.Create(
+                canvas != null ? canvas.rootCanvas.transform : transform, "Deck save error");
+        }
+        saveErrorDialog.ShowMessage(title, description);
+        RectTransform panel = (RectTransform)saveErrorDialog.transform.Find("Panel");
+        panel.sizeDelta = new Vector2(760, 440);
+        TMP_Text heading = panel.Find("Title").GetComponent<TMP_Text>();
+        heading.color = error ? FYP.UA.Presentation.UAModernTheme.Danger : FYP.UA.Presentation.UAModernTheme.Accent;
+        TMP_Text body = panel.Find("Description").GetComponent<TMP_Text>();
+        body.rectTransform.sizeDelta = new Vector2(-80, 210);
+        body.enableAutoSizing = true;
+        body.fontSizeMin = 18;
+        body.fontSizeMax = 26;
+        body.richText = false;
+        ((RectTransform)panel.Find("Yes Button")).anchoredPosition = new Vector2(0, -346);
+        Transform collapse = panel.Find("Collapse Button");
+        if (collapse != null) collapse.gameObject.SetActive(false);
     }
 
     private bool isInitializingDropdown = false;
     private bool hasSavedDecks;
+    private bool HasSavedSelection => hasSavedDecks && savedDecksDropdown != null &&
+        savedDecksDropdown.value >= 0 && savedDecksDropdown.value < savedDecksDropdown.options.Count;
 
-    private void RefreshSavedDecksList()
+    private void RefreshSavedDecksList() => UpdateSavedDecksList(null, true);
+
+    private void UpdateSavedDecksList(string selectedName, bool loadSelected)
     {
         if (savedDecksDropdown == null || deckManager == null) return;
 
         isInitializingDropdown = true;
-
-        List<string> names = deckManager.GetAllDeckNames();
-        hasSavedDecks = names.Count > 0;
-
-        // 按文件修改时间排序，最新的排第一
-        names = SortDeckNamesByDate(names);
-
-        savedDecksDropdown.ClearOptions();
-        savedDecksDropdown.AddOptions(names.Count > 0 ? names : new List<string> { "No saved decks" });
-
-        if (hasSavedDecks)
+        try
         {
-            savedDecksDropdown.SetValueWithoutNotify(0);
+            List<string> names = SortDeckNamesByDate(deckManager.GetAllDeckNames());
+            hasSavedDecks = names.Count > 0;
+            savedDecksDropdown.ClearOptions();
+            savedDecksDropdown.AddOptions(hasSavedDecks ? names : new List<string> { "No saved decks" });
+            int selected = selectedName != null ? names.IndexOf(selectedName) : 0;
+            savedDecksDropdown.SetValueWithoutNotify(Mathf.Max(0, selected));
             savedDecksDropdown.RefreshShownValue();
-
-            SyncDeckNameToInput();
-
-            if (deckManager.LoadDeck(names[0], out string error))
+            if (hasSavedDecks)
             {
-                Debug.Log($"[读档] 自动加载最新卡组: {names[0]}");
-                RefreshDeckUI();
+                if (loadSelected && !LoadDeckWithFeedback(names[savedDecksDropdown.value]))
+                    RestoreLoadedSelection();
             }
             else
             {
-                Debug.LogWarning($"[读档] 自动加载失败: {error}");
+                deckManager.deckList.Clear();
+                RefreshDeckUI();
+                if (deckNameInput != null) deckNameInput.text = "";
+                loadedDeckName = null;
+                isDeckModified = false;
             }
         }
-        else
+        catch (System.Exception exception) when (exception is System.IO.IOException ||
+            exception is System.UnauthorizedAccessException || exception is System.Security.SecurityException)
         {
-            savedDecksDropdown.SetValueWithoutNotify(0);
-            savedDecksDropdown.RefreshShownValue();
-
-            deckManager.deckList.Clear();
-            RefreshDeckUI();
-
-            if (deckNameInput != null)
-                deckNameInput.text = "";
-
-            isDeckModified = false;
+            ShowDeckMessage("Saved decks unavailable", "The saved deck folder could not be read. Check folder access and try again.\n\n" + exception.Message);
         }
-
-        isInitializingDropdown = false;
+        finally
+        {
+            isInitializingDropdown = false;
+        }
     }
     private List<string> SortDeckNamesByDate(List<string> names)
     {
@@ -517,38 +610,60 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     private void OnLoadDeck()
     {
         if (isInitializingDropdown) return;  // 初始化中不触发
-        if (savedDecksDropdown == null || deckManager == null) return;
-
-        string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (!hasSavedDecks) return;
-
-        if (deckManager.LoadDeck(name, out string error))
+        if (!HasSavedSelection || deckManager == null)
         {
-            Debug.Log($"[读档] 成功加载卡组: {name}");
-            RefreshDeckUI();
+            ShowDeckMessage("No saved deck selected", "Select a saved deck to load.", false);
+            return;
         }
-        else Debug.LogWarning($"读取失败：{error}");
+        if (!LoadDeckWithFeedback(savedDecksDropdown.options[savedDecksDropdown.value].text))
+            RestoreLoadedSelection();
+    }
+
+    private bool LoadDeckWithFeedback(string name)
+    {
+        if (!deckManager.LoadDeck(name, out string error))
+        {
+            ShowDeckMessage("Deck not loaded", error);
+            return false;
+        }
+        loadedDeckName = name;
+        UADeckFileStore.TryRead(name, out DeckSaveData saved, out _);
+        originalDisplayName = string.IsNullOrWhiteSpace(saved?.DeckName) ? name : saved.DeckName;
+        coverCardId = saved?.CoverCardId ?? deckManager.deckList.FirstOrDefault();
+        if (deckNameInput != null) deckNameInput.text = originalDisplayName;
+        isDeckModified = false;
+        RefreshDeckUI();
+        UACardTemplate cover = string.IsNullOrEmpty(coverCardId) ? null : UACardDatabase.Instance?.GetCardData(coverCardId);
+        if (cover != null) ShowCardDetail(cover);
+        return true;
+    }
+
+    private void RestoreLoadedSelection()
+    {
+        int previous = savedDecksDropdown.options.FindIndex(option => option.text == loadedDeckName);
+        savedDecksDropdown.SetValueWithoutNotify(Mathf.Max(0, previous));
+        savedDecksDropdown.RefreshShownValue();
     }
 
     private void OnDeleteDeck()
     {
-        if (savedDecksDropdown == null || deckManager == null) return;
+        if (!HasSavedSelection || deckManager == null)
+        {
+            ShowDeckMessage("No saved deck selected", "Select a saved deck to delete.", false);
+            return;
+        }
         string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (!hasSavedDecks) return;
-        
-        deckManager.DeleteDeck(name);
+        if (!deckManager.TryDeleteDeck(name, out string error))
+        {
+            ShowDeckMessage("Deck not deleted", error);
+            return;
+        }
         deckManager.deckList.Clear();
+        loadedDeckName = null;
+        isDeckModified = false;
 
         RefreshDeckUI();
         RefreshSavedDecksList();
     }
 
-    private void SyncDeckNameToInput()
-    {
-        if (deckNameInput == null || savedDecksDropdown == null) return;
-        string name = savedDecksDropdown.options[savedDecksDropdown.value].text;
-        if (!hasSavedDecks) return;
-        deckNameInput.text = name;
-        isDeckModified = false;  // 刚加载，未修改
-    }
 }

@@ -2798,7 +2798,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Deck builder
+  m_Text: My decks
 --- !u!222 &1785562262
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -3081,7 +3081,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Make every card count
+  m_text: Manage and build your decks
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 694fb89cd53b17344a3f9aaad00c9d5c, type: 2}
   m_sharedMaterial: {fileID: -1157670685442751880, guid: 694fb89cd53b17344a3f9aaad00c9d5c, type: 2}

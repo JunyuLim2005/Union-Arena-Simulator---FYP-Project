@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="36" result="Passed" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.6806325">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1587" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.680633" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1326" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="279" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.404245" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="9064" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1327" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="279" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.398721" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1328" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="279" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.393872" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1331" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="276" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:47Z" duration="5.387774" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1084" name="UADeckBuilderFeedbackTests" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-11-13 06:12:32Z" end-time="2026-11-13 06:12:33Z" duration="0.843478" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1090" name="BlankSaveNameHasVisibleFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.BlankSaveNameHasVisibleFeedback" methodname="BlankSaveNameHasVisibleFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1563825331" result="Passed" start-time="2026-11-13 06:12:32Z" end-time="2026-11-13 06:12:32Z" duration="0.428777" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1093" name="DeckValidationExplainsTheRuleWithoutInternalEnumNames" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeckValidationExplainsTheRuleWithoutInternalEnumNames" methodname="DeckValidationExplainsTheRuleWithoutInternalEnumNames" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1152299344" result="Passed" start-time="2026-11-13 06:12:32Z" end-time="2026-11-13 06:12:33Z" duration="0.027779" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1099" name="DeleteFileFailureKeepsWorkingDeckAndShowsReason" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeleteFileFailureKeepsWorkingDeckAndShowsReason" methodname="DeleteFileFailureKeepsWorkingDeckAndShowsReason" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="617278498" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.021956" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1103" name="EmptySavedDeckFolderDoesNotShowAnErrorOnStartup" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.EmptySavedDeckFolderDoesNotShowAnErrorOnStartup" methodname="EmptySavedDeckFolderDoesNotShowAnErrorOnStartup" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="155957128" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.008171" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1092" name="FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" methodname="FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1831315434" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.040898" asserts="0">
+                <properties />
+                <output><![CDATA[[存档] 失败: Deck is invalid:
+Use exactly 50 cards (currently 1).
+]]></output>
+              </test-case>
+              <test-case id="1094" name="FailedDropdownLoadPreservesWorkingNameAndDirtyState" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedDropdownLoadPreservesWorkingNameAndDirtyState" methodname="FailedDropdownLoadPreservesWorkingNameAndDirtyState" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1772574245" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.035915" asserts="0">
+                <properties />
+                <output><![CDATA[[读档] 卡组 Working 读取成功，共 0 张
+]]></output>
+              </test-case>
+              <test-case id="1105" name="FailedFileWriteKeepsWorkingDeckAndDirtyState" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedFileWriteKeepsWorkingDeckAndDirtyState" methodname="FailedFileWriteKeepsWorkingDeckAndDirtyState" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1424270783" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.019052" asserts="0">
+                <properties />
+                <output><![CDATA[[存档] 失败: Deck could not be saved: Cannot create 'C:\Users\Inori\Unity\FYP\tmp\new-ui\deck-feedback-store\a2cdb41950ac43a5a6257ff1a029ca1d\blocked-folder' because a file or directory with the same name already exists.
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1098" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.044506" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1095" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="907498956" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.010485" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1096" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1623494059" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.008120" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1097" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="833645352" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.006801" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1106" name="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" methodname="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1419939648" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.016736" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1089" name="RejectedAddExplainsReasonAndPreservesDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.071779" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1085" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="2140149586" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.019740" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1086" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1635100746" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.012726" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1087" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="2124821583" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.015079" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1088" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1579383464" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.010544" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1104" name="SuccessfulSaveSelectsSavedNameWithoutLoadingAnotherDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.SuccessfulSaveSelectsSavedNameWithoutLoadingAnotherDeck" methodname="SuccessfulSaveSelectsSavedNameWithoutLoadingAnotherDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1375769027" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.023438" asserts="0">
+                <properties />
+                <output><![CDATA[[存档] 保存成功: Z new
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1102" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.064698" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1100" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(False)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(False)" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="355753127" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.011153" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1101" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(True)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(True)" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1553409396" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.011136" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1091" name="UnchangedSaveHasInformationalFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnchangedSaveHasInformationalFeedback" methodname="UnchangedSaveHasInformationalFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="464062300" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.008846" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1107" name="UADeckManagerValidationTests" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.267177" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1111" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.242287" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1108" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="825800039" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.213119" asserts="0">
+                  <properties />
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1109" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="920131391" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.013425" asserts="0">
+                  <properties />
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1110" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="695987959" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.012807" asserts="0">
+                  <properties />
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1113" name="NonEvaDeckAtOfficialLimitIsAllowed" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.NonEvaDeckAtOfficialLimitIsAllowed" methodname="NonEvaDeckAtOfficialLimitIsAllowed" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1499926818" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.014904" asserts="0">
+                <properties />
+                <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+              </test-case>
+              <test-case id="1112" name="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" methodname="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="926690306" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.003798" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1114" name="StandaloneValidationRejectsMixedWorks" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationRejectsMixedWorks" methodname="StandaloneValidationRejectsMixedWorks" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="593485884" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:33Z" duration="0.001453" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1122" name="UAMyDecksRuntimeTests" fullname="FYP.UA.EditorTests.UAMyDecksRuntimeTests" classname="FYP.UA.EditorTests.UAMyDecksRuntimeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-13 06:12:42Z" end-time="2026-11-13 06:12:46Z" duration="4.067352" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1123" name="EditRenameSaveAndCreateRunThroughTheAuthoredScenes" fullname="FYP.UA.EditorTests.UAMyDecksRuntimeTests.EditRenameSaveAndCreateRunThroughTheAuthoredScenes" methodname="EditRenameSaveAndCreateRunThroughTheAuthoredScenes" classname="FYP.UA.EditorTests.UAMyDecksRuntimeTests" runstate="Runnable" seed="677746060" result="Passed" start-time="2026-11-13 06:12:33Z" end-time="2026-11-13 06:12:46Z" duration="12.882673" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+[读档] 卡组 Runtime deck 读取成功，共 50 张
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-085R': The active catalog has no sprite address 'images/UA44BT_EVA-1-085R'.
+Failed to load card art 'images/UA44BT_EVA-1-085R': The active catalog has no sprite address 'images/UA44BT_EVA-1-085R'.
+Failed to load card art 'images/UA44BT_EVA-1-085R': The active catalog has no sprite address 'images/UA44BT_EVA-1-085R'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-093C': The active catalog has no sprite address 'images/UA44BT_EVA-1-093C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44ST_EVA-1-105SR': The active catalog has no sprite address 'images/UA44ST_EVA-1-105SR'.
+Failed to load card art 'images/UA44ST_EVA-1-105SR': The active catalog has no sprite address 'images/UA44ST_EVA-1-105SR'.
+Failed to load card art 'images/UA44ST_EVA-1-105SR': The active catalog has no sprite address 'images/UA44ST_EVA-1-105SR'.
+Failed to load card art 'images/UA44ST_EVA-1-105SR': The active catalog has no sprite address 'images/UA44ST_EVA-1-105SR'.
+Failed to load card art 'images/UAPR_EVA-1-079UR': The active catalog has no sprite address 'images/UAPR_EVA-1-079UR'.
+Failed to load card art 'images/UAPR_EVA-1-079UR': The active catalog has no sprite address 'images/UAPR_EVA-1-079UR'.
+Failed to load card art 'images/UAPR_EVA-1-079UR': The active catalog has no sprite address 'images/UAPR_EVA-1-079UR'.
+Failed to load card art 'images/UAPR_EVA-1-079UR': The active catalog has no sprite address 'images/UAPR_EVA-1-079UR'.
+Failed to load card art 'images/UAPR_EVA-1-070U': The active catalog has no sprite address 'images/UAPR_EVA-1-070U'.
+Failed to load card art 'images/UAPR_EVA-1-070U': The active catalog has no sprite address 'images/UAPR_EVA-1-070U'.
+Failed to load card art 'images/UAPR_EVA-1-070U': The active catalog has no sprite address 'images/UAPR_EVA-1-070U'.
+Failed to load card art 'images/UAPR_EVA-1-070U': The active catalog has no sprite address 'images/UAPR_EVA-1-070U'.
+Failed to load card art 'images/UA44ST_EVA-1-102R': The active catalog has no sprite address 'images/UA44ST_EVA-1-102R'.
+Failed to load card art 'images/UA44ST_EVA-1-102R': The active catalog has no sprite address 'images/UA44ST_EVA-1-102R'.
+Failed to load card art 'images/UA44ST_EVA-1-102R': The active catalog has no sprite address 'images/UA44ST_EVA-1-102R'.
+Failed to load card art 'images/UA44ST_EVA-1-102R': The active catalog has no sprite address 'images/UA44ST_EVA-1-102R'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+[存档] 保存成功: Renamed runtime deck
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1124" name="UAMyDecksTests" fullname="FYP.UA.EditorTests.UAMyDecksTests" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-13 06:12:46Z" end-time="2026-11-13 06:12:47Z" duration="1.265264" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1134" name="CollectionDeleteWaitsForConfirmationThenRefreshesTheList" fullname="FYP.UA.EditorTests.UAMyDecksTests.CollectionDeleteWaitsForConfirmationThenRefreshesTheList" methodname="CollectionDeleteWaitsForConfirmationThenRefreshesTheList" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="786577381" result="Passed" start-time="2026-11-13 06:12:46Z" end-time="2026-11-13 06:12:47Z" duration="0.617693" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1133" name="CollectionEditAndCreateCarryDifferentRequestsToTheBuilder" fullname="FYP.UA.EditorTests.UAMyDecksTests.CollectionEditAndCreateCarryDifferentRequestsToTheBuilder" methodname="CollectionEditAndCreateCarryDifferentRequestsToTheBuilder" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1507564314" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.570636" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1128" name="CreatingAnExistingNameCannotOverwriteIt" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.016137" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1126" name="CreatingAnExistingNameCannotOverwriteIt(&quot;Original&quot;)" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt(&quot;Original&quot;)" methodname="CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1987936767" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.005941" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1127" name="CreatingAnExistingNameCannotOverwriteIt(&quot;original&quot;)" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt(&quot;original&quot;)" methodname="CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1048609961" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.005285" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1131" name="EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" fullname="FYP.UA.EditorTests.UAMyDecksTests.EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" methodname="EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="757930073" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.003869" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1132" name="ExistingSavesWithoutCoverMetadataRemainReadable" fullname="FYP.UA.EditorTests.UAMyDecksTests.ExistingSavesWithoutCoverMetadataRemainReadable" methodname="ExistingSavesWithoutCoverMetadataRemainReadable" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="63779428" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.005238" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1130" name="FailedRenameLeavesTheOriginalAndNoDuplicate" fullname="FYP.UA.EditorTests.UAMyDecksTests.FailedRenameLeavesTheOriginalAndNoDuplicate" methodname="FailedRenameLeavesTheOriginalAndNoDuplicate" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="2118467975" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.012193" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1129" name="RenameCollisionPreservesBothOriginalDecks" fullname="FYP.UA.EditorTests.UAMyDecksTests.RenameCollisionPreservesBothOriginalDecks" methodname="RenameCollisionPreservesBothOriginalDecks" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="2087020666" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.007340" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1125" name="RenameUpdatesOneDeckAndPreservesTheNewCardList" fullname="FYP.UA.EditorTests.UAMyDecksTests.RenameUpdatesOneDeckAndPreservesTheNewCardList" methodname="RenameUpdatesOneDeckAndPreservesTheNewCardList" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="547262637" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.008633" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1135" name="SavingExistingNameAtomicallyUpdatesCardsAndCover" fullname="FYP.UA.EditorTests.UAMyDecksTests.SavingExistingNameAtomicallyUpdatesCardsAndCover" methodname="SavingExistingNameAtomicallyUpdatesCardsAndCover" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="2115598500" result="Passed" start-time="2026-11-13 06:12:47Z" end-time="2026-11-13 06:12:47Z" duration="0.016382" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

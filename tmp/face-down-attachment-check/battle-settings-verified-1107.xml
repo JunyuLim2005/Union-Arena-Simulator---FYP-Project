@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="20" result="Failed(Child)" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.5769468">
+  <test-suite type="TestSuite" id="2265" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1140" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.576947" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2257" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.550149" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26852" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2258" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.533033" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2259" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.515171" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2260" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.496140" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2261" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:14Z" duration="2.481727" total="20" passed="19" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1174" name="UABattleAudioTests" fullname="FYP.UA.Networking.Tests.UABattleAudioTests" classname="FYP.UA.Networking.Tests.UABattleAudioTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:13Z" duration="1.584735" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1175" name="ControllerUsesSeparateLoopingBgmAndSfxSources" fullname="FYP.UA.Networking.Tests.UABattleAudioTests.ControllerUsesSeparateLoopingBgmAndSfxSources" methodname="ControllerUsesSeparateLoopingBgmAndSfxSources" classname="FYP.UA.Networking.Tests.UABattleAudioTests" runstate="Runnable" seed="2010211818" result="Passed" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:11Z" duration="0.039174" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1177" name="DrawAndEntryCuesMapToTheSelectedSounds" fullname="FYP.UA.Networking.Tests.UABattleAudioTests.DrawAndEntryCuesMapToTheSelectedSounds" methodname="DrawAndEntryCuesMapToTheSelectedSounds" classname="FYP.UA.Networking.Tests.UABattleAudioTests" runstate="Runnable" seed="341837672" result="Passed" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:11Z" duration="0.009969" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Can not play a disabled audio source
+Can not play a disabled audio source
+]]></output>
+                </test-case>
+                <test-case id="1178" name="MissingVisualDrawNotifiesStartBeforeCompletion" fullname="FYP.UA.Networking.Tests.UABattleAudioTests.MissingVisualDrawNotifiesStartBeforeCompletion" methodname="MissingVisualDrawNotifiesStartBeforeCompletion" classname="FYP.UA.Networking.Tests.UABattleAudioTests" runstate="Runnable" seed="300254731" result="Passed" start-time="2026-11-07 11:22:11Z" end-time="2026-11-07 11:22:13Z" duration="1.512430" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Missing visual for Draw key 'back:missing'.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 0 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1176" name="SettingsUpdateEnabledSourcesAndUnsubscribeWhenDisabled" fullname="FYP.UA.Networking.Tests.UABattleAudioTests.SettingsUpdateEnabledSourcesAndUnsubscribeWhenDisabled" methodname="SettingsUpdateEnabledSourcesAndUnsubscribeWhenDisabled" classname="FYP.UA.Networking.Tests.UABattleAudioTests" runstate="Runnable" seed="182017405" result="Passed" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:13Z" duration="0.002421" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2176" name="UASettingsTests" fullname="FYP.UA.Networking.Tests.UASettingsTests" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" testcasecount="16" result="Failed" site="Child" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:14Z" duration="0.874101" total="16" passed="15" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2188" name="ApplyExceptionRestoresAndShowsStableEnglishError" fullname="FYP.UA.Networking.Tests.UASettingsTests.ApplyExceptionRestoresAndShowsStableEnglishError" methodname="ApplyExceptionRestoresAndShowsStableEnglishError" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1796056311" result="Passed" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:13Z" duration="0.020737" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2184" name="ApplyShowsBlockingConfirmationWithoutSaving" fullname="FYP.UA.Networking.Tests.UASettingsTests.ApplyShowsBlockingConfirmationWithoutSaving" methodname="ApplyShowsBlockingConfirmationWithoutSaving" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1130233705" result="Passed" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:13Z" duration="0.003543" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2191" name="BackDiscardsUnappliedSelectionAndLoadsMainMenu" fullname="FYP.UA.Networking.Tests.UASettingsTests.BackDiscardsUnappliedSelectionAndLoadsMainMenu" methodname="BackDiscardsUnappliedSelectionAndLoadsMainMenu" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1024520232" result="Passed" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:13Z" duration="0.004147" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2177" name="BattleSettingsOpensLocallyAndBackPreservesBattle" fullname="FYP.UA.Networking.Tests.UASettingsTests.BattleSettingsOpensLocallyAndBackPreservesBattle" methodname="BattleSettingsOpensLocallyAndBackPreservesBattle" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="90713346" result="Failed" start-time="2026-11-07 11:22:13Z" end-time="2026-11-07 11:22:14Z" duration="0.804529" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Settings must block clicks from reaching battle controls underneath.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UASettingsTests+<BattleSettingsOpensLocallyAndBackPreservesBattle>d__4.MoveNext () [0x00773] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UASettingsTests.cs:118
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2178" name="DefaultsMatchCurrentProductPolicy" fullname="FYP.UA.Networking.Tests.UASettingsTests.DefaultsMatchCurrentProductPolicy" methodname="DefaultsMatchCurrentProductPolicy" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="879121541" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.000894" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2190" name="DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet" fullname="FYP.UA.Networking.Tests.UASettingsTests.DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet" methodname="DisabledComponentIgnoresAllControlsAndReenableRestoresOneListenerSet" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="445390306" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.005778" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2189" name="DisableWhilePendingRestoresPreviousDisplay" fullname="FYP.UA.Networking.Tests.UASettingsTests.DisableWhilePendingRestoresPreviousDisplay" methodname="DisableWhilePendingRestoresPreviousDisplay" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1111100855" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.002876" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2180" name="DisplayIsSavedOnlyThroughValidatedConfirmation" fullname="FYP.UA.Networking.Tests.UASettingsTests.DisplayIsSavedOnlyThroughValidatedConfirmation" methodname="DisplayIsSavedOnlyThroughValidatedConfirmation" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1031448357" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.001141" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2183" name="DisplaySelectionControlsApplyDirtyState" fullname="FYP.UA.Networking.Tests.UASettingsTests.DisplaySelectionControlsApplyDirtyState" methodname="DisplaySelectionControlsApplyDirtyState" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1507163510" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.003976" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2185" name="KeepPersistsAppliedDisplay" fullname="FYP.UA.Networking.Tests.UASettingsTests.KeepPersistsAppliedDisplay" methodname="KeepPersistsAppliedDisplay" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="739670046" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.002837" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2192" name="LanguageDropdownPersistsImmediatelyWithoutDisplayApply" fullname="FYP.UA.Networking.Tests.UASettingsTests.LanguageDropdownPersistsImmediatelyWithoutDisplayApply" methodname="LanguageDropdownPersistsImmediatelyWithoutDisplayApply" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1168351968" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.003025" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2186" name="RevertRestoresPreviousDisplay" fullname="FYP.UA.Networking.Tests.UASettingsTests.RevertRestoresPreviousDisplay" methodname="RevertRestoresPreviousDisplay" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1203600737" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.002724" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2182" name="SlidersInitializePreviewAndPersistImmediately" fullname="FYP.UA.Networking.Tests.UASettingsTests.SlidersInitializePreviewAndPersistImmediately" methodname="SlidersInitializePreviewAndPersistImmediately" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1014481707" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.007297" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="2187" name="TenSecondUnscaledCountdownRestoresPreviousDisplay" fullname="FYP.UA.Networking.Tests.UASettingsTests.TenSecondUnscaledCountdownRestoresPreviousDisplay" methodname="TenSecondUnscaledCountdownRestoresPreviousDisplay" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="11310908" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.002644" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2181" name="UnsupportedDisplayCannotBeSaved" fullname="FYP.UA.Networking.Tests.UASettingsTests.UnsupportedDisplayCannotBeSaved" methodname="UnsupportedDisplayCannotBeSaved" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="700689958" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.001880" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2179" name="VolumeSettersClampPersistAndBroadcast" fullname="FYP.UA.Networking.Tests.UASettingsTests.VolumeSettersClampPersistAndBroadcast" methodname="VolumeSettersClampPersistAndBroadcast" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="442671000" result="Passed" start-time="2026-11-07 11:22:14Z" end-time="2026-11-07 11:22:14Z" duration="0.000978" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

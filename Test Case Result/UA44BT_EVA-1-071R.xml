@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-071" name="UA44BT/EVA-1-071R" result="Passed" total="4" testcasecount="4" passed="4" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.194634">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-071R" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-071R" result="Passed">
+    <test-case id="1993" name="CharacterWithoutEva071RuleDoesNotNullifyImpact" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.CharacterWithoutEva071RuleDoesNotNullifyImpact" methodname="CharacterWithoutEva071RuleDoesNotNullifyImpact" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="871013500" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.170854" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1994" name="Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" methodname="Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="21419349" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.009165" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1992" name="Eva071NullifiesImpactFromTheCharacterItBattles" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071NullifiesImpactFromTheCharacterItBattles" methodname="Eva071NullifiesImpactFromTheCharacterItBattles" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1105467777" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.011474" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1995" name="Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" methodname="Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="2120545321" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.003141" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

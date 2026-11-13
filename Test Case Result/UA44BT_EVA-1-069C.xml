@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-069" name="UA44BT/EVA-1-069C" result="Passed" total="2" testcasecount="2" passed="2" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.022981">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-069C" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-069C" result="Passed">
+    <test-case id="1991" name="Eva069CannotPayItsRestCostWhileAlreadyRested" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva069CannotPayItsRestCostWhileAlreadyRested" methodname="Eva069CannotPayItsRestCostWhileAlreadyRested" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="363824241" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.006649" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1990" name="Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" methodname="Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1571251553" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.016332" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

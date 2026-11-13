@@ -42,7 +42,7 @@ namespace FYP.UA.Networking
     public enum UARoomPhase
     {
         NotConnected, WaitingForPlayer, ValidatingDecks,
-        WaitingForReady, InMatch, Closed
+        WaitingForReady, InMatch, Closed, Connecting
     }
 
     public interface IUANetworkBootstrapSession : IDisposable
@@ -560,7 +560,7 @@ namespace FYP.UA.Networking
             EvaRedDeckDefinition deck,
             Func<IReadOnlyList<string>, EvaRedDeckDefinition> remoteDeckFactory)
             : this((IUARoomTransport)connectionService, deck, remoteDeckFactory,
-                (host, client) => MatchSetupEngine.Create(
+                (host, client) => MatchSetupEngine.CreateForNetwork(
                     "ua-lan-" + Guid.NewGuid().ToString("N"), host, client,
                     CreateHostSeed()),
                 () => new UAReconnectService())
@@ -608,6 +608,7 @@ namespace FYP.UA.Networking
 
         public bool StartHost(ushort port)
         {
+            ResetDisconnectedClient();
             if (disposed || role != RoomRole.None || port == 0)
                 return Fail("Cannot start host — check the port", false);
             coordinator = new UANetworkCoordinator(transport, null,
@@ -630,6 +631,7 @@ namespace FYP.UA.Networking
 
         public bool StartClient(string address, ushort port)
         {
+            ResetDisconnectedClient();
             if (disposed || role != RoomRole.None || port == 0 ||
                 !ValidAddress(address))
                 return Fail("Cannot connect — check the host address and port", false);
@@ -644,6 +646,7 @@ namespace FYP.UA.Networking
                 return Fail("Client failed to connect", false);
             }
             role = RoomRole.Client;
+            SetPhase(UARoomPhase.Connecting);
             SetStatus("Connecting to host", true);
             return true;
         }
@@ -651,6 +654,17 @@ namespace FYP.UA.Networking
         public bool AttachHost() => Attach(RoomRole.Host);
 
         public bool AttachClient() => Attach(RoomRole.Client);
+
+        private void ResetDisconnectedClient()
+        {
+            if (!disposed && role == RoomRole.Client && Phase == UARoomPhase.NotConnected)
+            {
+                coordinator.ConnectionStatusChanged -= HandleCoordinatorStatus;
+                coordinator.Dispose();
+                coordinator = null;
+                role = RoomRole.None;
+            }
+        }
 
         private bool Attach(RoomRole attachedRole)
         {
@@ -666,6 +680,8 @@ namespace FYP.UA.Networking
                 SetPhase(UARoomPhase.WaitingForPlayer);
                 SetStatus("Host connected — waiting for opponent", true);
             }
+            else
+                SetPhase(UARoomPhase.Connecting);
             coordinator = new UANetworkCoordinator(transport, null,
                 reconnectServiceFactory());
             coordinator.ConnectionStatusChanged += HandleCoordinatorStatus;

@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Failed(Child)" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.9860346">
+  <test-suite type="TestSuite" id="1413" name="UnityProject" fullname="UnityProject" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.986035" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1405" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/tmp/event-outline-check/UnityProject/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.966481" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33992" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1406" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.961221" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1407" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.956706" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1408" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.952577" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="1409" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="376" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.948312" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1001" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="371" result="Failed" site="Child" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.939882" total="17" passed="16" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1051" name="ActionableOutlinesAreFullyReplacedAndClearedAtBoundaries" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ActionableOutlinesAreFullyReplacedAndClearedAtBoundaries" methodname="ActionableOutlinesAreFullyReplacedAndClearedAtBoundaries" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="27909748" result="Passed" start-time="2026-11-06 13:45:03Z" end-time="2026-11-06 13:45:05Z" duration="1.130296" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Revision 6: step None -> None, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1052" name="ActionableOutlinesDoNotReplaceAttackSelectionOutline" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ActionableOutlinesDoNotReplaceAttackSelectionOutline" methodname="ActionableOutlinesDoNotReplaceAttackSelectionOutline" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="180442718" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.027197" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1056" name="CompletedMainSnapshotClearsActionableOutlines" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CompletedMainSnapshotClearsActionableOutlines" methodname="CompletedMainSnapshotClearsActionableOutlines" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1517500884" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.021035" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1332" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.402486" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <output><![CDATA[No graphic device is available to initialize the view.
+No graphic device is available to show the window.
+No graphic device is available to initialize the view.
+]]></output>
+                  <test-case id="1329" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(True,False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(True,False)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="313338463" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.042198" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1330" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,False)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="87164633" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.020697" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1331" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,True)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,True)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="817746366" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.017129" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                  </test-case>
+                </test-suite>
+                <test-case id="1053" name="InputEnabledRefreshPreservesMainActionableOutlines" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.InputEnabledRefreshPreservesMainActionableOutlines" methodname="InputEnabledRefreshPreservesMainActionableOutlines" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1261690719" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.015798" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1057" name="LocalEventCardWithoutAvailabilityIdHasNoActionableOutline" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.LocalEventCardWithoutAvailabilityIdHasNoActionableOutline" methodname="LocalEventCardWithoutAvailabilityIdHasNoActionableOutline" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="405539814" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.009135" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1055" name="MainActionOutlinesClearWhenPendingEffectSessionAppears" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.MainActionOutlinesClearWhenPendingEffectSessionAppears" methodname="MainActionOutlinesClearWhenPendingEffectSessionAppears" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1640825691" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.033398" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1054" name="MainActionOutlinesClearWhenPhaseChanges" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.MainActionOutlinesClearWhenPhaseChanges" methodname="MainActionOutlinesClearWhenPhaseChanges" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="699529716" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.010655" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1049" name="MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally" methodname="MainSnapshotShowsBlueHandAndGoldMainOutlinesOnlyLocally" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1363939270" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.016008" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1059" name="NewMatchResetClearsActionableOutline" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NewMatchResetClearsActionableOutline" methodname="NewMatchResetClearsActionableOutline" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="395057591" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.015447" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1333" name="RaidBodyAndFaceDownAttachmentsFullyOverlapTopCardForBothViews" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidBodyAndFaceDownAttachmentsFullyOverlapTopCardForBothViews" methodname="RaidBodyAndFaceDownAttachmentsFullyOverlapTopCardForBothViews" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="907032217" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.024245" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1328" name="RealPrefabNamesAndLayerCardsAreReconciled" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RealPrefabNamesAndLayerCardsAreReconciled" methodname="RealPrefabNamesAndLayerCardsAreReconciled" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="155977867" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.019755" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1058" name="RemovedVisualClearsItsActionableOutline" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RemovedVisualClearsItsActionableOutline" methodname="RemovedVisualClearsItsActionableOutline" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1777355750" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.017768" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1249" name="ReservationOutlinesUseOpaqueBackTokensForEitherSeat" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReservationOutlinesUseOpaqueBackTokensForEitherSeat" methodname="ReservationOutlinesUseOpaqueBackTokensForEitherSeat" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2038837415" result="Failed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.006430" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  The production Battle Zone card prefab must be loadable.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.UseProductionBattleCardPrefab (UABattlePresenter presenter) [0x0000b] in C:\Users\Inori\Unity\FYP\tmp\event-outline-check\UnityProject\Assets\Tests\UABattlePresenterTests.cs:11079
+at FYP.UA.Networking.Tests.UABattlePresenterTests.ReservationOutlinesUseOpaqueBackTokensForEitherSeat () [0x00007] in C:\Users\Inori\Unity\FYP\tmp\event-outline-check\UnityProject\Assets\Tests\UABattlePresenterTests.cs:7650
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1050" name="UsableEventShowsGreenOutlineAndClearsWhenNoLongerAvailable" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.UsableEventShowsGreenOutlineAndClearsWhenNoLongerAvailable" methodname="UsableEventShowsGreenOutlineAndClearsWhenNoLongerAvailable" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="45053409" result="Passed" start-time="2026-11-06 13:45:05Z" end-time="2026-11-06 13:45:05Z" duration="0.023558" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/UnityProject\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

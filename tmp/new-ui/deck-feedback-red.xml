@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="13" result="Failed(Child)" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.449559">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1258" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.449559" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1288" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="248" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.399329" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30548" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1289" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="248" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.392962" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1290" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="248" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.388051" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1293" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="245" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.382200" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1067" name="UADeckBuilderFeedbackTests" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="13" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.372303" total="13" passed="1" failed="12" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1073" name="BlankSaveNameHasVisibleFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.BlankSaveNameHasVisibleFeedback" methodname="BlankSaveNameHasVisibleFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1773775741" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.099207" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.BlankSaveNameHasVisibleFeedback () [0x00020] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:89
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1080" name="DeleteFileFailureKeepsWorkingDeckAndShowsReason" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeleteFileFailureKeepsWorkingDeckAndShowsReason" methodname="DeleteFileFailureKeepsWorkingDeckAndShowsReason" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1735688867" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.031607" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeleteFileFailureKeepsWorkingDeckAndShowsReason () [0x00074] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:141
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[读档] 自动加载失败: Deck could not be loaded: Value cannot be null.
+Parameter name: collection
+]]></output>
+              </test-case>
+              <test-case id="1075" name="FailedDropdownLoadPreservesWorkingNameAndDirtyState" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedDropdownLoadPreservesWorkingNameAndDirtyState" methodname="FailedDropdownLoadPreservesWorkingNameAndDirtyState" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="156420283" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.036058" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedDropdownLoadPreservesWorkingNameAndDirtyState () [0x000a1] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:111
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[读档] 卡组 Working 读取成功，共 0 张
+[读档] 自动加载最新卡组: Working
+读取失败：Deck was not found: Missing
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1079" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.068116" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1076" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="306374827" result="Passed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.022533" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1077" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1538248473" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.024008" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck (System.String json) [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:125
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[读档] 卡组 Broken 读取成功，共 0 张
+]]></output>
+                </test-case>
+                <test-case id="1078" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="708137291" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.011384" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck (System.String json) [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:125
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[读档] 卡组 Broken 读取成功，共 1 张
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1082" name="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" methodname="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1173206158" result="Failed" label="Error" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:18Z" duration="0.009559" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[System.Reflection.TargetInvocationException : Exception has been thrown by the target of an invocation.
+  ----> System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index]]></message>
+                  <stack-trace><![CDATA[  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x00083] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.Reflection.MethodBase.Invoke (System.Object obj, System.Object[] parameters) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.Invoke (System.String name) [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:195 
+  at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:163 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 
+--ArgumentOutOfRangeException
+  at System.Collections.Generic.List`1[T].get_Item (System.Int32 index) [0x00009] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at UADeckBuilderUI.OnDeleteDeck () [0x0001d] in C:\Users\Inori\Unity\FYP\Assets\Script\CardTemplate&Database\UA\UADeckBuilderUI.cs:536 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1072" name="RejectedAddExplainsReasonAndPreservesDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.055101" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1068" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1673606316" result="Failed" start-time="2026-11-06 11:40:18Z" end-time="2026-11-06 11:40:19Z" duration="0.014296" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck (System.String reason, System.String expected) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:80
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[无法加入卡牌，已达上限或不符合规则
+]]></output>
+                </test-case>
+                <test-case id="1069" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1289987131" result="Failed" start-time="2026-11-06 11:40:19Z" end-time="2026-11-06 11:40:19Z" duration="0.016674" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck (System.String reason, System.String expected) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:80
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[无法加入卡牌，已达上限或不符合规则
+]]></output>
+                </test-case>
+                <test-case id="1070" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="262335427" result="Failed" start-time="2026-11-06 11:40:19Z" end-time="2026-11-06 11:40:19Z" duration="0.011385" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck (System.String reason, System.String expected) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:80
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[卡组已锁定系列【EVA】
+无法加入【SAO】的卡牌！
+]]></output>
+                </test-case>
+                <test-case id="1071" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="937770231" result="Failed" start-time="2026-11-06 11:40:19Z" end-time="2026-11-06 11:40:19Z" duration="0.008197" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck (System.String reason, System.String expected) [0x000e3] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:80
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-case id="1081" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1224840521" result="Failed" start-time="2026-11-06 11:40:19Z" end-time="2026-11-06 11:40:19Z" duration="0.011698" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization () [0x00048] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:155
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1074" name="UnchangedSaveHasInformationalFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnchangedSaveHasInformationalFeedback" methodname="UnchangedSaveHasInformationalFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1827005883" result="Failed" start-time="2026-11-06 11:40:19Z" end-time="2026-11-06 11:40:19Z" duration="0.014158" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:190
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnchangedSaveHasInformationalFeedback () [0x0002b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:98
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[[存档] 卡组未变更，无需保存
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

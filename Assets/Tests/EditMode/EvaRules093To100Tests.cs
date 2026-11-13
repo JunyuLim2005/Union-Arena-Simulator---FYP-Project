@@ -172,6 +172,8 @@ namespace FYP.UA.MatchCore.Tests
                     order.CandidateTokens.Reverse())).Accepted, Is.True);
             Assert.That(player.Hand, Has.Count.EqualTo(0));
             Assert.That(player.Deck, Has.Count.EqualTo(5));
+            Assert.That(state.PublicCardReveals, Is.Empty,
+                "Declining the optional search must not reveal any looked card.");
         }
 
         [Test]
@@ -196,6 +198,13 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo(EffectChoiceKind.OrderCards));
             Assert.That(state.PendingEffectSession.CandidateTokens,
                 Has.Count.EqualTo(5));
+            EffectSessionState order = state.PendingEffectSession;
+            Assert.That(Process(state, 0, "093-zero-complete",
+                new OrderCardsCommand(order.Id, order.CandidateTokens)).Accepted,
+                Is.True);
+            Assert.That(state.PublicCardReveals, Is.Empty);
+            Assert.That(PlayerSnapshotBuilder.Build(state, new PlayerId(1))
+                .RevealedIdentities, Is.Empty);
         }
 
         [Test]

@@ -1,0 +1,97 @@
+ M "Assets/Resources/UA-UI/BarlowCondensed-Bold SDF.asset"
+ M Assets/Script/CardTemplate&Database/Base/BaseDeckManager.cs
+ M Assets/Script/CardTemplate&Database/Base/UADeckFileStore.cs
+ M Assets/Script/CardTemplate&Database/UA/UADeckBuilderUI.cs
+ M Assets/Script/CardTemplate&Database/UA/UADeckManager.cs
+ M Assets/Script/Editor/Tests/UAApplicationStyleBuilderTests.cs
+ M Assets/Script/Editor/Tests/UANetworkBuildVerifierTests.cs
+ M Assets/Script/Editor/UAApplicationStyleBuilder.cs
+ M Assets/Script/Editor/UANetworkBuildVerifier.cs
+ M Assets/Script/Network/Domain/Commands/MatchCommand.cs
+ M Assets/Script/Network/Domain/Effects/EvaRules069To085.cs
+ M Assets/Script/Network/Domain/Engine/MatchCommandProcessor.cs
+ M Assets/Script/Network/Domain/Engine/MatchSetupEngine.cs
+ M Assets/Script/Network/Domain/Engine/UAMainActionAvailability.cs
+ M Assets/Script/Network/Domain/Engine/UAPhaseEngine.cs
+ M Assets/Script/Network/Domain/Engine/UATriggerEngine.cs
+ M Assets/Script/Network/Domain/Model/MatchState.cs
+ M Assets/Script/Network/Domain/Snapshots/PlayerSnapshot.cs
+ M Assets/Script/Network/Domain/Snapshots/PlayerSnapshotBuilder.cs
+ M Assets/Script/Network/Domain/Snapshots/SnapshotPrivacyScanner.cs
+ M Assets/Script/Network/Presentation/UAActionableCardOutline.cs
+ M Assets/Script/Network/Presentation/UABattleHud.cs
+ M Assets/Script/Network/Presentation/UABattlePresenter.cs
+ M Assets/Script/Network/Presentation/UAInputCommandAdapter.cs
+ M Assets/Script/Network/Presentation/UANetworkBattleBinding.cs
+ M Assets/Script/Network/Transport/NetworkDtoMapper.cs
+ M Assets/Script/Network/Transport/NetworkDtos.cs
+ M Assets/Script/Network/Transport/UANetworkRoomSession.cs
+ M Assets/Tests/EditMode/EvaRules069To085Tests.cs
+ M Assets/Tests/EditMode/MainActionAvailabilityTests.cs
+ M Assets/Tests/PlayMode/NetworkDtoRoundTripTests.cs
+ M Assets/Tests/PlayMode/UABattlePresenterTests.cs
+ M Assets/Tests/PlayMode/UANetworkCoordinatorTests.cs
+ M FYP.slnx
+ M TestResults-PlayMode.xml
+?? Assets/Script/Editor/Tests/UADeckBuilderFeedbackTests.cs
+?? Assets/Script/Editor/Tests/UADeckBuilderFeedbackTests.cs.meta
+?? Assets/Script/Network/Domain/Commands/OpeningDuelCommands.cs
+?? Assets/Script/Network/Domain/Commands/OpeningDuelCommands.cs.meta
+?? Assets/Script/Network/Domain/Engine/OpeningDuelEngine.cs
+?? Assets/Script/Network/Domain/Engine/OpeningDuelEngine.cs.meta
+?? Assets/Script/Network/Domain/Model/OpeningDuelState.cs
+?? Assets/Script/Network/Domain/Model/OpeningDuelState.cs.meta
+?? Assets/Script/Network/Presentation/UACardDragPreview.cs
+?? Assets/Script/Network/Presentation/UACardDragPreview.cs.meta
+?? Assets/Script/Network/Presentation/UAOpeningDuelPanel.cs
+?? Assets/Script/Network/Presentation/UAOpeningDuelPanel.cs.meta
+?? Assets/Tests/EditMode/OpeningDuelTests.cs
+?? Assets/Tests/EditMode/OpeningDuelTests.cs.meta
+?? Assets/Tests/PlayMode/OpeningDuelIntegrationTests.cs
+?? Assets/Tests/PlayMode/OpeningDuelIntegrationTests.cs.meta
+?? Assets/Tests/PlayMode/UACardDragPreviewTests.cs
+?? Assets/Tests/PlayMode/UACardDragPreviewTests.cs.meta
+?? "Test Case Result/"
+?? docs/superpowers/plans/2026-11-06-battle-card-drag.md
+?? docs/superpowers/plans/2026-11-06-deck-builder-feedback.md
+?? docs/superpowers/plans/2026-11-06-rps-turn-order.md
+?? docs/superpowers/specs/2026-11-06-deck-builder-feedback-design.md
+?? tmp/active-trigger-check/
+?? tmp/event-outline-check/
+?? tmp/face-down-attachment-check/
+?? tmp/new-ui/card-drag-baseline/
+?? tmp/new-ui/card-drag-capture-source.cs
+?? tmp/new-ui/card-drag-coverage.xml
+?? tmp/new-ui/card-drag-events-red.xml
+?? tmp/new-ui/card-drag-final.xml
+?? tmp/new-ui/card-drag-green.xml
+?? tmp/new-ui/card-drag-loading-red.xml
+?? tmp/new-ui/card-drag-red.xml
+?? tmp/new-ui/card-drag-verified.xml
+?? tmp/new-ui/card-drag/
+?? tmp/new-ui/deck-feedback-baseline/
+?? tmp/new-ui/deck-feedback-capture-source.cs
+?? tmp/new-ui/deck-feedback-extra-red.xml
+?? tmp/new-ui/deck-feedback-folder-red.xml
+?? tmp/new-ui/deck-feedback-green.xml
+?? tmp/new-ui/deck-feedback-red.xml
+?? tmp/new-ui/deck-feedback-runtime.xml
+?? tmp/new-ui/deck-feedback-verified.xml
+?? tmp/new-ui/deck-feedback/
+?? tmp/new-ui/deck-validator-baseline/
+?? tmp/new-ui/deck-validator-green.xml
+?? tmp/new-ui/deck-validator-red.xml
+?? tmp/new-ui/deck-validator-runtime.xml
+?? tmp/new-ui/match-result/
+?? tmp/new-ui/opening-baseline/
+?? tmp/new-ui/opening-canvas-red.xml
+?? tmp/new-ui/opening-domain-green.xml
+?? tmp/new-ui/opening-domain.xml
+?? tmp/new-ui/opening-duel/
+?? tmp/new-ui/opening-final-editor.xml
+?? tmp/new-ui/opening-final-runtime.xml
+?? tmp/new-ui/opening-network-ui.xml
+?? tmp/new-ui/opening-red.xml
+?? tmp/new-ui/opening-review-red.xml
+?? tmp/new-ui/opening-wire-red.xml
+?? tmp/new-ui/result-preview-baseline/

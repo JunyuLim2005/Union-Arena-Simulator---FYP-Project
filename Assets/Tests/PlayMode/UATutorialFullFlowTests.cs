@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using FYP.CardContent;
 using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -28,12 +29,15 @@ namespace FYP.UA.Networking.Tests
         private bool sawSystemLock;
         private CardSpriteProvider triggerArtProvider;
         private readonly List<UnityEngine.Object> triggerArtObjects = new();
+        private string previousProgressPrefix;
         private static readonly string[] Titles = { "Win the Battle", "Turn Phases", "AP and Energy",
             "Opponent Turn", "Movement", "Main and Attack", "Trigger", "Block and BP" };
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            previousProgressPrefix = UATutorialProgressStore.KeyPrefix;
+            UATutorialProgressStore.KeyPrefix = "FYP.Tests.Tutorial.FullFlow." + Guid.NewGuid().ToString("N") + ".";
             foreach (Component previous in UnityEngine.Object.FindObjectsByType(
                 Type.GetType("UATutorialBootstrapRuntimeOwner, Assembly-CSharp", true),
                 FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -41,6 +45,10 @@ namespace FYP.UA.Networking.Tests
             seenLessons.Clear();
             sawAnimationLock = sawSystemLock = false;
             yield return SceneManager.LoadSceneAsync("UA Tutorial Bootstrap", LoadSceneMode.Single);
+            yield return Await(() => UnityEngine.Object.FindFirstObjectByType<UATutorialLessonMenu>() != null, "lesson picker");
+            UATutorialLessonMenu menu = UnityEngine.Object.FindFirstObjectByType<UATutorialLessonMenu>();
+            menu.SelectLesson(UATutorialLesson.FullBasics);
+            menu.GetComponentsInChildren<Button>().Single(button => button.name == "Start Lesson").onClick.Invoke();
             yield return Await(() => SceneManager.GetActiveScene().name == "UA Battle Zone" &&
                 UnityEngine.Object.FindFirstObjectByType<UATutorialOverlayUI>() != null, "real Bootstrap to Battle");
             BindBattle();
@@ -60,6 +68,9 @@ namespace FYP.UA.Networking.Tests
             triggerArtProvider = null;
             foreach (UnityEngine.Object art in triggerArtObjects) UnityEngine.Object.DestroyImmediate(art);
             triggerArtObjects.Clear();
+            foreach (UATutorialLesson lesson in Enum.GetValues(typeof(UATutorialLesson)))
+                PlayerPrefs.DeleteKey(UATutorialProgressStore.KeyPrefix + (int)lesson);
+            UATutorialProgressStore.KeyPrefix = previousProgressPrefix;
         }
 
         [UnityTest]
@@ -188,7 +199,7 @@ namespace FYP.UA.Networking.Tests
                 "Summary control registers with the Canvas raycaster");
             AssertCoach();
             Assert.That(Label("title").text, Is.EqualTo("Tutorial Complete"));
-            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu" }));
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Play Again", "Return to Main Menu", "Lessons" }));
             Assert.That(Label("body").text.Split('\n'), Has.Length.EqualTo(8));
             Assert.That(Label("body").GetPreferredValues(Label("body").text,
                 Label("body").rectTransform.rect.width, float.PositiveInfinity).y,
@@ -228,7 +239,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));
             Assert.That(host.CurrentView.ShowRecovery, Is.True);
             Assert.That(input.InputEnabled, Is.False);
-            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Retry Step", "Restart Tutorial", "Exit to Main Menu" }));
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Retry Step", "Restart Tutorial", "Exit to Main Menu", "Lessons" }));
             yield return null;
             Click((Button)Field(overlay, "retry"));
             yield return Await(() => input.InputEnabled && !host.CurrentView.ShowRecovery, "Recovery Retry Step restores current snapshot");
@@ -239,8 +250,11 @@ namespace FYP.UA.Networking.Tests
             InjectRejectedCommand(new PlayerId(1), true);
             revision = host.LastSnapshot.Revision;
             Assert.That(host.CurrentView.Title, Is.EqualTo("Tutorial cannot continue."));
+            for (int lesson = 4; lesson <= 8; lesson++)
+                Assert.That(UATutorialProgressStore.IsComplete((UATutorialLesson)lesson), Is.False,
+                    "A fatal error must not complete a lesson whose objective was never reached.");
             Assert.That(Label("title").text, Is.EqualTo("Tutorial cannot continue."));
-            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Restart Tutorial", "Exit to Main Menu" }));
+            Assert.That(OverlayButtons(), Is.EquivalentTo(new[] { "Restart Tutorial", "Exit to Main Menu", "Lessons" }));
             Assert.That(input.InputEnabled, Is.False);
             yield return null;
             Assert.That(host.LastSnapshot.Revision, Is.EqualTo(revision));

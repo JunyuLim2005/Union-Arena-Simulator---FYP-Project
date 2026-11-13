@@ -30,12 +30,16 @@ namespace FYP.UA.Networking.Tests
             NetworkManager manager = gameObject.AddComponent<NetworkManager>();
             manager.NetworkConfig = new NetworkConfig();
             var starter = new FakeNetworkStarter();
+            var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager, unityTransport,
-                starter, new RecordingNamedMessageChannel());
+                starter, channel);
             bool requested = false;
             service.SetExternalReconnectHandler(() => requested = true);
             using var coordinator = new UANetworkCoordinator(service, null);
             Assert.That(coordinator.StartClient("127.0.0.1", 7777), Is.True);
+            channel.Deliver("fyp.ua.reconnect.v1", 0,
+                UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
+                    new string('a', 32))));
             typeof(UALanConnectionService).GetMethod("OnClientDisconnected",
                 BindingFlags.Instance | BindingFlags.NonPublic).Invoke(service,
                     new object[] { 0UL });
@@ -148,6 +152,38 @@ namespace FYP.UA.Networking.Tests
             Assert.That(state.Revision, Is.EqualTo(1));
             coordinator.Dispose();
             Assert.That(coordinator.InitializeHostState(CreateState()), Is.False);
+        }
+
+        [Test]
+        public void OpeningDuelAuthenticatesBothSeatsAndPublishesPrivateChoices()
+        {
+            MatchState state = OpeningDuelIntegrationTests.CreateState();
+            var transport = new FakeLanTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            coordinator.StartHost(7777);
+            transport.Connect(1);
+            transport.ReceiveCommand(1, Command(state, "client-choice", new SubmitRpsChoiceCommand(1, RpsChoice.Paper)));
+            Assert.That(state.Revision, Is.EqualTo(1));
+            var hostDelivery = transport.Snapshots.Last(item => item.ClientId == 0);
+            Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(hostDelivery.Payload, out var hostView, out _), Is.True);
+            Assert.That(hostView.OpeningDuel.OwnChoice, Is.Null);
+            Assert.That(hostView.OpeningDuel.OpponentLocked, Is.True);
+            Assert.That(hostView.OpeningDuel.RevealedOne, Is.Null);
+            transport.ReceiveCommand(0, NetworkDtoMapper.SerializeCommand(new MatchCommandEnvelope(
+                state.MatchId, "host-choice", 0, new SubmitRpsChoiceCommand(1, RpsChoice.Rock))));
+            Assert.That(state.OpeningDuel.Winner, Is.EqualTo(new PlayerId(1)));
+            transport.ReceiveCommand(0, Command(state, "loser-tries-order", new ChooseTurnOrderCommand(true)));
+            Assert.That(state.Player(0).Hand, Is.Empty);
+            transport.ReceiveCommand(1, Command(state, "winner-order", new ChooseTurnOrderCommand(true)));
+            Assert.That(state.FirstPlayer.Value, Is.EqualTo(1));
+            Assert.That(state.Player(1).Hand, Has.Count.EqualTo(7));
+            foreach (var sent in transport.Snapshots.TakeLast(2))
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(sent.Payload, out var snapshot, out _), Is.True);
+                Assert.That(snapshot.FirstPlayer.Value, Is.EqualTo(1));
+                Assert.That(snapshot.PendingDecision.Player.Value, Is.EqualTo(1));
+                Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state, new PlayerId((int)sent.ClientId)), Is.Empty);
+            }
         }
 
         [TearDown]
@@ -713,8 +749,9 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
-        public void ProductionServiceRestartFailureEndsClientSafely()
+        public void ProductionServiceRestartFailureCanRetryWithinGrace()
         {
+            var clock = new FakeReconnectClock();
             var gameObject = NewObject("failed-client-restart");
             UnityTransport unityTransport =
                 gameObject.AddComponent<UnityTransport>();
@@ -724,7 +761,8 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
                 unityTransport, starter, channel);
-            using var coordinator = new UANetworkCoordinator(service, null);
+            using var coordinator = new UANetworkCoordinator(service, null,
+                new UAReconnectService(clock));
             Assert.That(coordinator.StartClient("127.0.0.1", 8123), Is.True);
             channel.Deliver("fyp.ua.reconnect.v1", 0,
                 UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
@@ -733,15 +771,25 @@ namespace FYP.UA.Networking.Tests
 
             RaiseConnection(service, false, 0);
 
-            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
             Assert.That(coordinator.IsMatchPaused, Is.True);
-            Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host disconnected").And.Contain("match ended"));
+            clock.UtcNow += TimeSpan.FromSeconds(1);
+            coordinator.Tick();
+            Assert.That(starter.StartClientCalls, Is.EqualTo(3),
+                "A failed NGO start must retain enough client state for the next attempt.");
+            RaiseConnection(service, true, 0);
+            MatchState state = CreateState();
+            channel.Deliver("fyp.ua.reconnect.v1", 0,
+                UAReconnectMessageCodec.Serialize(UAReconnectMessage.Recovery(
+                    NetworkDtoMapper.SerializeSnapshot(PlayerSnapshotBuilder.Build(
+                        state, new PlayerId(1)), new PlayerId(1), Array.Empty<MatchEvent>()))));
+            Assert.That(coordinator.IsMatchPaused, Is.False);
         }
 
         [Test]
-        public void ReopenedClientConnectionFailureEndsInsteadOfRestartLoop()
+        public void ReopenedClientConnectionFailureKeepsOriginalGraceDeadline()
         {
+            var clock = new FakeReconnectClock();
             var gameObject = NewObject("reopened-client-failure");
             UnityTransport unityTransport =
                 gameObject.AddComponent<UnityTransport>();
@@ -750,7 +798,8 @@ namespace FYP.UA.Networking.Tests
             var channel = new RecordingNamedMessageChannel();
             using var service = new UALanConnectionService(manager,
                 unityTransport, new FakeNetworkStarter(), channel);
-            using var coordinator = new UANetworkCoordinator(service, null);
+            using var coordinator = new UANetworkCoordinator(service, null,
+                new UAReconnectService(clock));
             coordinator.StartClient("127.0.0.1", 8123);
             channel.Deliver("fyp.ua.reconnect.v1", 0,
                 UAReconnectMessageCodec.Serialize(UAReconnectMessage.Grant(
@@ -759,9 +808,34 @@ namespace FYP.UA.Networking.Tests
 
             RaiseConnection(service, false, 0);
 
+            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
+            clock.UtcNow += TimeSpan.FromSeconds(31);
+            coordinator.Tick();
             Assert.That(coordinator.IsMatchEndedSafely, Is.True);
             Assert.That(coordinator.ConnectionStatus,
                 Does.Contain("Host disconnected").And.Contain("match ended"));
+        }
+
+        [UnityTest]
+        public IEnumerator StoppedNetworkManagerStillCompletesRestartShutdown()
+        {
+            var gameObject = NewObject("already-stopped-ngo");
+            gameObject.AddComponent<UnityTransport>();
+            NetworkManager manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig();
+            using var service = new UALanConnectionService(manager);
+            var starter = (IUAClientRestartStarter)typeof(UALanConnectionService)
+                .GetField("starter", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(service);
+            bool stopped = false;
+            starter.ClientStopped += () => stopped = true;
+            Assert.That(manager.IsClient || manager.IsServer, Is.False);
+
+            starter.Shutdown();
+            yield return null;
+
+            Assert.That(stopped, Is.True,
+                "Shutdown on an inactive NGO manager must still release the pending restart.");
         }
 
         [UnityTest]
@@ -1120,6 +1194,11 @@ namespace FYP.UA.Networking.Tests
                 if (database != null)
                     templates[definitionId] = original;
             });
+        }
+
+        internal sealed class FakeReconnectClock : IUAReconnectClock
+        {
+            public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UtcNow;
         }
 
         internal sealed class FakeNetworkStarter : IUANetworkStarter,

@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="31" result="Failed(Child)" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 01:32:32Z" end-time="2026-11-06 01:32:33Z" duration="0.610876">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1228" result="Failed" site="Child" start-time="2026-11-06 01:32:32Z" end-time="2026-11-06 01:32:33Z" duration="0.610876" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2435" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="635" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.551380" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="5164" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2436" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="635" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.533260" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2437" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="635" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.518413" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2440" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="574" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.489489" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2441" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="574" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.470064" total="31" passed="16" failed="15" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2104" name="MatchSetupTests" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.188283" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2107" name="InstanceIdsAreAssignedBeforeShuffleAndRemainUnique" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.InstanceIdsAreAssignedBeforeShuffleAndRemainUnique" methodname="InstanceIdsAreAssignedBeforeShuffleAndRemainUnique" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1056815193" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.065272" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2109" name="RedrawDrawsReplacementBeforeReturningRejectedHand" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RedrawDrawsReplacementBeforeReturningRejectedHand" methodname="RedrawDrawsReplacementBeforeReturningRejectedHand" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="383512031" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.014678" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2110" name="RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand" methodname="RedrawOfOnePlayerNeverMutatesTheOtherPlayersHand" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="18653652" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.022179" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2108" name="RedrawReturnsTheWholeHandAndKeepsStableInstanceIds" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RedrawReturnsTheWholeHandAndKeepsStableInstanceIds" methodname="RedrawReturnsTheWholeHandAndKeepsStableInstanceIds" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="130066166" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.004960" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2106" name="RepeatedSeedProducesIdenticalShuffledInstanceOrder" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RepeatedSeedProducesIdenticalShuffledInstanceOrder" methodname="RepeatedSeedProducesIdenticalShuffledInstanceOrder" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1216140216" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.006439" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2119" name="RequiredApUsesTheOfficialPlayerCurve" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.020350" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2111" name="RequiredApUsesTheOfficialPlayerCurve(0,1,1)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(0,1,1)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1654536329" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.001812" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2112" name="RequiredApUsesTheOfficialPlayerCurve(0,2,2)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(0,2,2)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1191072527" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000275" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2113" name="RequiredApUsesTheOfficialPlayerCurve(0,3,3)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(0,3,3)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1776949927" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000202" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2114" name="RequiredApUsesTheOfficialPlayerCurve(0,4,3)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(0,4,3)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="445476739" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000133" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2115" name="RequiredApUsesTheOfficialPlayerCurve(1,1,2)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(1,1,2)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1469819804" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000817" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2116" name="RequiredApUsesTheOfficialPlayerCurve(1,2,2)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(1,2,2)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="965658298" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000492" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2117" name="RequiredApUsesTheOfficialPlayerCurve(1,3,3)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(1,3,3)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1088524730" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000262" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2118" name="RequiredApUsesTheOfficialPlayerCurve(1,4,3)" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.RequiredApUsesTheOfficialPlayerCurve(1,4,3)" methodname="RequiredApUsesTheOfficialPlayerCurve" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="929914930" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.000155" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2105" name="SetupDealsLifeOnlyAfterOrderedMulligans" fullname="FYP.UA.MatchCore.Tests.MatchSetupTests.SetupDealsLifeOnlyAfterOrderedMulligans" methodname="SetupDealsLifeOnlyAfterOrderedMulligans" classname="FYP.UA.MatchCore.Tests.MatchSetupTests" runstate="Runnable" seed="1942592923" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.007731" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2120" name="OpeningDuelTests" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" testcasecount="17" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.146145" total="17" passed="2" failed="15" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="2131" name="BothSimultaneousChoicesResolveCorrectly" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" testcasecount="9" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.080242" total="9" passed="0" failed="9" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2122" name="BothSimultaneousChoicesResolveCorrectly(0,0,-1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(0,0,-1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="656109964" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.052181" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2123" name="BothSimultaneousChoicesResolveCorrectly(0,1,1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(0,1,1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1908433874" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002052" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2124" name="BothSimultaneousChoicesResolveCorrectly(0,2,0)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(0,2,0)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1352375640" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002434" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2125" name="BothSimultaneousChoicesResolveCorrectly(1,0,0)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(1,0,0)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1221348062" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002138" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2126" name="BothSimultaneousChoicesResolveCorrectly(1,1,-1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(1,1,-1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1521292137" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.001858" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2127" name="BothSimultaneousChoicesResolveCorrectly(1,2,1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(1,2,1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1269974108" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002444" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2128" name="BothSimultaneousChoicesResolveCorrectly(2,0,1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(2,0,1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1189305319" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002832" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2129" name="BothSimultaneousChoicesResolveCorrectly(2,1,0)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(2,1,0)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="506290995" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002600" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2130" name="BothSimultaneousChoicesResolveCorrectly(2,2,-1)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly(2,2,-1)" methodname="BothSimultaneousChoicesResolveCorrectly" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="334560657" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.002734" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.BothSimultaneousChoicesResolveCorrectly (System.Int32 zero, System.Int32 one, System.Int32 winner) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:30
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="2133" name="DuplicateChoiceOldRoundAndGameplayAreRejectedWithoutMutation" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.DuplicateChoiceOldRoundAndGameplayAreRejectedWithoutMutation" methodname="DuplicateChoiceOldRoundAndGameplayAreRejectedWithoutMutation" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="2016918346" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.013417" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 2
+  But was:  0
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.DuplicateChoiceOldRoundAndGameplayAreRejectedWithoutMutation () [0x000ef] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:71
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="2139" name="FixedOpeningRemainsAvailableForTutorial" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.FixedOpeningRemainsAvailableForTutorial" methodname="FixedOpeningRemainsAvailableForTutorial" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="868885539" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.001588" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2121" name="NetworkOpeningDoesNotDealHandsOrStartMulligan" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.NetworkOpeningDoesNotDealHandsOrStartMulligan" methodname="NetworkOpeningDoesNotDealHandsOrStartMulligan" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1073401139" result="Passed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.003185" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2132" name="OpponentSnapshotNeverIncludesUnrevealedChoice" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.OpponentSnapshotNeverIncludesUnrevealedChoice" methodname="OpponentSnapshotNeverIncludesUnrevealedChoice" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="226809224" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.021841" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.OpponentSnapshotNeverIncludesUnrevealedChoice () [0x0003e] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:54
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2138" name="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.020555" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2134" name="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(0,True)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(0,True)" methodname="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="983947474" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.005649" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer (System.Int32 winner, System.Boolean goFirst) [0x0005f] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:82
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2135" name="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(0,False)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(0,False)" methodname="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="2011700166" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.003160" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer (System.Int32 winner, System.Boolean goFirst) [0x0005f] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:82
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2136" name="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(1,True)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(1,True)" methodname="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="732214265" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.003085" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer (System.Int32 winner, System.Boolean goFirst) [0x0005f] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:82
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2137" name="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(1,False)" fullname="FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer(1,False)" methodname="WinnerAloneSelectsOrderAndRulesFollowFirstPlayer" classname="FYP.UA.MatchCore.Tests.OpeningDuelTests" runstate="Runnable" seed="1203498912" result="Failed" start-time="2026-11-06 01:32:33Z" end-time="2026-11-06 01:32:33Z" duration="0.004432" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.OpeningDuelTests.WinnerAloneSelectsOrderAndRulesFollowFirstPlayer (System.Int32 winner, System.Boolean goFirst) [0x0005f] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\OpeningDuelTests.cs:82
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

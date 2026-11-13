@@ -1,0 +1,255 @@
+{
+  "run_id": "20261106T142626Z",
+  "unique_automated_instances": 120,
+  "passed": 120,
+  "failed": 0,
+  "skipped": 0,
+  "per_card_files": [
+    {
+      "Card ID": "UA44BT/EVA-1-069C",
+      "Automated Instances": 2,
+      "Pass": 2,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-069C.md",
+      "XML File": "UA44BT_EVA-1-069C.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-084C",
+      "Automated Instances": 3,
+      "Pass": 3,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-084C.md",
+      "XML File": "UA44BT_EVA-1-084C.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-074U",
+      "Automated Instances": 5,
+      "Pass": 5,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-074U.md",
+      "XML File": "UA44BT_EVA-1-074U.xml"
+    },
+    {
+      "Card ID": "UAPR/EVA-1-070U",
+      "Automated Instances": 9,
+      "Pass": 9,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UAPR_EVA-1-070U.md",
+      "XML File": "UAPR_EVA-1-070U.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-071R",
+      "Automated Instances": 4,
+      "Pass": 4,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-071R.md",
+      "XML File": "UA44BT_EVA-1-071R.xml"
+    },
+    {
+      "Card ID": "UA44ST/EVA-1-102R",
+      "Automated Instances": 6,
+      "Pass": 6,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44ST_EVA-1-102R.md",
+      "XML File": "UA44ST_EVA-1-102R.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-085R",
+      "Automated Instances": 5,
+      "Pass": 5,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-085R.md",
+      "XML File": "UA44BT_EVA-1-085R.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-093C",
+      "Automated Instances": 15,
+      "Pass": 15,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-093C.md",
+      "XML File": "UA44BT_EVA-1-093C.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-075R",
+      "Automated Instances": 4,
+      "Pass": 4,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-075R.md",
+      "XML File": "UA44BT_EVA-1-075R.xml"
+    },
+    {
+      "Card ID": "UA44ST/EVA-1-105SR",
+      "Automated Instances": 18,
+      "Pass": 18,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44ST_EVA-1-105SR.md",
+      "XML File": "UA44ST_EVA-1-105SR.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-080SR★",
+      "Automated Instances": 8,
+      "Pass": 8,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-080SR_star.md",
+      "XML File": "UA44BT_EVA-1-080SR_star.xml"
+    },
+    {
+      "Card ID": "UAPR/EVA-1-079UR",
+      "Automated Instances": 17,
+      "Pass": 17,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UAPR_EVA-1-079UR.md",
+      "XML File": "UAPR_EVA-1-079UR.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-094C",
+      "Automated Instances": 7,
+      "Pass": 7,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-094C.md",
+      "XML File": "UA44BT_EVA-1-094C.xml"
+    },
+    {
+      "Card ID": "UA44BT/EVA-1-100U",
+      "Automated Instances": 4,
+      "Pass": 4,
+      "Fail": 0,
+      "Skipped": 0,
+      "Report File": "UA44BT_EVA-1-100U.md",
+      "XML File": "UA44BT_EVA-1-100U.xml"
+    }
+  ],
+  "shared_checks_not_assigned_to_one_card": 16,
+  "unique_checks_assigned_to_cards": 104,
+  "report_case_links": 61,
+  "report_cases_without_linked_evidence": [],
+  "report_cases_requiring_coverage_review": [
+    "UA_EFFECT_069_01",
+    "UA_EFFECT_069_02",
+    "UA_EFFECT_069_03",
+    "UA_EFFECT_069_04",
+    "UA_EFFECT_084_01",
+    "UA_EFFECT_084_02",
+    "UA_EFFECT_084_03",
+    "UA_EFFECT_074_01",
+    "UA_EFFECT_074_02",
+    "UA_EFFECT_074_03",
+    "UA_EFFECT_074_04",
+    "UA_EFFECT_070_01",
+    "UA_EFFECT_070_02",
+    "UA_EFFECT_071_01",
+    "UA_EFFECT_071_02",
+    "UA_EFFECT_071_03",
+    "UA_EFFECT_071_04",
+    "UA_EFFECT_102_01",
+    "UA_EFFECT_102_03",
+    "UA_EFFECT_085_01",
+    "UA_EFFECT_085_02",
+    "UA_EFFECT_085_03",
+    "UA_EFFECT_085_04",
+    "UA_EFFECT_093_01",
+    "UA_EFFECT_093_02",
+    "UA_EFFECT_093_04",
+    "UA_EFFECT_093_05",
+    "UA_EFFECT_075_01",
+    "UA_EFFECT_075_02",
+    "UA_EFFECT_075_03",
+    "UA_EFFECT_075_04",
+    "UA_EFFECT_075_05",
+    "UA_EFFECT_105_01",
+    "UA_EFFECT_105_03",
+    "UA_EFFECT_105_04",
+    "UA_EFFECT_105_05",
+    "UA_EFFECT_080_01",
+    "UA_EFFECT_080_02",
+    "UA_EFFECT_080_03",
+    "UA_EFFECT_080_04",
+    "UA_EFFECT_080_05",
+    "UA_EFFECT_079_01",
+    "UA_EFFECT_079_02",
+    "UA_EFFECT_079_03",
+    "UA_EFFECT_079_04",
+    "UA_EFFECT_079_05",
+    "UA_EFFECT_079_06",
+    "UA_EFFECT_094_01",
+    "UA_EFFECT_094_02",
+    "UA_EFFECT_094_03",
+    "UA_EFFECT_094_04",
+    "UA_EFFECT_100_01",
+    "UA_EFFECT_100_02",
+    "UA_EFFECT_100_03"
+  ],
+  "source_files_unchanged": true,
+  "full_xml_sha256": "7fbb04e159ddc7f26c7ffe5e980615696d5424f06a5ed40b5ac5e84493898d59",
+  "dedicated_report_case_results": {
+    "UA_EFFECT_070_03": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "methods": [
+        "Eva070ReportCase03ShortDeckAndPrivateInspection"
+      ]
+    },
+    "UA_EFFECT_070_04": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "methods": [
+        "Eva070ReportCase04DrawTriggerDrawsOneWithoutOnPlay"
+      ]
+    },
+    "UA_EFFECT_079_07": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "methods": [
+        "Eva079ReportCase07RaidTriggerBranchesAndEligibility"
+      ]
+    },
+    "UA_EFFECT_093_03": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "methods": [
+        "Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount"
+      ]
+    },
+    "UA_EFFECT_102_02": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "methods": [
+        "Eva102ReportCase02ShortDeckPreservesEveryCard"
+      ]
+    },
+    "UA_EFFECT_105_02": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "methods": [
+        "Eva105ReportCase02InvalidRaidRejectsWithoutStateChanges"
+      ]
+    },
+    "UA_EFFECT_105_06": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "methods": [
+        "Eva105ReportCase06RaidTriggerBranchesAndEligibility"
+      ]
+    }
+  }
+}

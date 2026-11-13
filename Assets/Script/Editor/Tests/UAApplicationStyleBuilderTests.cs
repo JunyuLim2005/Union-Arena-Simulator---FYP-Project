@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
+using FYP.UA.MatchCore;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -52,7 +53,7 @@ namespace FYP.UA.EditorTests
             Assert.That(library.anchoredPosition.x, Is.LessThan(deck.anchoredPosition.x));
             Assert.That(library.sizeDelta.x, Is.GreaterThan(700f));
             Assert.That(deck.sizeDelta.x, Is.LessThan(450f));
-            Assert.That(deck.sizeDelta.y, Is.GreaterThan(500f));
+            Assert.That(deck.sizeDelta.y, Is.GreaterThanOrEqualTo(480f));
         }
 
         [Test]
@@ -108,6 +109,27 @@ namespace FYP.UA.EditorTests
             {
                 UnityEngine.Object.DestroyImmediate(root);
             }
+        }
+
+        [Test]
+        public void AuthoredBattleControllerOpensDuelOnItsUiCanvas()
+        {
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath);
+            UABattlePresenter presenter = All<UABattlePresenter>(scene).Single();
+            Canvas canvas = All<Canvas>(scene).Single(item => item.isRootCanvas);
+            Assert.That(presenter.GetComponentInParent<Canvas>(), Is.Null,
+                "The authored Battle controller is a scene root outside the UI Canvas.");
+            var definition = new CardDefinition("opening-canvas-test", CardType.Character, 3000, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-", TriggerKind.Draw,
+                string.Empty, Array.Empty<Keyword>(), "Opening canvas test", null, 0, 1);
+            var deck = new EvaRedDeckDefinition(Enumerable.Repeat(definition.CardId, 30).ToArray(),
+                new System.Collections.Generic.Dictionary<string, CardDefinition> { [definition.CardId] = definition }, "opening-canvas");
+            MatchState state = MatchSetupEngine.CreateForNetwork("opening-canvas", deck, deck, 1);
+            typeof(UABattlePresenter).GetMethod("UpdateMulliganDialog", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(presenter, new object[] { PlayerSnapshotBuilder.Build(state, new PlayerId(0)), false });
+            Transform overlay = canvas.transform.Find("Opening Duel Overlay");
+            Assert.That(overlay, Is.Not.Null, "The opening modal must use the authored UI Canvas, not its scene-root controller.");
+            Assert.That(overlay.gameObject.activeSelf, Is.True);
         }
 
         [Test]

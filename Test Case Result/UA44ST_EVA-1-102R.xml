@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-102" name="UA44ST/EVA-1-102R" result="Passed" total="6" testcasecount="6" passed="6" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.043198">
+  <properties>
+    <property name="CardId" value="UA44ST/EVA-1-102R" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44ST/EVA-1-102R" result="Passed">
+    <test-case id="1999" name="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44ST/EVA-1-102R&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44ST/EVA-1-102R&quot;)" methodname="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1656790134" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.011677" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2057" name="Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" methodname="Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="2021547404" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.005945" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2056" name="Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" methodname="Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="566854122" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.010309" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2311" name="Eva102ReportCase02ShortDeckPreservesEveryCard(0,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva102ReportCase02ShortDeckPreservesEveryCard(0,False)" methodname="Eva102ReportCase02ShortDeckPreservesEveryCard" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="2117451568" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.005230" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2312" name="Eva102ReportCase02ShortDeckPreservesEveryCard(1,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva102ReportCase02ShortDeckPreservesEveryCard(1,False)" methodname="Eva102ReportCase02ShortDeckPreservesEveryCard" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="1653763182" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.005126" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2313" name="Eva102ReportCase02ShortDeckPreservesEveryCard(1,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva102ReportCase02ShortDeckPreservesEveryCard(1,True)" methodname="Eva102ReportCase02ShortDeckPreservesEveryCard" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="2035637657" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004911" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

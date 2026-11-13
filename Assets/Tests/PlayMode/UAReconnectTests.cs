@@ -859,14 +859,132 @@ namespace FYP.UA.Networking.Tests
             Assert.That(transport.HostMigrationStarts, Is.Zero);
         }
 
-        [Test]
-        public void AutomaticReconnectRequestSendFailureEndsSafely()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DuplicateClientDisconnectDoesNotAbortPendingRecovery(bool recover)
         {
+            var clock = new FakeClock();
+            var transport = new ReconnectTransport();
+            using var client = new UANetworkCoordinator(transport, null,
+                new UAReconnectService(clock));
+            client.StartClient("127.0.0.1", 7777);
+            transport.ReceiveReconnect(0, UAReconnectMessage.Grant(new string('c', 32)));
+            transport.Disconnect(0);
+            clock.Advance(TimeSpan.FromSeconds(10));
+            transport.Disconnect(0);
+
+            Assert.That(client.IsMatchEndedSafely, Is.False,
+                "Shutdown/reconnect may emit another disconnect callback; recovery must remain active.");
+            Assert.That(client.IsMatchPaused, Is.True);
+            Assert.That(transport.ClientRestartRequests, Is.EqualTo(1));
+            if (recover)
+            {
+                transport.Connect(0);
+                Assert.That(transport.ReconnectToServer, Has.Count.EqualTo(1));
+                MatchState state = CreateState();
+                transport.ReceiveReconnect(0, UAReconnectMessage.Recovery(
+                    NetworkDtoMapper.SerializeSnapshot(PlayerSnapshotBuilder.Build(
+                        state, new PlayerId(1)), new PlayerId(1), Array.Empty<MatchEvent>())));
+                Assert.That(client.IsMatchPaused, Is.False);
+                Assert.That(client.IsMatchEndedSafely, Is.False);
+            }
+            else
+            {
+                clock.Advance(TimeSpan.FromSeconds(20) + TimeSpan.FromTicks(1));
+                client.Tick();
+                Assert.That(client.IsMatchEndedSafely, Is.True,
+                    "Repeated callbacks must not extend the original recovery deadline.");
+            }
+        }
+
+        [Test]
+        public void DisconnectBeforeRecoverySnapshotStartsAnotherBoundedAttempt()
+        {
+            var clock = new FakeClock();
+            var transport = new ReconnectTransport();
+            using var client = new UANetworkCoordinator(transport, null,
+                new UAReconnectService(clock));
+            client.StartClient("127.0.0.1", 7777);
+            transport.ReceiveReconnect(0, UAReconnectMessage.Grant(new string('c', 32)));
+            transport.Disconnect(0);
+            transport.Connect(0);
+            transport.Disconnect(0);
+            clock.Advance(TimeSpan.FromSeconds(1));
+
+            client.Tick();
+
+            Assert.That(transport.ClientRestartRequests, Is.EqualTo(2),
+                "A failed recovery connection must be retried instead of waiting idle until timeout.");
+            Assert.That(client.IsMatchEndedSafely, Is.False);
+            transport.Connect(0);
+            MatchState state = CreateState();
+            transport.ReceiveReconnect(0, UAReconnectMessage.Recovery(
+                NetworkDtoMapper.SerializeSnapshot(PlayerSnapshotBuilder.Build(
+                    state, new PlayerId(1)), new PlayerId(1), Array.Empty<MatchEvent>())));
+            Assert.That(client.IsMatchPaused, Is.False);
+        }
+
+        [Test]
+        public void InterruptedRecoveryRestoresOriginalSeatWithRotatedGrant()
+        {
+            var clock = new FakeClock();
+            MatchState state = CreateState();
+            var hostTransport = new ReconnectTransport();
+            var clientTransport = new ReconnectTransport();
+            using var host = new UANetworkCoordinator(hostTransport, state,
+                new UAReconnectService(clock));
+            using var client = new UANetworkCoordinator(clientTransport, null,
+                new UAReconnectService(clock));
+            host.StartHost(7777);
+            client.StartClient("127.0.0.1", 7777);
+            hostTransport.Connect(1);
+            clientTransport.ReceiveReconnect(0, hostTransport.ReconnectToClients.Single().Message);
+            hostTransport.Disconnect(1);
+            clientTransport.Disconnect(0);
+            long revision = state.Revision;
+
+            foreach (ulong connection in new ulong[] { 2, 3 })
+            {
+                hostTransport.Connect(connection);
+                clientTransport.Connect(0);
+                hostTransport.ReceiveReconnect(connection, clientTransport.ReconnectToServer.Last());
+                UAReconnectMessage accepted = hostTransport.ReconnectToClients.Single(item =>
+                    item.ClientId == connection && item.Message.Kind == UAReconnectMessageKind.Result).Message;
+                Assert.That(accepted.Accepted, Is.True);
+                clientTransport.ReceiveReconnect(0, accepted);
+                if (connection == 2)
+                {
+                    hostTransport.Disconnect(connection);
+                    clientTransport.Disconnect(0);
+                    clock.Advance(TimeSpan.FromSeconds(1));
+                    client.Tick();
+                    Assert.That(clientTransport.ClientRestartRequests, Is.EqualTo(2));
+                    continue;
+                }
+                clientTransport.ReceiveReconnect(0, hostTransport.ReconnectToClients.Single(item =>
+                    item.ClientId == connection && item.Message.Kind == UAReconnectMessageKind.Recovery).Message);
+            }
+
+            Assert.That(host.TryGetSeat(3, out PlayerId seat), Is.True);
+            Assert.That(seat, Is.EqualTo(new PlayerId(1)));
+            Assert.That(host.TryGetSeat(1, out _), Is.False);
+            Assert.That(host.TryGetSeat(2, out _), Is.False);
+            Assert.That(host.IsMatchPaused, Is.False);
+            Assert.That(client.IsMatchPaused, Is.False);
+            Assert.That(client.IsMatchEndedSafely, Is.False);
+            Assert.That(state.Revision, Is.EqualTo(revision));
+        }
+
+        [Test]
+        public void AutomaticReconnectRequestSendFailureRetriesWithinGrace()
+        {
+            var clock = new FakeClock();
             var transport = new ReconnectTransport
             {
                 ReconnectToServerSucceeds = false
             };
-            using var coordinator = new UANetworkCoordinator(transport, null);
+            using var coordinator = new UANetworkCoordinator(transport, null,
+                new UAReconnectService(clock));
             coordinator.StartClient("127.0.0.1", 7777);
             transport.ReceiveReconnect(0,
                 UAReconnectMessage.Grant(new string('c', 32)));
@@ -874,10 +992,15 @@ namespace FYP.UA.Networking.Tests
 
             transport.Connect(0);
 
-            Assert.That(coordinator.IsMatchEndedSafely, Is.True);
+            Assert.That(coordinator.IsMatchEndedSafely, Is.False);
             Assert.That(coordinator.IsMatchPaused, Is.True);
-            Assert.That(coordinator.ConnectionStatus,
-                Does.Contain("Host disconnected").And.Contain("match ended"));
+            transport.ReconnectToServerSucceeds = true;
+            clock.Advance(TimeSpan.FromSeconds(1));
+            coordinator.Tick();
+            Assert.That(transport.ClientRestartRequests, Is.EqualTo(2));
+            transport.Connect(0);
+            Assert.That(transport.ReconnectToServer.Last().Kind,
+                Is.EqualTo(UAReconnectMessageKind.Request));
         }
 
         [Test]

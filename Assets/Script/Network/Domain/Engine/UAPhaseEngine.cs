@@ -310,12 +310,12 @@ namespace FYP.UA.MatchCore
             ActivateCharactersAndFields(player);
             player.MaximumActionPoints = MatchSetupEngine.RequiredAp(
                 activePlayer,
-                player.TurnsStarted);
+                player.TurnsStarted, state.FirstPlayer);
             player.AvailableActionPoints = player.MaximumActionPoints;
             state.Phase = UAPhase.Draw;
 
             bool isFirstPlayerFirstTurn =
-                activePlayer.Value == 0 && player.TurnsStarted == 1;
+                activePlayer == state.FirstPlayer && player.TurnsStarted == 1;
             if (!isFirstPlayerFirstTurn)
             {
                 if (!MatchSetupEngine.DrawTop(player))

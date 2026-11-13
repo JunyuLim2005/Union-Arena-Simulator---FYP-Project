@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="33.1338103">
+  <test-suite type="TestSuite" id="2283" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1153" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="33.133810" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2273" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1096" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="33.106539" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="14388" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2274" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1096" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="33.079702" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2275" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1096" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="33.014682" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2278" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1092" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="32.989668" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2279" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1092" result="Failed" site="Child" start-time="2026-11-08 10:56:54Z" end-time="2026-11-08 10:57:27Z" duration="32.968971" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2215" name="UATutorialExpansionIntegrationTests" fullname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" classname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-11-08 10:56:55Z" end-time="2026-11-08 10:57:25Z" duration="30.373204" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2220" name="ChallengeAllowsTheBoardAndRecordsOnlyARealVictory" fullname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests.ChallengeAllowsTheBoardAndRecordsOnlyARealVictory" methodname="ChallengeAllowsTheBoardAndRecordsOnlyARealVictory" classname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" runstate="Runnable" seed="485259031" result="Failed" start-time="2026-11-08 10:56:55Z" end-time="2026-11-08 10:57:23Z" duration="28.133585" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  attack resolves; phase=Attack, attack=TriggerCheck, session=, owner=, input=True, blocked=False, feedback=, outcome=InProgress
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests+<Await>d__16.MoveNext () [0x00062] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialExpansionIntegrationTests.cs:183
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Revision 6: step SelectingInitialLife -> AwaitingBlockDecision, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+[UACombatAnimation] Revision 7: step AwaitingBlockDecision -> TriggerCheck, cues=Attack,LifeDamage
+[UACombatAnimation] Revision 7: prepared cues=2.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Attack with 1 proxy/proxies.
+[UACombatAnimation] Playing LifeDamage with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="2219" name="RaidUsesRealPositionChoiceAndRecordsCompletion" fullname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests.RaidUsesRealPositionChoiceAndRecordsCompletion" methodname="RaidUsesRealPositionChoiceAndRecordsCompletion" classname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" runstate="Runnable" seed="556991602" result="Failed" start-time="2026-11-08 10:57:23Z" end-time="2026-11-08 10:57:25Z" duration="2.210099" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Teach the implemented gesture, not a nonexistent Raid menu.
+  Expected: String containing "Drag"
+  But was:  "Select EVA-1-080 in Hand, choose Raid, then select Energy Line Rei. Your four Energy Line cards provide 6 red energy."
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests+<RaidUsesRealPositionChoiceAndRecordsCompletion>d__11.MoveNext () [0x00067] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialExpansionIntegrationTests.cs:97
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-075R': The active catalog has no sprite address 'images/UA44BT_EVA-1-075R'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2221" name="UATutorialFullFlowTests" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-11-08 10:57:25Z" end-time="2026-11-08 10:57:27Z" duration="2.539350" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2223" name="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" methodname="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="554906278" result="Failed" start-time="2026-11-08 10:57:25Z" end-time="2026-11-08 10:57:27Z" duration="2.479998" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  A fatal error must not complete a lesson whose objective was never reached.
+  Expected: False
+  But was:  True
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialFullFlowTests+<RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit>d__15.MoveNext () [0x0028b] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialFullFlowTests.cs:254
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 6: step None -> None, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+TutorialFatal step=OpponentFirstTurn revision=6 commandType=PlayCharacter reason=PendingDecision
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

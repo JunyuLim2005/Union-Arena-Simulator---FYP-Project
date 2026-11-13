@@ -220,7 +220,7 @@ namespace FYP.UA.Networking
                     return;
                 }
                 await EnterRoomAsync(UAOnlineSessionState.Reconnecting, deck,
-                    ct => platform.ReconnectAsync(roomId, ct), false, roomId,
+                    ct => ReconnectMembershipAsync(roomId, ct), false, roomId,
                     cancellation.Token);
             }
             catch (Exception error)
@@ -254,6 +254,42 @@ namespace FYP.UA.Networking
                     reconnectCancellation = null;
                 cancellation.Dispose();
                 completion.TrySetResult(true);
+            }
+        }
+
+        private async Task<UAOnlineMembership> ReconnectMembershipAsync(
+            string roomId, CancellationToken token)
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    return await platform.ReconnectAsync(roomId, token);
+                }
+                catch (UAOnlineException error) when (!token.IsCancellationRequested &&
+                    (error.Code == UAOnlineErrorCode.ConnectionFailed ||
+                     error.Code == UAOnlineErrorCode.RelayFailed ||
+                     error.Code == UAOnlineErrorCode.Timeout ||
+                     error.Code == UAOnlineErrorCode.ServiceUnavailable))
+                {
+                    // Preserve the room/coordinator until the existing operation deadline.
+                    await Task.Delay(TimeSpan.FromSeconds(1), token);
+                }
+            }
+        }
+
+        private async Task WaitForReconnectedClientAsync(CancellationToken token)
+        {
+            bool transportAttached = reattachClient == null;
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!transportAttached)
+                    transportAttached = reattachClient();
+                if (transportAttached && roomSession.AttachClient())
+                    return;
+                await Task.Delay(TimeSpan.FromMilliseconds(100), token);
             }
         }
 
@@ -395,9 +431,11 @@ namespace FYP.UA.Networking
                         roomSession = roomFactory(deck) ??
                             throw new InvalidOperationException(
                                 "Room factory returned null.");
-                    bool attached = reusedRoom && reattachClient != null &&
-                        !reattachClient() ? false : host
-                            ? roomSession.AttachHost() : roomSession.AttachClient();
+                    if (reusedRoom)
+                        await WithTimeoutAsync(WaitForReconnectedClientAsync,
+                            membershipTimeout, cancellation.Token);
+                    bool attached = reusedRoom || (host
+                        ? roomSession.AttachHost() : roomSession.AttachClient());
                     if (!attached)
                         throw new UAOnlineException(host ?
                             UAOnlineErrorCode.RelayFailed :

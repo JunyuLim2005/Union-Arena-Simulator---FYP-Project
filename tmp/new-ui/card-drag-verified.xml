@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="33" result="Passed" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.9744328">
+  <test-suite type="TestSuite" id="2226" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1107" result="Passed" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.974433" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2218" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.921554" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="42348" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2219" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.900848" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2220" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.872208" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2221" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 07:07:58Z" end-time="2026-11-06 07:08:41Z" duration="42.824710" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2222" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 07:07:59Z" end-time="2026-11-06 07:08:41Z" duration="42.788306" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1158" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="367" result="Passed" start-time="2026-11-06 07:07:59Z" end-time="2026-11-06 07:08:00Z" duration="1.404240" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1373" name="CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" methodname="CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1279447435" result="Passed" start-time="2026-11-06 07:07:59Z" end-time="2026-11-06 07:08:00Z" duration="0.755333" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1406" name="HandDropUsesVisibleDefinitionToEmitCharacterFieldOrEvent" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.HandDropUsesVisibleDefinitionToEmitCharacterFieldOrEvent" methodname="HandDropUsesVisibleDefinitionToEmitCharacterFieldOrEvent" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1288857662" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.017830" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1360" name="HiddenOpponentCardHoverNeverShowsDetail" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.HiddenOpponentCardHoverNeverShowsDetail" methodname="HiddenOpponentCardHoverNeverShowsDetail" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1513147652" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.021212" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1361" name="HoveredHandCardMovedBySnapshotUsesNewZoneOrigin" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.HoveredHandCardMovedBySnapshotUsesNewZoneOrigin" methodname="HoveredHandCardMovedBySnapshotUsesNewZoneOrigin" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1661723105" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.065481" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1356" name="OpponentHiddenCardsUseOnlyBackTokenWithoutCatalogLookup" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentHiddenCardsUseOnlyBackTokenWithoutCatalogLookup" methodname="OpponentHiddenCardsUseOnlyBackTokenWithoutCatalogLookup" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="342101998" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.017995" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1359" name="VisiblePresentedCardHoverShowsDetailAndLocalHandLifts" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.VisiblePresentedCardHoverShowsDetailAndLocalHandLifts" methodname="VisiblePresentedCardHoverShowsDetailAndLocalHandLifts" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1596767963" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.020219" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1550" name="UACardDragPreviewTests" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.213241" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1574" name="AnotherPointerCannotMoveOrEndTheActivePreview" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.AnotherPointerCannotMoveOrEndTheActivePreview" methodname="AnotherPointerCannotMoveOrEndTheActivePreview" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="2130612286" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.073944" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1572" name="CancellationRestoresSourceAndPreventsLaterDrop" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.024581" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1567" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;input&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;input&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="926789713" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.007409" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1568" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;rejection&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;rejection&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1090443790" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.003394" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1569" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;disable&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;disable&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="138326091" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002874" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1570" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;rebind&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;rebind&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1195864492" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002116" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1571" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;snapshot&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;snapshot&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="892521882" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002226" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1575" name="DisclosedCardCanDragWhileArtworkIsStillLoading" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.DisclosedCardCanDragWhileArtworkIsStillLoading" methodname="DisclosedCardCanDragWhileArtworkIsStillLoading" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="78459459" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.005599" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1576" name="FieldMoveKeepsNativePayloadAndUsesExistingDropCommand" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.FieldMoveKeepsNativePayloadAndUsesExistingDropCommand" methodname="FieldMoveKeepsNativePayloadAndUsesExistingDropCommand" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1613911761" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.006789" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1577" name="HoveredDragKeepsPickedSizeAndReusesPreviewOnNextDrag" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.HoveredDragKeepsPickedSizeAndReusesPreviewOnNextDrag" methodname="HoveredDragKeepsPickedSizeAndReusesPreviewOnNextDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="559331950" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.006230" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1555" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.032554" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1551" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(1,False)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(1,False)" methodname="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1315776107" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.005260" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1552" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(2,False)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(2,False)" methodname="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="460311399" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.012381" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1553" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(1,True)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(1,True)" methodname="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1563519865" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.008636" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1554" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(2,True)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting(2,True)" methodname="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="465250010" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.003131" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1573" name="PhaseChangeCancelsEvenWithoutPresenterReconciliation" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.PhaseChangeCancelsEvenWithoutPresenterReconciliation" methodname="PhaseChangeCancelsEvenWithoutPresenterReconciliation" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="998956553" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.020673" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1561" name="ReadOnlyCardsCannotStartNativeDrag" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.015123" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1556" name="ReadOnlyCardsCannotStartNativeDrag(Move,Hand,0)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag(Move,Hand,0)" methodname="ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1877511796" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.003413" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1557" name="ReadOnlyCardsCannotStartNativeDrag(Attack,FrontLine,0)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag(Attack,FrontLine,0)" methodname="ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="130915627" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.001180" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1558" name="ReadOnlyCardsCannotStartNativeDrag(Main,Hand,1)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag(Main,Hand,1)" methodname="ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="2121976717" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.001564" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1559" name="ReadOnlyCardsCannotStartNativeDrag(Main,Outside,0)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag(Main,Outside,0)" methodname="ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1664388861" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.001812" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1560" name="ReadOnlyCardsCannotStartNativeDrag(Main,Removed,0)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.ReadOnlyCardsCannotStartNativeDrag(Main,Removed,0)" methodname="ReadOnlyCardsCannotStartNativeDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="205707548" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002383" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1566" name="UnavailableCardsCannotStartDrag" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.UnavailableCardsCannotStartDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.011154" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1562" name="UnavailableCardsCannotStartDrag(&quot;hidden&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.UnavailableCardsCannotStartDrag(&quot;hidden&quot;)" methodname="UnavailableCardsCannotStartDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="422324645" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002056" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1563" name="UnavailableCardsCannotStartDrag(&quot;opponent&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.UnavailableCardsCannotStartDrag(&quot;opponent&quot;)" methodname="UnavailableCardsCannotStartDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1329005550" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.001871" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1564" name="UnavailableCardsCannotStartDrag(&quot;input&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.UnavailableCardsCannotStartDrag(&quot;input&quot;)" methodname="UnavailableCardsCannotStartDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="630994533" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.001942" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1565" name="UnavailableCardsCannotStartDrag(&quot;finished&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.UnavailableCardsCannotStartDrag(&quot;finished&quot;)" methodname="UnavailableCardsCannotStartDrag" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="14605171" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:00Z" duration="0.002622" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="2166" name="UATutorialFullFlowTests" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:41Z" duration="40.846321" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2167" name="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" methodname="BootstrapThroughEightLessonsSummaryRestartAndExitUsesRealUi" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="1352570362" result="Passed" start-time="2026-11-06 07:08:00Z" end-time="2026-11-06 07:08:28Z" duration="27.414962" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 6: step None -> None, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 7: step None -> None, cues=
+[UACombatAnimation] Revision 7: prepared cues=0.
+[UACombatAnimation] Revision 8: step None -> None, cues=
+[UACombatAnimation] Revision 8: prepared cues=0.
+[UACombatAnimation] Revision 9: step None -> None, cues=
+[UACombatAnimation] Revision 9: prepared cues=0.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 10: step None -> None, cues=
+[UACombatAnimation] Revision 10: prepared cues=0.
+[UACombatAnimation] Revision 11: step None -> None, cues=
+[UACombatAnimation] Revision 11: prepared cues=0.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 12: step None -> None, cues=
+[UACombatAnimation] Revision 12: prepared cues=0.
+Failed to load card art 'images/UA44BT_EVA-1-085R': The active catalog has no sprite address 'images/UA44BT_EVA-1-085R'.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 13: step None -> None, cues=
+[UACombatAnimation] Revision 13: prepared cues=0.
+[UACombatAnimation] Revision 14: step None -> None, cues=
+[UACombatAnimation] Revision 14: prepared cues=0.
+[UACombatAnimation] Revision 15: step None -> None, cues=
+[UACombatAnimation] Revision 15: prepared cues=0.
+[UACombatAnimation] Revision 16: step None -> None, cues=
+[UACombatAnimation] Revision 16: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 17: step None -> None, cues=
+[UACombatAnimation] Revision 17: prepared cues=0.
+[UACombatAnimation] Revision 18: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 18: prepared cues=0.
+[UACombatAnimation] Revision 19: step SelectingInitialLife -> AwaitingBlockDecision, cues=
+[UACombatAnimation] Revision 19: prepared cues=0.
+[UACombatAnimation] Revision 20: step AwaitingBlockDecision -> TriggerCheck, cues=Attack,LifeDamage
+[UACombatAnimation] Revision 20: prepared cues=2.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Attack with 1 proxy/proxies.
+[UACombatAnimation] Playing LifeDamage with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 21: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 21: prepared cues=0.
+[UACombatAnimation] Revision 22: step TriggerCheck -> None, cues=
+[UACombatAnimation] Revision 22: prepared cues=0.
+[UACombatAnimation] Revision 23: step None -> None, cues=
+[UACombatAnimation] Revision 23: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 24: step None -> None, cues=
+[UACombatAnimation] Revision 24: prepared cues=0.
+[UACombatAnimation] Revision 25: step None -> None, cues=
+[UACombatAnimation] Revision 25: prepared cues=0.
+[UACombatAnimation] Revision 26: step None -> None, cues=
+[UACombatAnimation] Revision 26: prepared cues=0.
+[UACombatAnimation] Revision 27: step None -> None, cues=
+[UACombatAnimation] Revision 27: prepared cues=0.
+[UACombatAnimation] Revision 28: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 28: prepared cues=0.
+[UACombatAnimation] Revision 29: step SelectingInitialLife -> AwaitingBlockDecision, cues=
+[UACombatAnimation] Revision 29: prepared cues=0.
+[UACombatAnimation] Revision 30: step AwaitingBlockDecision -> TriggerCheck, cues=Attack,LifeDamage
+[UACombatAnimation] Revision 30: prepared cues=2.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Attack with 1 proxy/proxies.
+[UACombatAnimation] Playing LifeDamage with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 31: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 31: prepared cues=0.
+[UACombatAnimation] Revision 32: step TriggerCheck -> None, cues=
+[UACombatAnimation] Revision 32: prepared cues=0.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Revision 33: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 33: prepared cues=0.
+[UACombatAnimation] Revision 34: step SelectingInitialLife -> AwaitingBlockDecision, cues=
+[UACombatAnimation] Revision 34: prepared cues=0.
+[UACombatAnimation] Revision 35: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 35: prepared cues=0.
+[UACombatAnimation] Revision 36: step SelectingBlocker -> None, cues=Block
+[UACombatAnimation] Revision 36: prepared cues=1.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Block with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+]]></output>
+                </test-case>
+                <test-case id="2169" name="EntryAnimationLocksPlayerUntilPresentationCompletes" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.EntryAnimationLocksPlayerUntilPresentationCompletes" methodname="EntryAnimationLocksPlayerUntilPresentationCompletes" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="392885623" result="Passed" start-time="2026-11-06 07:08:28Z" end-time="2026-11-06 07:08:32Z" duration="4.341958" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="2170" name="HighlightedEnergyCardCanUseRealPointerDropThroughSpotlight" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.HighlightedEnergyCardCanUseRealPointerDropThroughSpotlight" methodname="HighlightedEnergyCardCanUseRealPointerDropThroughSpotlight" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="1876745795" result="Passed" start-time="2026-11-06 07:08:32Z" end-time="2026-11-06 07:08:35Z" duration="3.203717" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+]]></output>
+                </test-case>
+                <test-case id="2168" name="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" fullname="FYP.UA.Networking.Tests.UATutorialFullFlowTests.RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" methodname="RealProcessorRejectionsShowRecoveryThenFatalOnlyRestartAndExit" classname="FYP.UA.Networking.Tests.UATutorialFullFlowTests" runstate="Runnable" seed="56219460" result="Passed" start-time="2026-11-06 07:08:35Z" end-time="2026-11-06 07:08:41Z" duration="5.874752" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 6: step None -> None, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+TutorialFatal step=OpponentFirstTurn revision=6 commandType=PlayCharacter reason=PendingDecision
+[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-069C': The active catalog has no sprite address 'images/UA44BT_EVA-1-069C'.
+Failed to load card art 'images/UA44BT_EVA-1-071R': The active catalog has no sprite address 'images/UA44BT_EVA-1-071R'.
+Failed to load card art 'images/UA44BT_EVA-1-074U': The active catalog has no sprite address 'images/UA44BT_EVA-1-074U'.
+Failed to load card art 'images/UA44BT_EVA-1-080SR★': The active catalog has no sprite address 'images/UA44BT_EVA-1-080SR★'.
+Failed to load card art 'images/UA44BT_EVA-1-094C': The active catalog has no sprite address 'images/UA44BT_EVA-1-094C'.
+Failed to load card art 'images/UA44BT_EVA-1-100U': The active catalog has no sprite address 'images/UA44BT_EVA-1-100U'.
+Failed to load card art 'images/UA44BT_EVA-1-084C': The active catalog has no sprite address 'images/UA44BT_EVA-1-084C'.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

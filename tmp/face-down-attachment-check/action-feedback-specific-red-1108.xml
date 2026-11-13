@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.9058119">
+  <test-suite type="TestSuite" id="2267" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1142" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.905812" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2259" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.888138" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37924" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2260" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.876009" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2261" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.864066" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2262" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.854997" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2263" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.847921" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1153" name="ReportInterfaceCasesTests" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" testcasecount="8" result="Failed" site="Child" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:33Z" duration="2.817406" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1161" name="InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" methodname="InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="316048575" result="Failed" start-time="2026-11-07 17:51:31Z" end-time="2026-11-07 17:51:32Z" duration="1.457970" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: String containing "phase"
+  But was:  <string.Empty>
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.ReportInterfaceCasesTests+<InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand>d__12.MoveNext () [0x000ef] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\ReportInterfaceCasesTests.cs:284
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+]]></output>
+                </test-case>
+                <test-case id="1160" name="OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" methodname="OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="1976951737" result="Failed" start-time="2026-11-07 17:51:32Z" end-time="2026-11-07 17:51:33Z" duration="0.751634" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: String containing "opponent" and containing "turn"
+  But was:  <string.Empty>
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.ReportInterfaceCasesTests+<OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected>d__11.MoveNext () [0x000d9] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\ReportInterfaceCasesTests.cs:264
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+]]></output>
+                </test-case>
+                <test-case id="1159" name="RejectedGameplayActionHasUnderstandableVisibleFeedback" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback" methodname="RejectedGameplayActionHasUnderstandableVisibleFeedback" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="1027705488" result="Failed" start-time="2026-11-07 17:51:33Z" end-time="2026-11-07 17:51:33Z" duration="0.588410" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NFR_003" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  A rejected action needs a visible explanation of insufficient AP. LastRejectionReason and Console output alone do not satisfy the report.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.ReportInterfaceCasesTests+<RejectedGameplayActionHasUnderstandableVisibleFeedback>d__9.MoveNext () [0x000e4] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\ReportInterfaceCasesTests.cs:238
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

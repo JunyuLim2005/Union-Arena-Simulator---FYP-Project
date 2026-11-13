@@ -88,6 +88,7 @@ namespace FYP.UA.Networking
         private bool hooked;
         private bool disposed;
         private bool restartingClient;
+        private bool clientConnectionStopped;
         private bool ownsNetworkLifecycle;
         private Func<bool> externalReconnectHandler;
         private string clientAddress;
@@ -200,6 +201,7 @@ namespace FYP.UA.Networking
 
         public bool StartHost(ushort port)
         {
+            ResetStoppedClient();
             if (!CanStart(port))
                 return false;
             unityTransport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
@@ -218,6 +220,7 @@ namespace FYP.UA.Networking
 
         public bool StartClient(string address, ushort port)
         {
+            ResetStoppedClient();
             if (!CanStart(port) || !ValidAddress(address))
                 return false;
             unityTransport.SetConnectionData(address.Trim(), port);
@@ -233,6 +236,7 @@ namespace FYP.UA.Networking
             }
             clientAddress = address;
             clientPort = port;
+            clientConnectionStopped = false;
             return true;
         }
 
@@ -426,7 +430,23 @@ namespace FYP.UA.Networking
                 return;
             restartingClient = false;
             if (!StartClient(clientAddress, clientPort))
+            {
+                // Retain the client intent so the coordinator can retry a failed start.
+                role = ConnectionRole.Client;
+                clientConnectionStopped = true;
                 clientDisconnected?.Invoke(NetworkManager.ServerClientId);
+            }
+        }
+
+        private void ResetStoppedClient()
+        {
+            if (!disposed && !restartingClient && clientConnectionStopped &&
+                role == ConnectionRole.Client && networkManager != null &&
+                !networkManager.IsListening && !networkManager.ShutdownInProgress)
+            {
+                Unhook();
+                role = ConnectionRole.None;
+            }
         }
 
         private bool CanStart(ushort port)
@@ -610,6 +630,8 @@ namespace FYP.UA.Networking
 
         private void OnClientConnected(ulong clientId)
         {
+            if (role == ConnectionRole.Client)
+                clientConnectionStopped = false;
             clientConnected?.Invoke(role == ConnectionRole.Client
                 ? NetworkManager.ServerClientId
                 : clientId);
@@ -617,6 +639,8 @@ namespace FYP.UA.Networking
 
         private void OnClientDisconnected(ulong clientId)
         {
+            if (role == ConnectionRole.Client)
+                clientConnectionStopped = true;
             clientDisconnected?.Invoke(role == ConnectionRole.Client
                 ? NetworkManager.ServerClientId
                 : clientId);
@@ -652,7 +676,13 @@ namespace FYP.UA.Networking
             public event Action ClientStopped;
             public bool StartHost() => manager.StartHost();
             public bool StartClient() => manager.StartClient();
-            public void Shutdown() => manager.Shutdown();
+            public void Shutdown()
+            {
+                if (!manager.IsClient && !manager.IsServer && !manager.ShutdownInProgress)
+                    manager.StartCoroutine(NotifyAfterNgoCleanup());
+                else
+                    manager.Shutdown();
+            }
             public void Dispose() =>
                 manager.OnClientStopped -= HandleClientStopped;
 

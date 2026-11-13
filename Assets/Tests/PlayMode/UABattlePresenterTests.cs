@@ -1414,6 +1414,49 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void UsableEventShowsGreenOutlineAndClearsWhenNoLongerAvailable()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseGraphicCardPrefab(fixture.Presenter);
+            UAInputCommandAdapter adapter = fixture.Presenter.gameObject
+                .AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(adapter, "localCardTypeResolver", new RecordingCardTypeResolver(
+                new Dictionary<string, CardType>
+                {
+                    ["DEF/EVENT"] = CardType.Event,
+                    ["DEF/CHARACTER"] = CardType.Character,
+                    ["DEF/FIELD"] = CardType.Field
+                }));
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot usable = Card("usable-event", "DEF/EVENT", null,
+                0, CardZone.Hand, 0);
+            CardSnapshot blocked = Card("blocked-event", "DEF/EVENT", null,
+                0, CardZone.Hand, 1);
+            CardSnapshot character = Card("character", "DEF/CHARACTER", null,
+                0, CardZone.Hand, 2);
+            CardSnapshot field = Card("field", "DEF/FIELD", null,
+                0, CardZone.Hand, 3);
+            PlayerStateSnapshot player = Player(0,
+                hand: Zone(usable, blocked, character, field));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(1, player, Player(1),
+                playableHand: new[] { "usable-event", "character", "field" }));
+
+            AssertActionableOutline(fixture.PlayerHand, "usable-event",
+                new Color32(64, 220, 120, 255));
+            AssertNoEnabledOutline(fixture.PlayerHand, "blocked-event");
+            AssertActionableOutline(fixture.PlayerHand, "character",
+                new Color32(0, 200, 255, 255));
+            AssertActionableOutline(fixture.PlayerHand, "field",
+                new Color32(0, 200, 255, 255));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2, player, Player(1),
+                playableHand: new[] { "character", "field" }));
+            AssertNoEnabledOutline(fixture.PlayerHand, "usable-event");
+        }
+
+        [Test]
         public void ActionableOutlinesAreFullyReplacedAndClearedAtBoundaries()
         {
             PresenterFixture fixture = CreatePresenterFixture();
@@ -1930,6 +1973,8 @@ namespace FYP.UA.Networking.Tests
             Button button = GetField<Button>(dialog, "yesButton");
             Canvas canvas = dialog.GetComponentInParent<Canvas>();
             Assert.That(canvas, Is.Not.Null);
+            Assert.That(canvas.isRootCanvas, Is.True,
+                "Battle dialogs must not be hosted by the small Settings button canvas.");
             GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
             Assert.That(raycaster, Is.Not.Null);
             Assert.That(EventSystem.current, Is.Not.Null);
@@ -8352,6 +8397,38 @@ namespace FYP.UA.Networking.Tests
                 Is.EqualTo("opaque-move"));
         }
 
+        [TestCase("stay")]
+        [TestCase("move")]
+        public void NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce(string option)
+        {
+            GameObject owner = Track(new GameObject("normal-raid-position"));
+            UAInputCommandAdapter adapter = owner.AddComponent<UAInputCommandAdapter>();
+            UAEffectSessionPresenter presenter = owner.AddComponent<UAEffectSessionPresenter>();
+            var commands = new List<MatchCommand>();
+            var view = new RecordingEffectOptionView();
+            adapter.Configure(commands.Add, 0);
+            SetField(presenter, "inputAdapter", adapter);
+            SetField(presenter, "optionSelectionView", view);
+            EffectSessionSnapshot session = CreateCardSession("normal-raid",
+                EffectSessionKind.Generic, "position", EffectChoiceKind.Option,
+                false, new EffectSessionCandidateSnapshot("opaque-stay", null, "stay"),
+                new EffectSessionCandidateSnapshot("opaque-move", null, "move"));
+            SetAutoProperty(session, "RuleId", "system.raid.position");
+
+            presenter.ApplySnapshot(session, new PlayerId(0));
+
+            Assert.That(view.Request.Title, Is.EqualTo("Choose a position after Raid"));
+            Assert.That(view.Request.Options.Select(item => item.Text),
+                Is.EqualTo(new[] { "Stay on the Energy Line", "Move to the Front Line" }));
+            Assert.That(view.Request.AllowCancel, Is.False);
+            Assert.That(commands, Is.Empty);
+            view.Choose("opaque-" + option);
+            view.Choose("opaque-" + option);
+            Assert.That(commands, Has.Count.EqualTo(1));
+            Assert.That(((ChooseOptionCommand)commands.Single()).OptionToken,
+                Is.EqualTo("opaque-" + option));
+        }
+
         [Test]
         public void EveryOptionSessionUsesOptionModalWithoutLegacyCandidates()
         {
@@ -8723,6 +8800,7 @@ namespace FYP.UA.Networking.Tests
             Assert.That(hand.gameObject.activeSelf, Is.False);
         }
 
+#if UNITY_EDITOR
         [Test]
         public void AuthoritativeSelectionReplacesViewerAndWaitsForServerClose()
         {
@@ -8835,6 +8913,7 @@ namespace FYP.UA.Networking.Tests
             view.Close();
             Assert.That(root.activeSelf, Is.False);
         }
+#endif
 
         [TestCase("Player:graveyard")]
         [TestCase("Player:removed")]
@@ -9941,6 +10020,51 @@ namespace FYP.UA.Networking.Tests
                 "Face-down attachments must reconcile by back token.");
         }
 
+        [TestCase(true, false)]
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        public void Eva094AttachmentStaysFaceDownDespiteKnownIdentity(
+            bool identityVisible, bool identityRemembered)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseActionMenuCardPrefab(fixture.Presenter);
+            const string reiDefinition = "UA44BT/EVA-1-069C";
+            var details = new RecordingDetailPresenter();
+            SetField(fixture.Presenter, "cardDetailPresenter", details);
+            fixture.Presenter.ApplySnapshot(Snapshot(1,
+                Player(0, outside: Zone(Card("rei", reiDefinition, null,
+                    0, CardZone.Outside, 0))), Player(1),
+                revealedIdentities: identityRemembered
+                    ? new[] { new RevealedIdentitySnapshot(new PlayerId(0),
+                        "rei-back", reiDefinition, RevealAudience.AllPlayers,
+                        RevealLifetime.CurrentRevision, 1) }
+                    : Array.Empty<RevealedIdentitySnapshot>()));
+            CardSnapshot shinji = Card("shinji", "UA44BT/EVA-1-074U", null,
+                0, CardZone.FrontLine, 0,
+                raid: new[] { Layer("raid-body", "DEF/RAID-BODY", null, 0) },
+                attachments: new[] { identityVisible
+                    ? Layer("rei", reiDefinition, null, 0)
+                    : Layer(null, null, "rei-back", 0) });
+
+            fixture.Presenter.ApplySnapshot(Snapshot(2,
+                Player(0, front: Zone(shinji)), Player(1)));
+
+            Transform host = FindPresented(fixture.PlayerFront, "shinji");
+            Transform attachment = host.Find("Attachments").GetChild(0);
+            Assert.That(attachment.Find("Front").gameObject.activeSelf,
+                Is.False, "A face-down attachment must not show Rei's front.");
+            Assert.That(attachment.Find("Back").gameObject.activeSelf, Is.True);
+            Assert.That(host.Find("RaidLayers/raid-body/Front")
+                .gameObject.activeSelf, Is.True,
+                "A public RAID body must retain its face-up presentation.");
+            Assert.That(attachment.parent.GetSiblingIndex(),
+                Is.LessThan(host.Find("Front").GetSiblingIndex()));
+            ExecuteEvents.Execute(attachment.gameObject,
+                new PointerEventData(null), ExecuteEvents.pointerEnterHandler);
+            Assert.That(details.Requests, Is.Empty,
+                "Hovering a face-down attachment must not reveal its front.");
+        }
+
         [Test]
         public void RaidBodyAndFaceDownAttachmentsFullyOverlapTopCardForBothViews()
         {
@@ -10788,6 +10912,7 @@ namespace FYP.UA.Networking.Tests
                 "Scene contains a missing MonoBehaviour reference.");
         }
 
+#if UNITY_EDITOR
         [UnityTest]
         public IEnumerator UnresolvedAuthoritativeCandidateUsesSleeveWithoutFallback()
         {
@@ -10814,7 +10939,9 @@ namespace FYP.UA.Networking.Tests
 
             modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
         }
+#endif
 
+#if UNITY_EDITOR
         [UnityTest]
         public IEnumerator ResolvableAuthoritativeCandidateBindsPublicFaceArt()
         {
@@ -10848,7 +10975,9 @@ namespace FYP.UA.Networking.Tests
 
             modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
         }
+#endif
 
+#if UNITY_EDITOR
         [UnityTest]
         public IEnumerator FailedPublicArtLoadFallsBackToSleeveWithoutFallback()
         {
@@ -10880,6 +11009,7 @@ namespace FYP.UA.Networking.Tests
 
             modal.GetType().GetMethod("CloseAuthoritative").Invoke(modal, null);
         }
+#endif
 
         [UnityTest]
         public IEnumerator AuthoritativeSelectionCandidateHoverUpdatesMainDetailPanel()

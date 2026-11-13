@@ -66,6 +66,12 @@ namespace FYP.UA.MatchCore
                 {
                     playable.Add(card.TopInstanceId);
                 }
+                else if (card.TopDefinition.CardType == CardType.Event &&
+                    new UAPlayEngine().TryPlayEvent(state.DeepClone(), viewer,
+                        card.TopInstanceId).Accepted)
+                {
+                    playable.Add(card.TopInstanceId);
+                }
             }
 
             var activatable = new List<string>();

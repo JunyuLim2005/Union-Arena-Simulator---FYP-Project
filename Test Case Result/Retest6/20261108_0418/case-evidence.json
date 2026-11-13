@@ -1,0 +1,367 @@
+[
+  {
+    "case_id": "UA_EFFECT_079_01",
+    "historical_notes": [],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UA44ST/EVA-1-105SR\",\"UA44BT/EVA-1-069C\",4,False)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.008702"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UA44ST/EVA-1-105SR\",\"UA44BT/EVA-1-069C\",4,True)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.007227"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UAPR/EVA-1-079UR\",\"UA44BT/EVA-1-074U\",7,False)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.007350"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UAPR/EVA-1-079UR\",\"UA44BT/EVA-1-074U\",7,True)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.005118"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(\"wrong-base\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.004881"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(\"ap\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.003258"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(\"energy\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.003253"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(\"illegal-move\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\\TestResults.xml\n",
+        "duration": "0.002955"
+      },
+      {
+        "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "identity": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\\TestResults.xml\n",
+        "duration": "0.001466"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 9,
+    "failed_instances": 0
+  },
+  {
+    "case_id": "UA_EFFECT_080_01",
+    "historical_notes": [],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"move\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.212212"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"front-base\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.002199"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"wrong-base\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.013153"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"no-ap\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.003428"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"no-energy\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.004022"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(\"invalid-move\")",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.005037"
+      },
+      {
+        "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "identity": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.088911"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 7,
+    "failed_instances": 0
+  },
+  {
+    "case_id": "UA_EFFECT_093_01",
+    "historical_notes": [
+      "Public reveal assertion is expected to expose missing production behavior: Eva093Rule currently does not record a public reveal."
+    ],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.099461"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.076150"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 2,
+    "failed_instances": 0
+  },
+  {
+    "case_id": "UA_EFFECT_105_01",
+    "historical_notes": [],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UA44ST/EVA-1-105SR\",\"UA44BT/EVA-1-069C\",4,False)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.008702"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UA44ST/EVA-1-105SR\",\"UA44BT/EVA-1-069C\",4,True)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.007227"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UAPR/EVA-1-079UR\",\"UA44BT/EVA-1-074U\",7,False)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.007350"
+      },
+      {
+        "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+        "identity": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(\"UAPR/EVA-1-079UR\",\"UA44BT/EVA-1-074U\",7,True)",
+        "result": "Passed",
+        "platform": "EditMode",
+        "run": "20261107T201418438Z-EditMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.005118"
+      },
+      {
+        "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "identity": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "",
+        "duration": "0.001728"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 5,
+    "failed_instances": 0
+  },
+  {
+    "case_id": "UA_NET_002",
+    "historical_notes": [],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry",
+        "identity": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "Connected 127.0.0.1:25745; revision=0\n",
+        "duration": "1.343406"
+      },
+      {
+        "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls",
+        "identity": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "Failed to connect to server.\n\n",
+        "duration": "0.511124"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 2,
+    "failed_instances": 0
+  },
+  {
+    "case_id": "UA_NFR_003",
+    "historical_notes": [],
+    "status": "Pass",
+    "evidence": [
+      {
+        "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot",
+        "identity": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "[UAEffectRuleDatabase] Loaded rules for 7 cards.\nFailed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.\nFailed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.\n[UACombatAnimation] Revision 101: step None -> None, cues=\n[UACombatAnimation] Revision 101: prepared cues=0.\n",
+        "duration": "2.885040"
+      },
+      {
+        "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback",
+        "identity": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback",
+        "result": "Passed",
+        "platform": "PlayMode",
+        "run": "20261107T201608031Z-PlayMode",
+        "xml": "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+        "message": "",
+        "output": "[UAEffectRuleDatabase] Loaded rules for 7 cards.\n",
+        "duration": "1.158729"
+      }
+    ],
+    "missing": [],
+    "limitations": [],
+    "passed_instances": 2,
+    "failed_instances": 0
+  }
+]

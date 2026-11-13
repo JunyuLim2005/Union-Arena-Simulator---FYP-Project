@@ -1,0 +1,13 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework.Api;
+using NUnit.Framework.Internal;
+
+var runner = new NUnitTestAssemblyRunner(new DefaultTestAssemblyBuilder());
+runner.Load(Assembly.GetExecutingAssembly(), new Dictionary<string, object>());
+var result = runner.Run(TestListener.NULL, TestFilter.Empty);
+System.IO.File.WriteAllText("tmp/normal-raid-check/domain-nunit.xml", result.ToXml(true).OuterXml);
+Console.WriteLine($"Domain NUnit: total={(result.PassCount + result.FailCount + result.SkipCount)}, passed={result.PassCount}, failed={result.FailCount}, skipped={result.SkipCount}");
+return result.FailCount == 0 ? 0 : 1;
+

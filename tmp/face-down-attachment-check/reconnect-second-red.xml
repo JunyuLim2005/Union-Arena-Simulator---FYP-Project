@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.4364955">
+  <test-suite type="TestSuite" id="2262" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1137" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.436496" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2254" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1080" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.403702" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34040" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2255" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1080" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.383654" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2256" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1080" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.364688" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2257" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1080" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.344726" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2258" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1080" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.326158" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2067" name="UAOnlineSessionTests" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" testcasecount="51" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.249857" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2096" name="ReconnectRetriesStopOnLeaveAndDeadline" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ReconnectRetriesStopOnLeaveAndDeadline" methodname="ReconnectRetriesStopOnLeaveAndDeadline" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1400518625" result="Passed" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.195454" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2095" name="ReconnectWaitsForNgoToBecomeReadyWithoutLeavingRoom" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ReconnectWaitsForNgoToBecomeReadyWithoutLeavingRoom" methodname="ReconnectWaitsForNgoToBecomeReadyWithoutLeavingRoom" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="206938543" result="Failed" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.012868" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 2
+  But was:  1
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UAOnlineSessionTests+<>c.<ReconnectWaitsForNgoToBecomeReadyWithoutLeavingRoom>b__26_0 () [0x00282] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAOnlineSessionTests.cs:694
+at FYP.UA.Networking.Tests.UAOnlineSessionTests+<Run>d__41.MoveNext () [0x0004e] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAOnlineSessionTests.cs:1131
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2121" name="UAReconnectTests" fullname="FYP.UA.Networking.Tests.UAReconnectTests" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="47" result="Failed" site="Child" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.035119" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2164" name="DisconnectBeforeRecoverySnapshotStartsAnotherBoundedAttempt" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DisconnectBeforeRecoverySnapshotStartsAnotherBoundedAttempt" methodname="DisconnectBeforeRecoverySnapshotStartsAnotherBoundedAttempt" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1997079338" result="Failed" start-time="2026-11-07 04:16:08Z" end-time="2026-11-07 04:16:08Z" duration="0.021905" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  A failed recovery connection must be retried instead of waiting idle until timeout.
+  Expected: 2
+  But was:  1
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UAReconnectTests.DisconnectBeforeRecoverySnapshotStartsAnotherBoundedAttempt () [0x00073] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAReconnectTests.cs:916
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

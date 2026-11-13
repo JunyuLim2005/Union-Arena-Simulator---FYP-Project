@@ -1,0 +1,7 @@
+﻿Test Case ID,Test Case Name,Expected Result,Actual Result,Test Status
+UA_EFFECT_079_01,Perform Raid on Shinji Ikari,"Raid accepts a legal Shinji Ikari base, enforces costs, activates the resulting character, and handles the optional move. Invalid bases are rejected.",9 mapped instances passed; 0 failed.,Pass
+UA_EFFECT_080_01,Perform Raid on Rei Ayanami,"Raid uses a legal Rei Ayanami base, pays the applicable costs, activates the resulting character, and permits a legal optional Front Line move.",7 mapped instances passed; 0 failed.,Pass
+UA_EFFECT_093_01,Search and Reveal an Eligible Character,The player views the top five cards and can reveal and add up to one Character with the required name to hand.,2 mapped instances passed; 0 failed.,Pass
+UA_EFFECT_105_01,Perform Raid on Rei Ayanami,Raid uses a legal Rei Ayanami base and pays the applicable costs. The resulting character becomes Active and can move to the Front Line when legal.,5 mapped instances passed; 0 failed.,Pass
+UA_NET_002,Handle an Unsuccessful Connection,Invalid or unavailable connection settings do not start a match. The application provides failure feedback and permits another connection attempt.,2 mapped instances passed; 0 failed.,Pass
+UA_NFR_003,Indicate Legal Selections and Rejections,"Valid targets display the appropriate selection feedback. Invalid targets do not appear valid, and rejected actions produce understandable feedback.",2 mapped instances passed; 0 failed.,Pass

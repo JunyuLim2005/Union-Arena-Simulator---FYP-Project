@@ -22,6 +22,7 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
     private string authoritativeDefinitionId;
     private TMP_Text fallbackText;
     private TMP_Text zoneLabel;
+    private Image zoneBadge;
 
     public UABattleCardUI SourceCard => sourceCard;
     public UATopDeckSelectionItem TopDeckItem => topDeckItem;
@@ -198,18 +199,36 @@ public class UACardSelectionOptionUI : MonoBehaviour, IPointerEnterHandler
             RectTransform rect = zoneLabel.rectTransform;
             rect.anchorMin = new Vector2(0f, 0f);
             rect.anchorMax = new Vector2(1f, 0f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -4f);
-            rect.sizeDelta = new Vector2(0f, 24f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 4f);
+            rect.sizeDelta = new Vector2(-8f, 28f);
             zoneLabel.alignment = TextAlignmentOptions.Center;
             zoneLabel.textWrappingMode = TextWrappingModes.NoWrap;
             zoneLabel.raycastTarget = false;
         }
+        if (zoneBadge == null)
+        {
+            zoneBadge = new GameObject("ZoneBadge", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+            zoneBadge.transform.SetParent(transform, false);
+            RectTransform rect = zoneBadge.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 4f);
+            rect.sizeDelta = new Vector2(-8f, 28f);
+            zoneBadge.color = UAModernTheme.Raised;
+            zoneBadge.raycastTarget = false;
+        }
+        zoneBadge.transform.SetAsLastSibling();
+        zoneLabel.transform.SetAsLastSibling();
         zoneLabel.font = UAModernTheme.BodyFont;
-        zoneLabel.fontSize = 17;
-        zoneLabel.color = UAModernTheme.SecondaryText;
+        zoneLabel.fontSize = 18;
+        zoneLabel.fontStyle = FontStyles.Bold;
+        zoneLabel.color = UAModernTheme.PrimaryText;
         zoneLabel.overflowMode = TextOverflowModes.Ellipsis;
         zoneLabel.text = value ?? string.Empty;
+        zoneBadge.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
         zoneLabel.gameObject.SetActive(!string.IsNullOrWhiteSpace(value));
     }
 

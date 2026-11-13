@@ -46,7 +46,14 @@ namespace FYP.UA.MatchCore
                 events,
                 BuildAttackEndQueue(state),
                 availability.PlayableHandInstanceIds,
-                availability.ActivatableMainInstanceIds);
+                availability.ActivatableMainInstanceIds,
+                state.FirstPlayer,
+                state.OpeningDuel == null ? null : new OpeningDuelSnapshot(
+                    state.OpeningDuel.Phase, state.OpeningDuel.Round,
+                    state.OpeningDuel.Choice(viewer),
+                    state.OpeningDuel.Choice(state.OpponentOf(viewer)).HasValue,
+                    state.OpeningDuel.RevealedZero, state.OpeningDuel.RevealedOne,
+                    state.OpeningDuel.Winner));
         }
 
         private static PlayerStateSnapshot BuildPlayer(

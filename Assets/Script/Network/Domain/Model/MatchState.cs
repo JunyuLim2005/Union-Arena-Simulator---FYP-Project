@@ -694,6 +694,9 @@ namespace FYP.UA.MatchCore
 
         public PlayerId ActivePlayer { get; internal set; }
 
+        public PlayerId FirstPlayer { get; internal set; } = new PlayerId(0);
+        public OpeningDuelState OpeningDuel { get; internal set; }
+
         public UAPhase Phase { get; internal set; }
 
         public AttackStep AttackStep { get; internal set; }
@@ -786,6 +789,8 @@ namespace FYP.UA.MatchCore
                 SessionSequence = SessionSequence,
                 TurnNumber = TurnNumber,
                 ActivePlayer = ActivePlayer,
+                FirstPlayer = FirstPlayer,
+                OpeningDuel = OpeningDuel?.DeepClone(),
                 Phase = Phase,
                 AttackStep = AttackStep,
                 Outcome = Outcome,
@@ -846,6 +851,8 @@ namespace FYP.UA.MatchCore
             SessionSequence = source.SessionSequence;
             TurnNumber = source.TurnNumber;
             ActivePlayer = source.ActivePlayer;
+            FirstPlayer = source.FirstPlayer;
+            OpeningDuel = source.OpeningDuel?.DeepClone();
             Phase = source.Phase;
             AttackStep = source.AttackStep;
             Outcome = source.Outcome;

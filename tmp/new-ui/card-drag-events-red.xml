@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="6" result="Failed(Child)" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.3555737">
+  <test-suite type="TestSuite" id="2225" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1106" result="Failed" site="Child" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.355574" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2217" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.322180" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="39368" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2218" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.301293" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2219" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.283527" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2220" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-11-06 07:02:37Z" end-time="2026-11-06 07:02:38Z" duration="0.267478" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2221" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1049" result="Failed" site="Child" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.250657" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1550" name="UACardDragPreviewTests" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="22" result="Failed" site="Child" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.210127" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1574" name="AnotherPointerCannotMoveOrEndTheActivePreview" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.AnotherPointerCannotMoveOrEndTheActivePreview" methodname="AnotherPointerCannotMoveOrEndTheActivePreview" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="802767258" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.152407" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 0
+  But was:  1
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.AnotherPointerCannotMoveOrEndTheActivePreview () [0x000ec] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:164
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1572" name="CancellationRestoresSourceAndPreventsLaterDrop" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.022432" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1567" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;input&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;input&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1095373783" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.006157" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Cancellation must end tutorial drag state even when native endDrag is suppressed.
+  Expected: 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop (System.String reason) [0x00133] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:126
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1568" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;rejection&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;rejection&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="300753450" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.002059" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Cancellation must end tutorial drag state even when native endDrag is suppressed.
+  Expected: 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop (System.String reason) [0x00133] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:126
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1569" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;disable&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;disable&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="2016502008" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.001838" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Cancellation must end tutorial drag state even when native endDrag is suppressed.
+  Expected: 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop (System.String reason) [0x00133] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:126
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1570" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;rebind&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;rebind&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1355215434" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.002337" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Cancellation must end tutorial drag state even when native endDrag is suppressed.
+  Expected: 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop (System.String reason) [0x00133] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:126
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1571" name="CancellationRestoresSourceAndPreventsLaterDrop(&quot;snapshot&quot;)" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop(&quot;snapshot&quot;)" methodname="CancellationRestoresSourceAndPreventsLaterDrop" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="1578909102" result="Failed" start-time="2026-11-06 07:02:38Z" end-time="2026-11-06 07:02:38Z" duration="0.001838" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Cancellation must end tutorial drag state even when native endDrag is suppressed.
+  Expected: 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.CancellationRestoresSourceAndPreventsLaterDrop (System.String reason) [0x00133] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:126
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

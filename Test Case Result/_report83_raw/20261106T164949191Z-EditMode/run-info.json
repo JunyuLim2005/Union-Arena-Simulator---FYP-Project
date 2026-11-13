@@ -1,0 +1,28 @@
+{
+  "run_id": "20261106T164949191Z-EditMode",
+  "started_utc": "2026-11-06T16:49:49.2256279Z",
+  "platform": "EditMode",
+  "project": "C:\\Users\\Inori\\Unity\\FYP",
+  "unity": "D:\\Unity\\6000.3.9f1\\Editor\\Unity.exe",
+  "filter": "FYP.UA.MatchCore.Tests.ReportCardCases;FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests;FYP.UA.EditorTests.ReportApplicationCasesTests",
+  "graphics": false,
+  "arguments": [
+    "-batchmode",
+    "-projectPath",
+    "C:\\Users\\Inori\\Unity\\FYP",
+    "-runTests",
+    "-testPlatform",
+    "EditMode",
+    "-testResults",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261106T164949191Z-EditMode\\results.xml",
+    "-logFile",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261106T164949191Z-EditMode\\Editor.log",
+    "-nographics",
+    "-testFilter",
+    "FYP.UA.MatchCore.Tests.ReportCardCases;FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests;FYP.UA.EditorTests.ReportApplicationCasesTests"
+  ],
+  "git_commit": "f9575602d8dca28e3f6d7252c44dd1cba2406c64",
+  "working_tree_dirty": true,
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "architecture": true
+}

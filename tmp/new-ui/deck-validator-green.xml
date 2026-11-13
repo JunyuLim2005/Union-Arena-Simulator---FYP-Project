@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="44" result="Passed" total="44" passed="44" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="3.6151789">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1245" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="3.615179" total="44" passed="44" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1272" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="3.173034" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36648" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1273" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="3.087994" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1274" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="235" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="3.007100" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1277" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="232" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:58Z" duration="2.970100" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1067" name="UADeckManagerValidationTests" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:56Z" duration="0.573209" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1071" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:56Z" duration="0.514223" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1068" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="2057530258" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:55Z" duration="0.451870" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1069" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1135841655" result="Passed" start-time="2026-11-06 06:14:55Z" end-time="2026-11-06 06:14:56Z" duration="0.018925" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1070" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1468247236" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.020668" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1073" name="NonEvaDeckAtOfficialLimitIsAllowed" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.NonEvaDeckAtOfficialLimitIsAllowed" methodname="NonEvaDeckAtOfficialLimitIsAllowed" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="765553887" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.017174" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+              </test-case>
+              <test-case id="1072" name="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" methodname="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="751331347" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.012134" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1074" name="StandaloneValidationRejectsMixedWorks" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationRejectsMixedWorks" methodname="StandaloneValidationRejectsMixedWorks" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="639796893" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.003853" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1082" name="UANetworkBuildVerifierTests" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="113" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:58Z" duration="2.348909" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1121" name="OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" methodname="OfficialSnapshotLoadsExpectedLimitsAndReleasedCard" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="2131156671" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.003471" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1123" name="ProductionRestrictionSnapshotPassesStrictVerification" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.ProductionRestrictionSnapshotPassesStrictVerification" methodname="ProductionRestrictionSnapshotPassesStrictVerification" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1579092521" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.003947" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1136" name="TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" methodname="TryLoadGroupsRarityAndStarParallelUnderOfficialNumber" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1502744678" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.299782" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1135" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:58Z" duration="1.979102" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1128" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1795657832" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.223235" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1129" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-063U&quot;,&quot;UA44BT/EVA-1-063&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-063U&quot;,&quot;UA44BT/EVA-1-063&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="619967332" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:56Z" duration="0.238743" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1130" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-004R&quot;,&quot;UA44BT/EVA-1-004&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-004R&quot;,&quot;UA44BT/EVA-1-004&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="1516688415" result="Passed" start-time="2026-11-06 06:14:56Z" end-time="2026-11-06 06:14:57Z" duration="0.377042" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1131" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-041R&quot;,&quot;UA44BT/EVA-1-041&quot;,2)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA44BT/EVA-1-041R&quot;,&quot;UA44BT/EVA-1-041&quot;,2)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="186931767" result="Passed" start-time="2026-11-06 06:14:57Z" end-time="2026-11-06 06:14:57Z" duration="0.224810" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1132" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA01BT/CGH-1-083R&quot;,&quot;UA01BT/CGH-1-083&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA01BT/CGH-1-083R&quot;,&quot;UA01BT/CGH-1-083&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="200964170" result="Passed" start-time="2026-11-06 06:14:57Z" end-time="2026-11-06 06:14:57Z" duration="0.239898" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1133" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA34BT/CGD-1-070R&quot;,&quot;UA34BT/CGD-1-070&quot;,1)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;UA34BT/CGD-1-070R&quot;,&quot;UA34BT/CGD-1-070&quot;,1)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="192879557" result="Passed" start-time="2026-11-06 06:14:57Z" end-time="2026-11-06 06:14:58Z" duration="0.261362" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1134" name="TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;,4)" fullname="FYP.UA.EditorTests.UANetworkBuildVerifierTests.TryLoadUsesSnapshotLimitForProductionRaritySuffix(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;,4)" methodname="TryLoadUsesSnapshotLimitForProductionRaritySuffix" classname="FYP.UA.EditorTests.UANetworkBuildVerifierTests" runstate="Runnable" seed="295052213" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.403895" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2457" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="645" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.276052" total="28" passed="28" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36648" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2458" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="645" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.265399" total="28" passed="28" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2459" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="645" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.253969" total="28" passed="28" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2462" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="584" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.231895" total="28" passed="28" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2463" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="584" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.214240" total="28" passed="28" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1874" name="CardUsageRestrictionPolicyTests" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.010939" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1883" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.005152" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1878" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-051U&quot;,&quot;UA44BT/EVA-1-051&quot;)" methodname="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="1062480851" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001363" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1879" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-004R★&quot;,&quot;UA44BT/EVA-1-004&quot;)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-004R★&quot;,&quot;UA44BT/EVA-1-004&quot;)" methodname="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="1885012159" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000244" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1880" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA01NC/KMY-2-001SP&quot;,&quot;UA01NC/KMY-2-001&quot;)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA01NC/KMY-2-001SP&quot;,&quot;UA01NC/KMY-2-001&quot;)" methodname="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="736626917" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000184" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1881" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;EX08BT/SAO-2-029C&quot;,&quot;EX08BT/SAO-2-029&quot;)" methodname="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="1338109058" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000130" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1882" name="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-051XYZ&quot;,&quot;UA44BT/EVA-1-051XYZ&quot;)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.CardNumberNormalizesOnlyKnownCatalogRaritySuffixes(&quot;UA44BT/EVA-1-051XYZ&quot;,&quot;UA44BT/EVA-1-051XYZ&quot;)" methodname="CardNumberNormalizesOnlyKnownCatalogRaritySuffixes" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="1552621376" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000200" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1877" name="PolicyReturnsCurrentOfficialCap" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.PolicyReturnsCurrentOfficialCap" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.003773" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1875" name="PolicyReturnsCurrentOfficialCap(&quot;UA44BT/EVA-1-041&quot;,2)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.PolicyReturnsCurrentOfficialCap(&quot;UA44BT/EVA-1-041&quot;,2)" methodname="PolicyReturnsCurrentOfficialCap" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="2029212918" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000950" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1876" name="PolicyReturnsCurrentOfficialCap(&quot;EX08BT/SAO-2-029&quot;,4)" fullname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests.PolicyReturnsCurrentOfficialCap(&quot;EX08BT/SAO-2-029&quot;,4)" methodname="PolicyReturnsCurrentOfficialCap" classname="FYP.UA.MatchCore.Tests.CardUsageRestrictionPolicyTests" runstate="Runnable" seed="1232492038" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000325" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="1939" name="EvaRedDeckAssetTests" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckAssetTests" classname="FYP.UA.MatchCore.Tests.EvaRedDeckAssetTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.014378" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1940" name="ProductionAssetMatchesExpectedOrderAndCanonicalIdentity" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckAssetTests.ProductionAssetMatchesExpectedOrderAndCanonicalIdentity" methodname="ProductionAssetMatchesExpectedOrderAndCanonicalIdentity" classname="FYP.UA.MatchCore.Tests.EvaRedDeckAssetTests" runstate="Runnable" seed="2058993927" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.010441" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1941" name="EvaRedDeckValidationTests" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="20" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.060752" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1964" name="BaseDefinitionClassifiesAStarredPrintingTrigger" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.BaseDefinitionClassifiesAStarredPrintingTrigger" methodname="BaseDefinitionClassifiesAStarredPrintingTrigger" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1621217243" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.002469" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1942" name="EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" methodname="EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1028337790" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001607" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1960" name="FifthColorTriggerIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthColorTriggerIsRejected" methodname="FifthColorTriggerIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="2000831547" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.003314" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1943" name="FifthCopyAndFifthSpecialAreRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthCopyAndFifthSpecialAreRejected" methodname="FifthCopyAndFifthSpecialAreRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1514652447" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001812" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1961" name="FifthFinalTriggerIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthFinalTriggerIsRejected" methodname="FifthFinalTriggerIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1522046899" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001279" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1944" name="FortyNineCardDeckIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FortyNineCardDeckIsRejected" methodname="FortyNineCardDeckIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="2099598650" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001891" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1959" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.009509" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1957" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;not-a-card-number&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;not-a-card-number&quot;)" methodname="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="141371445" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.004774" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1958" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;UA99BT/-1-001C&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;UA99BT/-1-001C&quot;)" methodname="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="504580715" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001384" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1946" name="MixedWorkCodesAreRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MixedWorkCodesAreRejected" methodname="MixedWorkCodesAreRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="518737106" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.002963" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1955" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.012189" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1953" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction(0,False)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction(0,False)" methodname="NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="236157889" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.007881" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1954" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction(1,True)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction(1,True)" methodname="NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1833702901" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000989" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1956" name="NonEvaParallelPrintingsShareTheOfficialLimit" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaParallelPrintingsShareTheOfficialLimit" methodname="NonEvaParallelPrintingsShareTheOfficialLimit" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="388908851" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001568" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1963" name="ParallelPrintingsShareOfficialRestrictionCap" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.ParallelPrintingsShareOfficialRestrictionCap" methodname="ParallelPrintingsShareOfficialRestrictionCap" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="274910136" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.002716" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1962" name="RarityVariantsShareTheFourCopyLimit" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.RarityVariantsShareTheFourCopyLimit" methodname="RarityVariantsShareTheFourCopyLimit" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1509971775" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001403" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1952" name="SingleNonEvaWorkPassesAllDeckRules" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.008694" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1947" name="SingleNonEvaWorkPassesAllDeckRules(&quot;HUN&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;HUN&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1911472265" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001660" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1948" name="SingleNonEvaWorkPassesAllDeckRules(&quot;SAO&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;SAO&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1839800125" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000848" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1949" name="SingleNonEvaWorkPassesAllDeckRules(&quot;CGH&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;CGH&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1202300086" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000877" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1950" name="SingleNonEvaWorkPassesAllDeckRules(&quot;CGD&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;CGD&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="663815904" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001063" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1951" name="SingleNonEvaWorkPassesAllDeckRules(&quot;KMY&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;KMY&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="652349736" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.000849" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1945" name="UnknownCardIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.UnknownCardIsRejected" methodname="UnknownCardIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="75626278" result="Passed" start-time="2026-11-06 06:14:58Z" end-time="2026-11-06 06:14:58Z" duration="0.001764" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

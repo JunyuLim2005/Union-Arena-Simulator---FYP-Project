@@ -43,6 +43,8 @@ namespace FYP.UA.MatchCore
             "Trigger\nThe separate strip near the bottom is the Trigger. This card has a Draw Trigger that draws 1 card when activated during a Life Trigger check. It is separate from the On Play effect. You will practice activating it later."
         };
 
+        private bool systemFailed;
+        private UATutorialLesson selectedLesson;
         private PlayerSnapshot snapshot;
         private string firstCharacterId;
         private string triggerSourceDefinitionId = string.Empty;
@@ -56,6 +58,8 @@ namespace FYP.UA.MatchCore
             CurrentStep = initialStep;
         }
 
+        internal void SelectLesson(UATutorialLesson lesson) { selectedLesson = lesson; }
+
         public UATutorialStep CurrentStep { get; private set; }
         public int BoardOverviewIndex { get; private set; }
         public int CardAnatomyIndex { get; private set; }
@@ -65,6 +69,8 @@ namespace FYP.UA.MatchCore
         {
             get
             {
+                if (selectedLesson == UATutorialLesson.Raid || selectedLesson == UATutorialLesson.Challenge)
+                    return AdvancedView();
                 int lesson = LessonNumber();
                 UATutorialTargetKind target = TargetKind();
                 string targetId = string.Empty;
@@ -88,12 +94,12 @@ namespace FYP.UA.MatchCore
                     CurrentStep == UATutorialStep.DrawTriggerResult ||
                     CurrentStep == UATutorialStep.Complete ||
                     CurrentStep == UATutorialStep.Failed || WaitingForSystem();
-                return new UATutorialViewState(lesson, 8,
+                return new UATutorialViewState(selectedLesson == UATutorialLesson.FullBasics ? lesson : 1, selectedLesson == UATutorialLesson.FullBasics ? 8 : 1,
                     CurrentStep == UATutorialStep.CardAnatomy ? "Read a Card" :
                     CurrentStep == UATutorialStep.Complete ? "Tutorial Complete" :
                     CurrentStep == UATutorialStep.Failed ? "Tutorial cannot continue." : Lessons[lesson - 1].Title,
-                    CurrentStep == UATutorialStep.Complete ? string.Join("\n", Lessons.Select((item, index) =>
-                        $"{index + 1}. {item.Title}: {item.Recap}")) :
+                    CurrentStep == UATutorialStep.Complete ? (selectedLesson == UATutorialLesson.FullBasics ? string.Join("\n", Lessons.Select((item, index) =>
+                        $"{index + 1}. {item.Title}: {item.Recap}")) : UATutorialLessons.Get(selectedLesson).Description) :
                     StepBody(), StepHint(),
                     target, targetId ?? string.Empty, blocked,
                     introduction || CurrentStep == UATutorialStep.DrawTriggerResult,
@@ -139,6 +145,22 @@ namespace FYP.UA.MatchCore
             MatchCommand command, PlayerSnapshot currentSnapshot)
         {
             Remember(currentSnapshot);
+            if (selectedLesson == UATutorialLesson.Challenge || selectedLesson == UATutorialLesson.Raid)
+            {
+                if (CurrentStep == UATutorialStep.Complete || CurrentStep == UATutorialStep.Failed)
+                    return UATutorialCommandDecision.Deny("Restart this lesson to play again.");
+                if (selectedLesson == UATutorialLesson.Raid)
+                {
+                    var session = snapshot.PendingEffectSession;
+                    bool raidAction = session != null
+                        ? session.Owner == LocalPlayer && command.EffectSessionId == session.Id
+                        : command is RaidCommand raid &&
+                          Local(snapshot).Hand.Cards.Any(card => card.InstanceId == raid.HandInstanceId && card.DefinitionId == UATutorialDeckOrder.Eva080) &&
+                          Local(snapshot).EnergyLine.Cards.Any(card => card.InstanceId == raid.TargetTopInstanceId && card.DefinitionId == UATutorialDeckOrder.Eva069);
+                    if (!raidAction) return UATutorialCommandDecision.Deny("Use Raid on EVA-1-080 and select the Energy Line Rei (069), then resolve the position choice.");
+                }
+                return UATutorialCommandDecision.Allow();
+            }
             bool allowed = false;
             bool localTurn = snapshot.ActivePlayer == LocalPlayer;
             switch (CurrentStep)
@@ -192,6 +214,19 @@ namespace FYP.UA.MatchCore
         {
             Remember(acceptedSnapshot);
             RetryStep();
+            if (selectedLesson == UATutorialLesson.Challenge)
+            {
+                if (snapshot.Outcome != MatchOutcome.InProgress)
+                    SetStep(snapshot.WinnerPlayer == LocalPlayer ? UATutorialStep.Complete : UATutorialStep.Failed);
+                return;
+            }
+            if (selectedLesson == UATutorialLesson.Raid)
+            {
+                if (Local(snapshot).FrontLine.Cards.Concat(Local(snapshot).EnergyLine.Cards)
+                    .Any(card => card.RaidAbilitiesEnabled && card.RaidLayers.Count > 1) && Stable(snapshot))
+                    SetStep(UATutorialStep.Complete);
+                return;
+            }
             PlayerStateSnapshot local = Local(snapshot);
             bool localTurn = snapshot.ActivePlayer == LocalPlayer;
             switch (CurrentStep)
@@ -244,11 +279,14 @@ namespace FYP.UA.MatchCore
         public void NotifyRejected()
         {
             rejects++;
-            feedback = WrongAction;
+            feedback = selectedLesson == UATutorialLesson.Challenge || selectedLesson == UATutorialLesson.Raid
+                ? "That action is not legal here. Check the phase, AP, required energy and any pending selection before trying again."
+                : WrongAction;
         }
 
         public void Fail()
         {
+            systemFailed = true;
             SetStep(UATutorialStep.Failed);
         }
 
@@ -399,8 +437,50 @@ namespace FYP.UA.MatchCore
 
         private void SetStep(UATutorialStep step)
         {
-            CurrentStep = step;
+            bool boundary = selectedLesson == UATutorialLesson.CardBasics && step == UATutorialStep.PhaseOrder ||
+                selectedLesson == UATutorialLesson.TurnPhases && step == UATutorialStep.PlayFirstEnergy ||
+                selectedLesson == UATutorialLesson.ApAndEnergy && step == UATutorialStep.EndFirstTurn ||
+                selectedLesson == UATutorialLesson.OpponentTurn && step == UATutorialStep.MoveToFront ||
+                selectedLesson == UATutorialLesson.Movement && step == UATutorialStep.PlaySecondEnergy ||
+                selectedLesson == UATutorialLesson.MainAndAttack && step == UATutorialStep.OpponentDirectAttack ||
+                selectedLesson == UATutorialLesson.Trigger && step == UATutorialStep.OpponentBlockAttack;
+            CurrentStep = boundary ? UATutorialStep.Complete : step;
             RetryStep();
+        }
+
+        private UATutorialViewState AdvancedView()
+        {
+            bool challenge = selectedLesson == UATutorialLesson.Challenge;
+            bool complete = CurrentStep == UATutorialStep.Complete;
+            bool failed = CurrentStep == UATutorialStep.Failed;
+            bool lost = failed && !systemFailed && snapshot?.Outcome != MatchOutcome.InProgress;
+            return new UATutorialViewState(1, 1,
+                complete ? "Lesson Complete" : failed ? (lost ? "Challenge lost" : "Tutorial cannot continue.") : UATutorialLessons.Get(selectedLesson).Title,
+                complete ? (challenge ? "You won the battle through your own legal plays." : "Your Raid stack and position choice have resolved.") :
+                failed ? (lost ? "Your opponent won this battle. Retry to try another plan." : "The tutorial encountered an internal error. Return to lessons and start again.") :
+                challenge ? "Win the match. Your opponent has one Life left. Choose your own legal moves, plays, attacks and blocks." :
+                "Drag EVA-1-080 from your Hand onto Rei (069) in your Energy Line to start a Raid. Choose whether to stay or move to the Front Line, then finish any choices.",
+                challenge ? "Enter BATTLE, attack with an Active character, choose Life, and resolve the battle. You may also build your field or end your turn." :
+                "Drag EVA-1-080 onto Energy Line Rei (069), then choose a position. Your four Energy Line cards provide 6 red energy.",
+                UATutorialTargetKind.None, "", complete || failed || AdvancedWaitingForSystem(), false, lost || rejects >= 3 && !systemFailed, false, complete,
+                feedback, allowFreeInteraction: true);
+        }
+
+        private bool AdvancedWaitingForSystem()
+        {
+            if (snapshot == null) return false;
+            if (snapshot.PendingEffectSession != null)
+                return snapshot.PendingEffectSession.Owner != LocalPlayer;
+            if (snapshot.PendingDecision != null)
+                return snapshot.PendingDecision.Player != LocalPlayer;
+            // Opponent-owned choices are intentionally absent from our snapshot.
+            if (snapshot.PendingTriggerCheck != null)
+                return snapshot.PendingTriggerCheck.DamagedPlayer != LocalPlayer;
+            if (snapshot.PendingAttackEnd != null)
+                return snapshot.PendingAttackEnd.Owner != LocalPlayer;
+            if (snapshot.AttackStep == AttackStep.AwaitingBlockDecision || snapshot.AttackStep == AttackStep.SelectingBlocker)
+                return snapshot.PendingAttack?.DefendingPlayer != LocalPlayer;
+            return snapshot.ActivePlayer != LocalPlayer;
         }
 
         private bool IsLocalBlockDecision() => snapshot?.PendingAttack?.DefendingPlayer == LocalPlayer &&

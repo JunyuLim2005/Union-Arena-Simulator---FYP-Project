@@ -1,0 +1,94 @@
+[
+  {
+    "case_id": "UA_FUNC_001",
+    "checks": [
+      "Editor: production IsCardMatchFilters matches supported names, case-insensitive names, and an unmatched name.",
+      "PlayMode: production ApplyFilters and UACardUI.SetupCard instantiate the actual matching card identities; case/whitespace normalization and unmatched search clear the displayed list after deferred destruction."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Deterministic three-card catalog fixture; does not validate remote artwork or every catalog name."
+    ]
+  },
+  {
+    "case_id": "UA_FUNC_002",
+    "checks": [
+      "Editor and PlayMode: name, type, color, Energy, AP, Trigger, series and trait filters are combined; one near-miss card for each condition is excluded.",
+      "PlayMode: actual instantiated result-card identities contain only the complete match; clearing all filter controls and search restores all nine fixture cards."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Exercises the production filter execution with deterministic controls and cards; dropdown pointer navigation is not separately timed."
+    ]
+  },
+  {
+    "case_id": "UA_FUNC_003",
+    "checks": [
+      "Production UADeckBuilderUI add/remove operations construct a valid 50-card deck with duplicate quantities and a parallel printing.",
+      "Production save and load UI handlers persist through UADeckManager and a real JSON file; exact printing identities, quantities and ordering survive reload."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Editor component test with isolated temporary save folder; does not open an operating-system file dialog."
+    ]
+  },
+  {
+    "case_id": "UA_FUNC_004",
+    "checks": [
+      "Production save rejects 49- and 51-card decks, five copies, mixed work codes, five Special triggers, five Color triggers, five Final triggers, and two copies of the officially restricted CGH-1-083 card (cap one).",
+      "Each rejected save preserves the working list, creates no saved file, and shows an active production Deck not saved dialog containing the applicable readable rule."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Editor component-level feedback visibility (active UI and text); rendered performance is measured separately in UA_NFR_001."
+    ]
+  },
+  {
+    "case_id": "UA_FUNC_005",
+    "checks": [
+      "Production UI edit/remove/add and save handlers persist edited identities and quantities through a subsequent load.",
+      "Production delete handler removes the real saved file and the name from both manager enumeration and the saved-deck dropdown."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Isolated Editor component save folder; filesystem failure paths are outside this report case."
+    ]
+  },
+  {
+    "case_id": "UA_NFR_001",
+    "checks": [
+      "Twenty individual normal local UI interactions alternate production confirmation Minimize and Restore buttons.",
+      "Each Stopwatch begins immediately before Button.onClick and ends after readback observes a changed automatically rendered UI frame (960 by 540 isolated camera RenderTexture).",
+      "Requires at least 19 of 20 interactions to render feedback within 1000 ms; stores each action, duration and rendered-change flag plus environment information in tmp/report-ui-response-times.json and NUnit output."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Explicitly ignored with a Null graphics device; a -nographics result is not performance evidence.",
+      "Measures button-event dispatch to rendered feedback for confirmation controls, including next-frame and readback cost; excludes physical mouse input, display scanout, remote content and network delays.",
+      "Editor graphics fixture measurements apply only to the recorded environment and this interaction sample, not a Windows standalone compatibility claim."
+    ]
+  },
+  {
+    "case_id": "UA_NFR_002",
+    "checks": [
+      "Production battle scene and presenter display AP, local/opponent generated Energy, both Life counts, phase and active-player information from authoritative snapshots for either local seat.",
+      "Tests Main, Attack/Battle and End phases plus Your turn/Opponent's turn; required labels must be active, nontransparent, attached to an enabled Canvas and overlap the gameplay viewport without opening a menu."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Checks production HUD geometry, visibility state and text; does not establish human readability or pixel-perfect layout at all resolutions."
+    ]
+  },
+  {
+    "case_id": "UA_NFR_003",
+    "checks": [
+      "Production battle scene presents an enabled actionable outline for a permitted local hand card, none for a non-permitted hand card, and clears legality feedback at phase end.",
+      "Production gameplay rejection entry point for InsufficientActionPoints must result in active readable on-screen text explaining insufficient AP; a stored enum or Console message does not satisfy the assertion."
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Selection tests use authoritative availability snapshots to isolate presentation, rather than re-testing domain legality.",
+      "The rejection-feedback check can expose an existing implementation gap: its outcome must be read from the execution results, not assumed to pass."
+    ]
+  }
+]

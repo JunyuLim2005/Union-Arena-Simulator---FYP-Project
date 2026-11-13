@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using FYP.UA.MatchCore;
+using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -19,10 +20,13 @@ namespace FYP.UA.Networking.Tests
         private UATutorialOverlayUI overlay;
         private RectTransform target;
         private float now;
+        private string previousProgressPrefix;
 
         [SetUp]
         public void SetUp()
         {
+            previousProgressPrefix = UATutorialProgressStore.KeyPrefix;
+            UATutorialProgressStore.KeyPrefix = "FYP.Tests.Tutorial.Overlay." + Guid.NewGuid().ToString("N") + ".";
             now = 0;
             overlay = CreateOverlay(null);
             root = overlay.gameObject;
@@ -35,7 +39,14 @@ namespace FYP.UA.Networking.Tests
             target.anchoredPosition = new Vector2(300, -100);
         }
 
-        [TearDown] public void TearDown() => UnityEngine.Object.DestroyImmediate(root);
+        [TearDown]
+        public void TearDown()
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            foreach (UATutorialLesson lesson in Enum.GetValues(typeof(UATutorialLesson)))
+                PlayerPrefs.DeleteKey(UATutorialProgressStore.KeyPrefix + (int)lesson);
+            UATutorialProgressStore.KeyPrefix = previousProgressPrefix;
+        }
 
         [UnityTest]
         public IEnumerator HintAppearsAfterSixSecondsWithoutValidAction()
@@ -393,6 +404,7 @@ namespace FYP.UA.Networking.Tests
             try
             {
                 Call(owner, "Start");
+                Call(owner, "StartLesson", UATutorialLesson.FullBasics);
                 Call(owner, "HandleSceneLoaded", battle, LoadSceneMode.Single);
                 var host = (UATutorialMatchHost)owner.GetType().GetProperty("Host").GetValue(owner);
                 Assert.That(host, Is.Not.Null);

@@ -36,8 +36,10 @@ public sealed class UANetworkBattleBinding : IDisposable
             inMemoryHost.enabled = false;
         presenter.ConfigureLocalPlayer(localPlayer);
         presenter.ConfigureReturnToLobby(returnToLobby);
-        inputAdapter.Configure(command => coordinator.Submit(command),
-            localPlayer.Value);
+        inputAdapter.Configure(command =>
+        {
+            if (!coordinator.Submit(command)) HandleCommandRejected(RejectReason.InvalidState);
+        }, localPlayer.Value);
         presenter.BeginRecovery();
         presenterRecoveryPending = true;
         inputAdapter.SetInputEnabled(false);

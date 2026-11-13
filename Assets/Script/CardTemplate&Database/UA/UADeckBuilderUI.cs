@@ -25,6 +25,12 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     public TMP_Dropdown savedDecksDropdown;
     public Button useCoverButton;
 
+    [Header("Your deck")]
+    public Image deckProgressFill;
+    public TMP_Text deckCompletionText;
+    public TMP_Text deckBreakdownText;
+    public TMP_Text deckEmptyText;
+
     private readonly List<string> seriesTokens = new List<string> { "All" };
     private readonly List<string> traitTokens = new List<string> { "All" };
     private readonly Dictionary<string, string> traitAliases = new Dictionary<string, string>();
@@ -424,23 +430,65 @@ public class UADeckBuilderUI : BaseDeckBuilderUI<UACardTemplate>
     {
         if (deckContentParent == null || deckManager == null) return;
 
-        foreach (Transform child in deckContentParent)
-            Destroy(child.gameObject);
-
-        // 直接遍历 deckList，每张卡单独一个格子
-        foreach (string id in deckManager.deckList)
+        RectTransform content = deckContentParent as RectTransform;
+        Vector2 previousPosition = content != null ? content.anchoredPosition : Vector2.zero;
+        foreach (Transform child in deckContentParent.Cast<Transform>().ToArray())
         {
-            UACardTemplate data = UACardDatabase.Instance.GetCardData(id);
-            if (data == null) continue;
-
-            GameObject entry = Instantiate(deckCardPrefab, deckContentParent);
-            UADeckEntryUI entryUI = entry.GetComponent<UADeckEntryUI>();
-            if (entryUI != null)
-                entryUI.Setup(data, 0, this);
+            child.gameObject.SetActive(false);
+            if (Application.isPlaying) Destroy(child.gameObject);
+            else DestroyImmediate(child.gameObject);
         }
 
+        int characters = 0, events = 0, fields = 0;
+        foreach (IGrouping<string, string> copies in deckManager.deckList.GroupBy(id => id))
+        {
+            UACardTemplate data = UACardDatabase.Instance?.GetCardData(copies.Key);
+            int quantity = copies.Count();
+            switch (data?.CardType)
+            {
+                case "キャラクター": case "Character": characters += quantity; break;
+                case "イベント": case "Event": events += quantity; break;
+                case "フィールド": case "Field": fields += quantity; break;
+            }
+
+            GameObject entry = Instantiate(deckCardPrefab, deckContentParent);
+            entry.SetActive(true);
+            UADeckEntryUI entryUI = entry.GetComponent<UADeckEntryUI>();
+            if (entryUI != null)
+            {
+                if (data != null) entryUI.Setup(data, quantity, this);
+                else entryUI.SetupUnavailable(copies.Key, quantity, this);
+            }
+        }
+
+        int total = deckManager.deckList.Count;
+        int remaining = deckManager.MaxDeckSize - total;
         if (deckCountText != null)
-            deckCountText.text = $"{deckManager.deckList.Count} / {deckManager.MaxDeckSize}";
+        {
+            deckCountText.text = $"{total} / {deckManager.MaxDeckSize}";
+            deckCountText.color = remaining == 0 ? FYP.UA.Presentation.UAModernTheme.Accent :
+                remaining > 0 ? new Color32(225, 195, 123, 255) : FYP.UA.Presentation.UAModernTheme.Danger;
+        }
+        if (deckProgressFill != null)
+        {
+            deckProgressFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)total / deckManager.MaxDeckSize), 1);
+            deckProgressFill.color = remaining < 0 ? FYP.UA.Presentation.UAModernTheme.Danger : FYP.UA.Presentation.UAModernTheme.Accent;
+        }
+        if (deckCompletionText != null)
+            deckCompletionText.text = remaining == 0 ? $"{total} cards · Complete card list" :
+                remaining > 0 ? $"Add {remaining} more cards to complete your deck" : $"Remove {-remaining} cards to reach {deckManager.MaxDeckSize}";
+        if (deckBreakdownText != null)
+            deckBreakdownText.text = $"{characters} Characters  ·  {events} Events  ·  {fields} Fields\nUp to {deckManager.MaxCopiesPerCard} copies of each card.";
+        if (deckEmptyText != null) deckEmptyText.gameObject.SetActive(total == 0);
+
+        if (content != null)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            ScrollRect scroll = content.GetComponentInParent<ScrollRect>();
+            if (scroll != null && scroll.viewport != null)
+                content.anchoredPosition = new Vector2(previousPosition.x,
+                    Mathf.Clamp(previousPosition.y, 0, Mathf.Max(0, content.rect.height - scroll.viewport.rect.height)));
+        }
     }
 
     // 双击加入时调用

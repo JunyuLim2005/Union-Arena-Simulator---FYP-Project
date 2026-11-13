@@ -57,7 +57,13 @@ namespace FYP.UA.MatchCore
                 return CommandResult.Reject(RejectReason.DuplicateAction);
             }
 
-            if (command.ExpectedRevision < state.Revision)
+            // Both seats may submit against the same snapshot. Only an unlocked
+            // choice in the current RPS round may bypass a stale revision.
+            bool concurrentOpeningChoice = command.Command is SubmitRpsChoiceCommand rps &&
+                state.OpeningDuel?.Phase == OpeningDuelPhase.Choosing &&
+                rps.Round == state.OpeningDuel.Round &&
+                !state.OpeningDuel.Choice(authenticatedPlayer).HasValue;
+            if (command.ExpectedRevision < state.Revision && !concurrentOpeningChoice)
             {
                 return CommandResult.Reject(RejectReason.StaleRevision);
             }
@@ -67,7 +73,10 @@ namespace FYP.UA.MatchCore
                 return CommandResult.Reject(RejectReason.FutureRevision);
             }
 
-            if (authenticatedPlayer != ExpectedPlayer(state))
+            bool openingCommand = command.Command is SubmitRpsChoiceCommand || command.Command is ChooseTurnOrderCommand;
+            if (!openingCommand && state.OpeningDuel?.IsActive == true)
+                return CommandResult.Reject(RejectReason.WrongPhase);
+            if (!openingCommand && authenticatedPlayer != ExpectedPlayer(state))
             {
                 return CommandResult.Reject(RejectReason.WrongPlayer);
             }
@@ -183,6 +192,16 @@ namespace FYP.UA.MatchCore
             PlayerId actor,
             MatchCommand command)
         {
+            if (command is SubmitRpsChoiceCommand rps)
+            {
+                SetupResult result = OpeningDuelEngine.Submit(state, actor, rps.Round, rps.Choice);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
+            if (command is ChooseTurnOrderCommand order)
+            {
+                SetupResult result = OpeningDuelEngine.ChooseTurnOrder(state, actor, order.GoFirst);
+                return DispatchResult.From(result.Accepted, result.Reason);
+            }
             if (command is AdvancePhaseCommand)
             {
                 PhaseAdvanceResult result = UAPhaseEngine.Advance(
@@ -464,6 +483,10 @@ namespace FYP.UA.MatchCore
 
         private RuleResult ResolveCompletedEffect(MatchState state)
         {
+            if (PlayEngine.TryResolveRaidPosition(state, out RuleResult raidPosition))
+            {
+                return raidPosition;
+            }
             if (attackEndEngine.TryResolveSystemSession(
                 state, out RuleResult system))
             {
@@ -585,7 +608,8 @@ namespace FYP.UA.MatchCore
                 eventType = MatchEventType.BlockPassed;
                 payload = string.Empty;
             }
-            else if (command is BeginBlockSelectionCommand)
+            else if (command is BeginBlockSelectionCommand ||
+                command is SubmitRpsChoiceCommand || command is ChooseTurnOrderCommand)
             {
                 hasSpecificEvent = false;
             }
@@ -804,6 +828,11 @@ namespace FYP.UA.MatchCore
     {
         public static void AssertValid(MatchState state)
         {
+            if (state.OpeningDuel?.IsActive == true &&
+                (state.PendingDecision != null || state.PendingEffectSession != null ||
+                 state.PendingAttack != null || state.Phase != UAPhase.Start ||
+                 state.Players.Any(player => player.Hand.Count != 0 || player.Life.Count != 0 || player.TurnsStarted != 0)))
+                throw new InvalidOperationException("Opening duel must precede dealing and gameplay.");
             if (state.Revision < 0 || state.SessionSequence < 0 ||
                 state.TurnNumber < 1)
             {

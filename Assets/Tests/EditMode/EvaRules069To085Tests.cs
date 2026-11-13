@@ -224,18 +224,24 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(state.Player(0).Hand, Does.Contain(card));
         }
 
-        [Test]
-        public void Eva074ActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn()
+        [TestCase(Eva074)]
+        [TestCase("UA44ST/EVA-1-102R")]
+        public void EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(
+            string triggerCardId)
         {
-            MatchState state = CreateTriggerState(Eva074);
+            MatchState state = CreateTriggerState(triggerCardId);
             CardState target = AddSyntheticCharacter(state.Player(1),
                 "active-target", 1000, CardZone.FrontLine);
             target.Orientation = CardOrientation.Rested;
 
             OpenCurrentTrigger(state);
             EffectSessionState targetSession = state.PendingEffectSession;
+            Assert.That(targetSession, Is.Not.Null,
+                "Confirming Active Trigger must open character selection.");
             Assert.That(targetSession.Kind,
                 Is.EqualTo(EffectSessionKind.ActiveTriggerTarget));
+            Assert.That(targetSession.CandidateTokens,
+                Has.None.EqualTo(target.TopInstanceId));
             CommandResult resolve = Process(state, 1, "074-target",
                 new ResolveTriggerTargetCommand(targetSession.Id,
                     targetSession.TokenFor(target.TopInstanceId)));
@@ -427,6 +433,7 @@ namespace FYP.UA.MatchCore.Tests
                 new RaidCommand(raid.TopInstanceId, baseCard.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
+            PlayRuleFixture.ResolveRaidPosition(state);
             Assert.That(player.FrontLine.Single().TopInstanceId,
                 Is.EqualTo(raid.TopInstanceId));
             Assert.That(player.FrontLine.Single().Orientation,

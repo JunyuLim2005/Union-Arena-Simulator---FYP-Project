@@ -1,0 +1,132 @@
+{
+    "unityVersion": "6000.3.9f1",
+    "operatingSystem": "Windows 11  (10.0.26300)",
+    "graphicsDevice": "NVIDIA GeForce RTX 4070",
+    "method": "Stopwatch from production Button.onClick to first changed rendered UI frame; automatic camera RenderTexture readback after frame yield",
+    "width": 960,
+    "height": 540,
+    "withinOneSecond": 20,
+    "fraction": 1.0,
+    "interactions": [
+        {
+            "index": 1,
+            "action": "Minimize confirmation",
+            "milliseconds": 12.7676,
+            "renderedChange": true
+        },
+        {
+            "index": 2,
+            "action": "Restore confirmation",
+            "milliseconds": 10.4708,
+            "renderedChange": true
+        },
+        {
+            "index": 3,
+            "action": "Minimize confirmation",
+            "milliseconds": 8.824,
+            "renderedChange": true
+        },
+        {
+            "index": 4,
+            "action": "Restore confirmation",
+            "milliseconds": 10.447600000000002,
+            "renderedChange": true
+        },
+        {
+            "index": 5,
+            "action": "Minimize confirmation",
+            "milliseconds": 11.398100000000002,
+            "renderedChange": true
+        },
+        {
+            "index": 6,
+            "action": "Restore confirmation",
+            "milliseconds": 8.0619,
+            "renderedChange": true
+        },
+        {
+            "index": 7,
+            "action": "Minimize confirmation",
+            "milliseconds": 8.818,
+            "renderedChange": true
+        },
+        {
+            "index": 8,
+            "action": "Restore confirmation",
+            "milliseconds": 10.601700000000001,
+            "renderedChange": true
+        },
+        {
+            "index": 9,
+            "action": "Minimize confirmation",
+            "milliseconds": 9.383000000000001,
+            "renderedChange": true
+        },
+        {
+            "index": 10,
+            "action": "Restore confirmation",
+            "milliseconds": 9.949200000000002,
+            "renderedChange": true
+        },
+        {
+            "index": 11,
+            "action": "Minimize confirmation",
+            "milliseconds": 11.438600000000001,
+            "renderedChange": true
+        },
+        {
+            "index": 12,
+            "action": "Restore confirmation",
+            "milliseconds": 11.2565,
+            "renderedChange": true
+        },
+        {
+            "index": 13,
+            "action": "Minimize confirmation",
+            "milliseconds": 10.279,
+            "renderedChange": true
+        },
+        {
+            "index": 14,
+            "action": "Restore confirmation",
+            "milliseconds": 10.2085,
+            "renderedChange": true
+        },
+        {
+            "index": 15,
+            "action": "Minimize confirmation",
+            "milliseconds": 10.5996,
+            "renderedChange": true
+        },
+        {
+            "index": 16,
+            "action": "Restore confirmation",
+            "milliseconds": 10.6929,
+            "renderedChange": true
+        },
+        {
+            "index": 17,
+            "action": "Minimize confirmation",
+            "milliseconds": 13.688500000000002,
+            "renderedChange": true
+        },
+        {
+            "index": 18,
+            "action": "Restore confirmation",
+            "milliseconds": 10.110000000000002,
+            "renderedChange": true
+        },
+        {
+            "index": 19,
+            "action": "Minimize confirmation",
+            "milliseconds": 11.9632,
+            "renderedChange": true
+        },
+        {
+            "index": 20,
+            "action": "Restore confirmation",
+            "milliseconds": 9.632200000000001,
+            "renderedChange": true
+        }
+    ]
+}

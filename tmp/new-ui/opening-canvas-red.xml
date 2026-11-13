@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.276783">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1229" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.276783" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1264" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.237610" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="19188" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1265" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.232988" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1266" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="229" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.229801" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1269" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="226" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.225969" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1005" name="UAApplicationStyleBuilderTests" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.217531" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1010" name="AuthoredBattleControllerOpensDuelOnItsUiCanvas" fullname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests.AuthoredBattleControllerOpensDuelOnItsUiCanvas" methodname="AuthoredBattleControllerOpensDuelOnItsUiCanvas" classname="FYP.UA.EditorTests.UAApplicationStyleBuilderTests" runstate="Runnable" seed="1143541123" result="Failed" start-time="2026-11-06 01:48:49Z" end-time="2026-11-06 01:48:50Z" duration="1.174625" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  The opening modal must use the authored UI Canvas, not its scene-root controller.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAApplicationStyleBuilderTests.AuthoredBattleControllerOpensDuelOnItsUiCanvas () [0x00121] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAApplicationStyleBuilderTests.cs:131
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

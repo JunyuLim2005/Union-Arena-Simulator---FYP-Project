@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.2102013">
+  <test-suite type="TestSuite" id="2267" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1142" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.210201" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2259" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1085" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.180320" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="20056" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2260" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1085" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.166739" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2261" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1085" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.154185" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2262" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1085" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.138635" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2263" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1085" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.124426" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1153" name="ReportInterfaceCasesTests" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:37Z" duration="3.072439" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1161" name="InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" methodname="InvalidHandDragExplainsPhaseRestrictionWithoutSendingCommand" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="168132650" result="Passed" start-time="2026-11-07 17:53:34Z" end-time="2026-11-07 17:53:36Z" duration="1.853064" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+]]></output>
+                </test-case>
+                <test-case id="1160" name="OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" methodname="OpponentTurnPhaseButtonExplainsWhyNoPhaseCanBeSelected" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="1443750728" result="Passed" start-time="2026-11-07 17:53:36Z" end-time="2026-11-07 17:53:36Z" duration="0.578268" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+]]></output>
+                </test-case>
+                <test-case id="1159" name="RejectedGameplayActionHasUnderstandableVisibleFeedback" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback" methodname="RejectedGameplayActionHasUnderstandableVisibleFeedback" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="1969656644" result="Passed" start-time="2026-11-07 17:53:36Z" end-time="2026-11-07 17:53:37Z" duration="0.606065" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NFR_003" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

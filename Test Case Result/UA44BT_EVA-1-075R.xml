@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-075" name="UA44BT/EVA-1-075R" result="Passed" total="4" testcasecount="4" passed="4" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.035976">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-075R" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-075R" result="Passed">
+    <test-case id="2005" name="Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" methodname="Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1403302898" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.014485" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2006" name="Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" methodname="Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="216316426" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.007906" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2004" name="Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" methodname="Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="900199621" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.004837" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2003" name="Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" methodname="Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="652269646" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.008748" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

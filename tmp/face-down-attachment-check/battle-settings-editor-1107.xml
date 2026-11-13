@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="25" result="Failed(Child)" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.5056262">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1551" result="Failed" site="Child" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.505626" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1312" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="268" result="Failed" site="Child" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.461382" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33340" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1313" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="268" result="Failed" site="Child" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.455130" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1314" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="268" result="Failed" site="Child" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.448955" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1317" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="265" result="Failed" site="Child" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:09:30Z" duration="56.442469" total="25" passed="21" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1029" name="UABattleStyleBuilderTests" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:08:37Z" duration="4.128938" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1033" name="BlueprintKeepsControllerBindingsAndIsRepeatable" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.BlueprintKeepsControllerBindingsAndIsRepeatable" methodname="BlueprintKeepsControllerBindingsAndIsRepeatable" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="694683472" result="Passed" start-time="2026-11-07 11:08:33Z" end-time="2026-11-07 11:08:36Z" duration="2.383918" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1031" name="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.FieldRowsReserveSpaceAndBpStaysWithinEachSlot" methodname="FieldRowsReserveSpaceAndBpStaysWithinEachSlot" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="508868582" result="Passed" start-time="2026-11-07 11:08:36Z" end-time="2026-11-07 11:08:36Z" duration="0.606407" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1032" name="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" methodname="SidebarUsesCountOnlyZonesAndHistoryHasVerticalScrollbar" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="1742958172" result="Passed" start-time="2026-11-07 11:08:36Z" end-time="2026-11-07 11:08:37Z" duration="0.579987" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1030" name="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" fullname="FYP.UA.EditorTests.UABattleStyleBuilderTests.WebBlueprintHasLeftStatusCentralFieldAndRightDetail" methodname="WebBlueprintHasLeftStatusCentralFieldAndRightDetail" classname="FYP.UA.EditorTests.UABattleStyleBuilderTests" runstate="Runnable" seed="469389620" result="Passed" start-time="2026-11-07 11:08:37Z" end-time="2026-11-07 11:08:37Z" duration="0.532039" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1278" name="UASettingsSceneBuilderTests" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" testcasecount="21" result="Failed" site="Child" start-time="2026-11-07 11:08:37Z" end-time="2026-11-07 11:09:30Z" duration="52.304158" total="21" passed="17" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1279" name="DropdownOptionsUseReadableDarkPaletteInEveryState" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.DropdownOptionsUseReadableDarkPaletteInEveryState" methodname="DropdownOptionsUseReadableDarkPaletteInEveryState" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="40401917" result="Passed" start-time="2026-11-07 11:08:37Z" end-time="2026-11-07 11:08:39Z" duration="1.689726" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1301" name="ProductionVerifierRejectsBrokenSettingsContract" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-07 11:08:39Z" end-time="2026-11-07 11:08:58Z" duration="18.837887" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1288" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;active&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;active&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1745774446" result="Passed" start-time="2026-11-07 11:08:39Z" end-time="2026-11-07 11:08:41Z" duration="1.663532" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1289" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;raycast&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;raycast&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="791897073" result="Passed" start-time="2026-11-07 11:08:41Z" end-time="2026-11-07 11:08:42Z" duration="1.334114" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1290" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;order&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;order&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1587811548" result="Passed" start-time="2026-11-07 11:08:42Z" end-time="2026-11-07 11:08:43Z" duration="1.318283" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1291" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;reference&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;reference&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="302483821" result="Passed" start-time="2026-11-07 11:08:43Z" end-time="2026-11-07 11:08:45Z" duration="1.416691" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1292" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;slider&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;slider&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1101614001" result="Passed" start-time="2026-11-07 11:08:45Z" end-time="2026-11-07 11:08:46Z" duration="1.405436" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1293" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;dropdown&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;dropdown&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1764406" result="Passed" start-time="2026-11-07 11:08:46Z" end-time="2026-11-07 11:08:48Z" duration="1.469589" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1294" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;audio&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;audio&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="852669756" result="Passed" start-time="2026-11-07 11:08:48Z" end-time="2026-11-07 11:08:49Z" duration="1.492945" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1295" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;extra-button&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;extra-button&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="692350370" result="Passed" start-time="2026-11-07 11:08:49Z" end-time="2026-11-07 11:08:51Z" duration="1.466488" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1296" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;renamed-button&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;renamed-button&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="176863723" result="Passed" start-time="2026-11-07 11:08:51Z" end-time="2026-11-07 11:08:52Z" duration="1.523762" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1297" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-missing&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-missing&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="763777269" result="Passed" start-time="2026-11-07 11:08:52Z" end-time="2026-11-07 11:08:54Z" duration="1.445467" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1298" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-disabled&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-disabled&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1922943164" result="Passed" start-time="2026-11-07 11:08:54Z" end-time="2026-11-07 11:08:55Z" duration="1.408665" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1299" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-inactive&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-inactive&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="957689867" result="Passed" start-time="2026-11-07 11:08:55Z" end-time="2026-11-07 11:08:56Z" duration="1.485213" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1300" name="ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-extra&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.ProductionVerifierRejectsBrokenSettingsContract(&quot;listener-extra&quot;)" methodname="ProductionVerifierRejectsBrokenSettingsContract" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1527311444" result="Passed" start-time="2026-11-07 11:08:56Z" end-time="2026-11-07 11:08:58Z" duration="1.386491" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="ParameterizedMethod" id="1286" name="RebuildReconcilesSavedOwnedHierarchy" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-07 11:08:58Z" end-time="2026-11-07 11:09:26Z" duration="28.320792" total="6" passed="2" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1280" name="RebuildReconcilesSavedOwnedHierarchy(&quot;renamed-back&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;renamed-back&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1178459717" result="Failed" label="Error" start-time="2026-11-07 11:08:58Z" end-time="2026-11-07 11:09:02Z" duration="4.567508" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.IO.IOException : Win32 IO returned 1224. Path: C:\Users\Inori\Unity\FYP\Assets\Scenes\UA\UA Settings.unity]]></message>
+                    <stack-trace><![CDATA[  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share, System.Int32 bufferSize, System.Boolean anonymous, System.IO.FileOptions options) [0x0019e] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at (wrapper remoting-invoke-with-check) System.IO.FileStream..ctor(string,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare)
+  at System.IO.File.InternalWriteAllBytes (System.String path, System.Byte[] bytes) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.File.WriteAllBytes (System.String path, System.Byte[] bytes) [0x00039] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy (System.String mutation) [0x006a4] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UASettingsSceneBuilderTests.cs:145 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+                <test-case id="1281" name="RebuildReconcilesSavedOwnedHierarchy(&quot;duplicates-and-stale&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;duplicates-and-stale&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="407058570" result="Passed" start-time="2026-11-07 11:09:02Z" end-time="2026-11-07 11:09:07Z" duration="4.673916" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+                <test-case id="1282" name="RebuildReconcilesSavedOwnedHierarchy(&quot;reordered-canonical&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;reordered-canonical&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="2133992880" result="Passed" start-time="2026-11-07 11:09:07Z" end-time="2026-11-07 11:09:12Z" duration="4.838952" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+                <test-case id="1283" name="RebuildReconcilesSavedOwnedHierarchy(&quot;inactive-authored-objects&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;inactive-authored-objects&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="146496282" result="Failed" label="Error" start-time="2026-11-07 11:09:12Z" end-time="2026-11-07 11:09:17Z" duration="4.779495" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.IO.IOException : Win32 IO returned 1224. Path: C:\Users\Inori\Unity\FYP\Assets\Scenes\UA\UA Settings.unity]]></message>
+                    <stack-trace><![CDATA[  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share, System.Int32 bufferSize, System.Boolean anonymous, System.IO.FileOptions options) [0x0019e] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at (wrapper remoting-invoke-with-check) System.IO.FileStream..ctor(string,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare)
+  at System.IO.File.InternalWriteAllBytes (System.String path, System.Byte[] bytes) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.File.WriteAllBytes (System.String path, System.Byte[] bytes) [0x00039] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy (System.String mutation) [0x006a4] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UASettingsSceneBuilderTests.cs:145 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+                <test-case id="1284" name="RebuildReconcilesSavedOwnedHierarchy(&quot;removed-listener&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;removed-listener&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1450321341" result="Failed" label="Error" start-time="2026-11-07 11:09:17Z" end-time="2026-11-07 11:09:21Z" duration="4.675823" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.IO.IOException : Win32 IO returned 1224. Path: C:\Users\Inori\Unity\FYP\Assets\Scenes\UA\UA Settings.unity]]></message>
+                    <stack-trace><![CDATA[  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share, System.Int32 bufferSize, System.Boolean anonymous, System.IO.FileOptions options) [0x0019e] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at (wrapper remoting-invoke-with-check) System.IO.FileStream..ctor(string,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare)
+  at System.IO.File.InternalWriteAllBytes (System.String path, System.Byte[] bytes) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.File.WriteAllBytes (System.String path, System.Byte[] bytes) [0x00039] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy (System.String mutation) [0x006a4] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UASettingsSceneBuilderTests.cs:145 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+                <test-case id="1285" name="RebuildReconcilesSavedOwnedHierarchy(&quot;disabled-listener&quot;)" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy(&quot;disabled-listener&quot;)" methodname="RebuildReconcilesSavedOwnedHierarchy" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="361888340" result="Failed" label="Error" start-time="2026-11-07 11:09:21Z" end-time="2026-11-07 11:09:26Z" duration="4.772628" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.IO.IOException : Win32 IO returned 1224. Path: C:\Users\Inori\Unity\FYP\Assets\Scenes\UA\UA Settings.unity]]></message>
+                    <stack-trace><![CDATA[  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share, System.Int32 bufferSize, System.Boolean anonymous, System.IO.FileOptions options) [0x0019e] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode, System.IO.FileAccess access, System.IO.FileShare share) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at (wrapper remoting-invoke-with-check) System.IO.FileStream..ctor(string,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare)
+  at System.IO.File.InternalWriteAllBytes (System.String path, System.Byte[] bytes) [0x00000] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at System.IO.File.WriteAllBytes (System.String path, System.Byte[] bytes) [0x00039] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.EditorTests.UASettingsSceneBuilderTests.RebuildReconcilesSavedOwnedHierarchy (System.String mutation) [0x006a4] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UASettingsSceneBuilderTests.cs:145 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[UA Settings repeat-build validation passed.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1287" name="RepeatedBuildProducesCompleteSettingsScene" fullname="FYP.UA.EditorTests.UASettingsSceneBuilderTests.RepeatedBuildProducesCompleteSettingsScene" methodname="RepeatedBuildProducesCompleteSettingsScene" classname="FYP.UA.EditorTests.UASettingsSceneBuilderTests" runstate="Runnable" seed="1260831141" result="Passed" start-time="2026-11-07 11:09:26Z" end-time="2026-11-07 11:09:30Z" duration="3.404490" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[UA Settings repeat-build validation passed.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

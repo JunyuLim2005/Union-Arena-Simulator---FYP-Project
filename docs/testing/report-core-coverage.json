@@ -1,0 +1,39 @@
+[
+  {
+    "case_id": "UA_FUNC_006",
+    "checks": ["Both players receive seven opening cards from fifty-card decks with initial field zones empty", "Mulligans resolve in player order before seven Life cards are dealt", "Keep/redraw combinations preserve every unique physical card ID and deck counts", "Replacement hands exclude rejected hand cards and do not mutate the other player's hand", "First player skips first normal draw, begins with one AP, and official per-player AP curve grows and caps at three"],
+    "limitations": [],
+    "external_required": []
+  },
+  {
+    "case_id": "UA_FUNC_007",
+    "checks": ["Extra-draw decision blocks phase advance until answered", "Accepting extra draw costs one AP and draws exactly one; declining spends nothing", "Flow proceeds Move, Main, Attack, End and then opponent Draw with normal draw and two AP", "Mandatory hand-limit choice prevents turn pass until exact discard completes", "Mandatory When Played effect selection prevents Main exit until resolved"],
+    "limitations": [],
+    "external_required": []
+  },
+  {
+    "case_id": "UA_FUNC_008",
+    "checks": ["Legal Front-Line and Energy-Line character plays pay printed two AP", "Required Energy is checked as a total and colour condition and is not consumed or rested", "Insufficient AP, insufficient total Energy and wrong Energy colour reject atomically", "Rejected action leaves authoritative state, source hand and field unchanged"],
+    "limitations": [],
+    "external_required": []
+  },
+  {
+    "case_id": "UA_FUNC_009",
+    "checks": ["Wrong-player, wrong-phase, duplicate, stale-revision and invalid-target commands return the expected rejection", "Every rejected command emits no events and leaves the complete canonical authoritative state byte-equivalent"],
+    "limitations": [],
+    "external_required": []
+  },
+  {
+    "case_id": "UA_FUNC_010",
+    "checks": ["Attack rests source and reserves/reveals damage Life before defender's trigger decisions", "BP comparison sidelines equal-BP blocker while lower-BP attacker leaves both characters in play", "Damage keyword selects its full damage count and Life remains pending until confirmation", "Multiple Life cards reveal together; defender chooses next trigger; target trigger completes before next panel", "Zero-Life victory waits until all revealed Life confirmations complete", "Confirmed outcome and winner agree, pending combat state clears, and subsequent gameplay commands reject without mutation"],
+    "limitations": [],
+    "external_required": [
+      { "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.EqualBpSendsBlockerOutsideAndNeverSendsAttackerOutside", "instances": 1, "platform": "EditMode" },
+      { "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.LowerBpAttackerDoesNotSidelineEitherCharacter", "instances": 1, "platform": "EditMode" },
+      { "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.DamageKeywordReplacesDirectOneDamageAndAttackerSelectsAllLifeCards", "instances": 1, "platform": "EditMode" },
+      { "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.MultipleLifeCardsRevealTogetherAndDefenderChoosesNextCard", "instances": 1, "platform": "EditMode" },
+      { "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.SelectingOneImmediateTriggerReopensSelectionForTheOther", "instances": 1, "platform": "EditMode" },
+      { "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TargetTriggerFinishesBeforeNextTriggerPanelOpens", "instances": 1, "platform": "EditMode" }
+    ]
+  }
+]

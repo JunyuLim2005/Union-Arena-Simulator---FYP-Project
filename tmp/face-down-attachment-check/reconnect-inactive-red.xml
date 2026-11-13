@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.1808304">
+  <test-suite type="TestSuite" id="2264" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1139" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.180830" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2256" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1082" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.150897" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="2380" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2257" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1082" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.132979" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2258" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1082" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.116715" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2259" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1082" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.100500" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2260" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1082" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.083019" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1950" name="UANetworkCoordinatorTests" fullname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" classname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" runstate="Runnable" testcasecount="34" result="Failed" site="Child" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.068379" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1978" name="StoppedNetworkManagerStillCompletesRestartShutdown" fullname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests.StoppedNetworkManagerStillCompletesRestartShutdown" methodname="StoppedNetworkManagerStillCompletesRestartShutdown" classname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" runstate="Runnable" seed="124216653" result="Failed" start-time="2026-11-07 04:31:27Z" end-time="2026-11-07 04:31:27Z" duration="0.042744" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Shutdown on an inactive NGO manager must still release the pending restart.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UANetworkCoordinatorTests+<StoppedNetworkManagerStillCompletesRestartShutdown>d__30.MoveNext () [0x000eb] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UANetworkCoordinatorTests.cs:833
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

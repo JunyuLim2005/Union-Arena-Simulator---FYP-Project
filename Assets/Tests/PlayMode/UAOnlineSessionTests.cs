@@ -649,6 +649,88 @@ namespace FYP.UA.Networking.Tests
         }
 
         [UnityTest]
+        public IEnumerator TransientReconnectFailureRetainsRoomAndRetries()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform { FailReconnectAttempts = 1 };
+                platform.Rooms.Add(Room("room"));
+                var bridge = new FakeBootstrapSession();
+                using var online = Create(platform, _ => bridge);
+                await online.InitializeAsync("Client");
+                await online.RefreshRoomsAsync();
+                await online.JoinRoomAsync("room", ValidDeck());
+
+                Assert.That(online.TryBeginReconnect(), Is.True);
+                await online.ReconnectAsync();
+
+                Assert.That(platform.ReconnectCalls, Is.EqualTo(2));
+                Assert.That(platform.LeaveCalls, Is.Zero,
+                    "A temporary network failure must not dispose the match and its reconnect credentials.");
+                Assert.That(bridge.Disposed, Is.False);
+                Assert.That(online.RoomSession, Is.SameAs(bridge));
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectWaitsForNgoToBecomeReadyWithoutLeavingRoom()
+        {
+            return Run(async () =>
+            {
+                var platform = new FakeOnlinePlatform();
+                platform.Rooms.Add(Room("room"));
+                var bridge = new FakeBootstrapSession();
+                int attempts = 0;
+                using var online = Create(platform, _ => bridge,
+                    reattach: () => ++attempts > 1);
+                await online.InitializeAsync("Client");
+                await online.RefreshRoomsAsync();
+                await online.JoinRoomAsync("room", ValidDeck());
+                Assert.That(online.TryBeginReconnect(), Is.True);
+
+                await online.ReconnectAsync();
+
+                Assert.That(attempts, Is.EqualTo(2));
+                Assert.That(platform.ReconnectCalls, Is.EqualTo(1),
+                    "Waiting for NGO must not reacquire the cloud membership.");
+                Assert.That(platform.LeaveCalls, Is.Zero);
+                Assert.That(bridge.Disposed, Is.False);
+                Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.InRoom));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator ReconnectRetriesStopOnLeaveAndDeadline()
+        {
+            return Run(async () =>
+            {
+                foreach (bool leave in new[] { true, false })
+                {
+                    var platform = new FakeOnlinePlatform
+                    {
+                        ReconnectError = new UAOnlineException(
+                            UAOnlineErrorCode.ConnectionFailed, "Still offline")
+                    };
+                    platform.Rooms.Add(Room("room"));
+                    var bridge = new FakeBootstrapSession();
+                    using var online = Create(platform, _ => bridge,
+                        operationTimeout: TimeSpan.FromMilliseconds(100));
+                    await online.InitializeAsync("Client");
+                    await online.RefreshRoomsAsync();
+                    await online.JoinRoomAsync("room", ValidDeck());
+                    Assert.That(online.TryBeginReconnect(), Is.True);
+                    if (leave)
+                        await online.LeaveAsync();
+                    await online.ReconnectAsync();
+                    Assert.That(platform.ReconnectCalls, Is.EqualTo(1));
+                    Assert.That(bridge.Disposed, Is.True);
+                    Assert.That(online.State, Is.EqualTo(UAOnlineSessionState.Browsing));
+                }
+            });
+        }
+
+        [UnityTest]
         public IEnumerator ClientDisconnectReconnectsSessionThenReattachesNgo()
         {
             return Run(async () =>
@@ -1087,6 +1169,7 @@ namespace FYP.UA.Networking.Tests
             public int JoinCalls;
             public int LeaveCalls;
             public int ReconnectCalls;
+            public int FailReconnectAttempts;
             public bool PauseReconnect;
             public Exception ReconnectError;
             private readonly TaskCompletionSource<bool> reconnectGate =
@@ -1148,6 +1231,9 @@ namespace FYP.UA.Networking.Tests
                 ReconnectedId = roomId;
                 if (PauseReconnect)
                     await reconnectGate.Task;
+                if (FailReconnectAttempts-- > 0)
+                    throw new UAOnlineException(UAOnlineErrorCode.ConnectionFailed,
+                        "Temporary network failure");
                 if (ReconnectError != null)
                     throw ReconnectError;
                 HasActiveSession = true;

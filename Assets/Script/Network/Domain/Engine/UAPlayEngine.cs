@@ -29,6 +29,8 @@ namespace FYP.UA.MatchCore
 
     public sealed class UAPlayEngine
     {
+        public const string RaidPositionRuleId = "system.raid.position";
+        public const string RaidReplacementRuleId = "system.raid.replacement";
         private const int LineCapacity = 4;
         private readonly EvaRedRuleRegistry rules;
 
@@ -276,8 +278,14 @@ namespace FYP.UA.MatchCore
                 return payment;
             }
 
+            bool choosePosition = target.Zone == CardZone.EnergyLine &&
+                string.IsNullOrEmpty(replacementFrontInstanceId);
             CapacityPlan capacity;
-            if (target.Zone == CardZone.EnergyLine)
+            if (choosePosition)
+            {
+                capacity = CapacityPlan.Accept(CardZone.EnergyLine, null);
+            }
+            else if (target.Zone == CardZone.EnergyLine)
             {
                 capacity = ValidateEntryCapacityAfterExit(
                     player,
@@ -303,7 +311,7 @@ namespace FYP.UA.MatchCore
             target.Modifiers.Clear();
             target.AddRaidLayer(raidCard);
             target.Orientation = CardOrientation.Active;
-            if (target.Zone == CardZone.EnergyLine)
+            if (target.Zone == CardZone.EnergyLine && !choosePosition)
             {
                 player.EnergyLine.Remove(target);
                 target.Zone = CardZone.FrontLine;
@@ -313,12 +321,84 @@ namespace FYP.UA.MatchCore
             NormalizeLine(player.FrontLine, CardZone.FrontLine);
             NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
             rules.ConsumePlayDiscount(state, actor, handDefinition);
+            if (choosePosition)
+            {
+                RecordFreeHandPlay(player, handDefinition, cost);
+                return new EffectSessionEngine().OpenChoice(state,
+                    new EffectChoiceRequest(RaidPositionRuleId,
+                        target.TopInstanceId, actor,
+                        EffectChoiceStepDefinition.ChooseOption("position",
+                            false, new[] { "stay", "move" })));
+            }
             RuleResult played = rules.OnPlayed(state, actor, target);
             if (played.Accepted)
             {
                 RecordFreeHandPlay(player, handDefinition, cost);
             }
             return played;
+        }
+
+        internal bool TryResolveRaidPosition(MatchState state,
+            out RuleResult result)
+        {
+            EffectSessionResolutionState resolution = state.CompletedEffectSession;
+            result = RuleResult.Accept();
+            if (resolution == null ||
+                (resolution.RuleId != RaidPositionRuleId &&
+                 resolution.RuleId != RaidReplacementRuleId))
+                return false;
+
+            PlayerMatchState player = state.Player(resolution.Owner);
+            CardState source = FindByTopId(player.EnergyLine,
+                resolution.SourceInstanceId);
+            if (source == null || !source.RaidAbilitiesEnabled || resolution.Cancelled)
+            {
+                result = RuleResult.Reject(RejectReason.InvalidTarget);
+                return true;
+            }
+
+            bool replacement = resolution.RuleId == RaidReplacementRuleId;
+            IReadOnlyList<string> selected = EvaRuleCards.Selection(resolution,
+                replacement ? "replacement" : "position");
+            if (selected.Count != 1 || !replacement &&
+                selected[0] != "stay" && selected[0] != "move")
+            {
+                result = RuleResult.Reject(RejectReason.InvalidSelection);
+                return true;
+            }
+
+            if (!replacement && selected[0] == "move" &&
+                player.FrontLine.Count >= LineCapacity)
+            {
+                state.CompletedEffectSession = null;
+                result = new EffectSessionEngine().OpenChoice(state,
+                    new EffectChoiceRequest(RaidReplacementRuleId,
+                        source.TopInstanceId, resolution.Owner,
+                        EffectChoiceStepDefinition.ChooseCards("replacement",
+                            1, 1, false, EffectCandidateQuery.FixedInstances(
+                                player.FrontLine.Select(card => card.TopInstanceId)))));
+                return true;
+            }
+
+            if (replacement || selected[0] == "move")
+            {
+                CapacityPlan capacity = ValidateEntryCapacityAfterExit(player,
+                    CardZone.FrontLine, replacement ? selected[0] : null, false);
+                if (!capacity.Result.Accepted)
+                {
+                    result = capacity.Result;
+                    return true;
+                }
+                ApplyReplacement(state, player, capacity);
+                player.EnergyLine.Remove(source);
+                source.Zone = CardZone.FrontLine;
+                player.FrontLine.Add(source);
+                NormalizeLine(player.FrontLine, CardZone.FrontLine);
+                NormalizeLine(player.EnergyLine, CardZone.EnergyLine);
+            }
+            state.CompletedEffectSession = null;
+            result = rules.OnPlayed(state, resolution.Owner, source);
+            return true;
         }
 
         public RuleResult TryMove(

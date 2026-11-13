@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 11:48:58Z" end-time="2026-11-06 11:48:59Z" duration="1.1788242">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1260" result="Failed" site="Child" start-time="2026-11-06 11:48:58Z" end-time="2026-11-06 11:48:59Z" duration="1.178824" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1290" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="250" result="Failed" site="Child" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.860887" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12524" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1291" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="250" result="Failed" site="Child" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.853227" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1292" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="250" result="Failed" site="Child" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.844670" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1295" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="247" result="Failed" site="Child" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.839980" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1067" name="UADeckBuilderFeedbackTests" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="15" result="Failed" site="Child" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.818836" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1076" name="DeckValidationExplainsTheRuleWithoutInternalEnumNames" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeckValidationExplainsTheRuleWithoutInternalEnumNames" methodname="DeckValidationExplainsTheRuleWithoutInternalEnumNames" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1801528257" result="Failed" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.129431" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: String containing "50 cards"
+  But was:  "Deck is invalid: NotFiftyCards."
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeckValidationExplainsTheRuleWithoutInternalEnumNames () [0x00017] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:117
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1075" name="FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" methodname="FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="808047574" result="Failed" start-time="2026-11-06 11:48:59Z" end-time="2026-11-06 11:48:59Z" duration="0.633217" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected string length 14 but was 18. Strings differ at index 5.
+  Expected: "Deck not saved"
+  But was:  "Deck already saved"
+  ----------------^
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00035] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:212
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedAutomaticLoadMustNotMarkTheWorkingDeckAsAlreadySaved () [0x0006a] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:110
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

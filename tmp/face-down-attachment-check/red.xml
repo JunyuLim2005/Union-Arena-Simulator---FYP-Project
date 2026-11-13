@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.9199068">
+  <test-suite type="TestSuite" id="2230" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1110" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.919907" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2222" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.879801" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="22008" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2223" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.864018" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2224" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.849919" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2225" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.833072" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2226" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1053" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.816926" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1158" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="370" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.791204" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="1488" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.741683" total="3" passed="1" failed="2" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1485" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(True,False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(True,False)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1875234660" result="Failed" start-time="2026-11-06 12:54:25Z" end-time="2026-11-06 12:54:26Z" duration="0.638483" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  A face-down attachment must not show Rei's front.
+  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity (System.Boolean identityVisible, System.Boolean identityRemembered) [0x001c6] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:9973
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1486" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,False)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1839037011" result="Passed" start-time="2026-11-06 12:54:26Z" end-time="2026-11-06 12:54:26Z" duration="0.037246" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1487" name="Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,True)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity(False,True)" methodname="Eva094AttachmentStaysFaceDownDespiteKnownIdentity" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="414791175" result="Failed" start-time="2026-11-06 12:54:26Z" end-time="2026-11-06 12:54:26Z" duration="0.028168" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  A face-down attachment must not show Rei's front.
+  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.Eva094AttachmentStaysFaceDownDespiteKnownIdentity (System.Boolean identityVisible, System.Boolean identityRemembered) [0x001c6] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:9973
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,13 @@
+{
+  "name": "FYP.UA.Online",
+  "rootNamespace": "FYP.UA.Networking",
+  "references": [
+    "FYP.UA.MatchCore",
+    "FYP.UA.Networking",
+    "Unity.Services.Multiplayer",
+    "Unity.Services.Core",
+    "Unity.Services.Core.Environments",
+    "Unity.Services.Authentication"
+  ],
+  "autoReferenced": true
+}

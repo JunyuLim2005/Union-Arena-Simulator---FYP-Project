@@ -8,6 +8,13 @@ namespace FYP.UA.MatchCore
         private const int OpeningHandSize = 7;
         private const int StartingLifeSize = 7;
 
+        public static MatchState CreateForNetwork(string matchId,
+            EvaRedDeckDefinition playerZeroDeck, EvaRedDeckDefinition playerOneDeck, int seed)
+        {
+            return CreateCore(matchId, playerZeroDeck, playerOneDeck, seed,
+                shuffle: true, openingDuel: true);
+        }
+
         public static MatchState Create(
             string matchId,
             EvaRedDeckDefinition playerZeroDeck,
@@ -33,7 +40,8 @@ namespace FYP.UA.MatchCore
             EvaRedDeckDefinition playerZeroDeck,
             EvaRedDeckDefinition playerOneDeck,
             int seed,
-            bool shuffle)
+            bool shuffle,
+            bool openingDuel = false)
         {
             if (string.IsNullOrWhiteSpace(matchId))
             {
@@ -67,13 +75,19 @@ namespace FYP.UA.MatchCore
                 Shuffle(state, playerZero.Deck);
                 Shuffle(state, playerOne.Deck);
             }
-            DealTop(playerZero, playerZero.Hand, OpeningHandSize, CardZone.Hand);
-            DealTop(playerOne, playerOne.Hand, OpeningHandSize, CardZone.Hand);
-            playerZero.TurnsStarted = 1;
+            if (openingDuel) state.OpeningDuel = new OpeningDuelState();
+            else DealOpeningHands(state);
+            return state;
+        }
+
+        internal static void DealOpeningHands(MatchState state)
+        {
+            foreach (PlayerMatchState player in state.Players)
+                DealTop(player, player.Hand, OpeningHandSize, CardZone.Hand);
+            state.Player(state.FirstPlayer).TurnsStarted = 1;
             state.PendingDecision = new PendingDecisionState(
                 DecisionKind.Mulligan,
-                playerZero.Id);
-            return state;
+                state.FirstPlayer);
         }
 
         public static SetupResult DecideMulligan(
@@ -103,11 +117,11 @@ namespace FYP.UA.MatchCore
                 ReturnHandAndRedraw(state, playerState);
             }
 
-            if (player.Value == 0)
+            if (player == state.FirstPlayer)
             {
                 state.PendingDecision = new PendingDecisionState(
                     DecisionKind.Mulligan,
-                    new PlayerId(1));
+                    state.OpponentOf(state.FirstPlayer));
                 return SetupResult.Accept();
             }
 
@@ -127,13 +141,16 @@ namespace FYP.UA.MatchCore
         }
 
         public static int RequiredAp(PlayerId player, int turn)
+            => RequiredAp(player, turn, new PlayerId(0));
+
+        public static int RequiredAp(PlayerId player, int turn, PlayerId firstPlayer)
         {
             if (turn < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(turn));
             }
 
-            int grownActionPoints = player.Value == 0
+            int grownActionPoints = player == firstPlayer
                 ? turn
                 : Math.Max(2, turn);
             return Math.Min(3, grownActionPoints);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using NUnit.Framework;
@@ -38,6 +39,15 @@ namespace FYP.UA.EditorTests
                 Assert.That(editor.deckNameInput.text, Is.EqualTo("Runtime deck"));
                 Assert.That(editor.deckManager.deckList, Is.EqualTo(data.CardIds));
                 Assert.That(editor.savedDecksDropdown.gameObject.activeSelf, Is.False);
+                UADeckEntryUI[] rows = editor.deckContentParent.GetComponentsInChildren<UADeckEntryUI>();
+                Assert.That(rows.Length, Is.EqualTo(data.CardIds.Distinct().Count()));
+                rows[0].decreaseButton.onClick.Invoke();
+                yield return null;
+                Assert.That(editor.deckManager.deckList, Has.Count.EqualTo(49));
+                Assert.That(editor.deckProgressFill.rectTransform.anchorMax.x, Is.EqualTo(.98f).Within(.001f));
+                editor.deckContentParent.GetComponentsInChildren<UADeckEntryUI>()[0].increaseButton.onClick.Invoke();
+                yield return null;
+                Assert.That(editor.deckManager.deckList, Has.Count.EqualTo(50));
                 editor.deckNameInput.text = "Renamed runtime deck";
                 editor.saveDeckButton.onClick.Invoke();
                 yield return null;

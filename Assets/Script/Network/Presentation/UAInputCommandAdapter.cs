@@ -120,6 +120,33 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             AttackIntentStateChanged?.Invoke();
     }
 
+    public void ReportUnavailableAction(RejectReason fallback = RejectReason.InvalidState)
+    {
+        RejectReason reason = fallback;
+        if (currentSnapshot == null || currentSnapshot.Outcome != MatchOutcome.InProgress)
+            reason = RejectReason.InvalidState;
+        else if (currentSnapshot.OpeningDuel?.IsActive == true)
+            reason = RejectReason.PendingDecision;
+        else if (currentSnapshot.ActivePlayer != LocalPlayer)
+            reason = RejectReason.WrongPlayer;
+        else if (currentSnapshot.PendingDecision != null)
+            reason = RejectReason.PendingDecision;
+        else if (currentSnapshot.PendingEffectSession != null || currentSnapshot.PendingAttackEnd != null)
+            reason = RejectReason.PendingEffectSession;
+        else if (!inputEnabled || attackIntentPending)
+            reason = RejectReason.InvalidState;
+        RejectIntent(reason.ToString());
+    }
+
+    public bool TryBeginCardDrag(string presentationKey)
+    {
+        if (CanDragCard(presentationKey)) return true;
+        string id = InstanceIdFromKey(presentationKey);
+        ReportUnavailableAction(id != null && localCards.ContainsKey(id)
+            ? RejectReason.WrongPhase : RejectReason.InvalidTarget);
+        return false;
+    }
+
     public void RequestInitialization(bool redraw = false) =>
         Emit(new DecideMulliganCommand(redraw));
 
@@ -152,6 +179,9 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
             replacementInstanceIds));
 
     public void RequestAdvancePhase() => Emit(new AdvancePhaseCommand());
+
+    public void RequestRpsChoice(int round, RpsChoice choice) => Emit(new SubmitRpsChoiceCommand(round, choice));
+    public void RequestTurnOrder(bool goFirst) => Emit(new ChooseTurnOrderCommand(goFirst));
 
     public void RequestSelectPhase(UAPhase targetPhase) =>
         Emit(new SelectPhaseCommand(targetPhase));
@@ -226,6 +256,25 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     public void ReportCardDragStarted(string presentationKey)
     {
         CardDragStarted?.Invoke(presentationKey);
+    }
+
+    public bool CanDragCard(string presentationKey)
+    {
+        string id = InstanceIdFromKey(presentationKey);
+        if (!isActiveAndEnabled || !inputEnabled || currentSnapshot == null ||
+            currentSnapshot.Outcome != MatchOutcome.InProgress ||
+            currentSnapshot.ActivePlayer != LocalPlayer ||
+            currentSnapshot.OpeningDuel?.IsActive == true ||
+            currentSnapshot.PendingDecision != null ||
+            currentSnapshot.PendingEffectSession != null ||
+            currentSnapshot.PendingAttack != null ||
+            currentSnapshot.PendingAttackEnd != null || attackIntentPending ||
+            id == null || !localCards.TryGetValue(id, out CardSnapshot card) ||
+            card.Controller != LocalPlayer || string.IsNullOrEmpty(card.DefinitionId))
+            return false;
+        return card.Zone == CardZone.Hand && currentSnapshot.Phase == UAPhase.Main ||
+            (card.Zone == CardZone.FrontLine || card.Zone == CardZone.EnergyLine) &&
+            currentSnapshot.Phase == UAPhase.Move;
     }
 
     public void ReportCardDragged(string presentationKey)
@@ -344,6 +393,12 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
     {
         if (!inputEnabled || commandSink == null)
             return false;
+        if (currentSnapshot?.OpeningDuel?.IsActive == true &&
+            !(command is SubmitRpsChoiceCommand) && !(command is ChooseTurnOrderCommand))
+        {
+            RejectIntent("Finish the opening duel before playing.");
+            return false;
+        }
         commandSink.Invoke(command);
         return true;
     }
@@ -357,7 +412,7 @@ public sealed class UAInputCommandAdapter : MonoBehaviour
         }
     }
 
-    private CardType ResolveLocalCardType(CardSnapshot source)
+    internal CardType ResolveLocalCardType(CardSnapshot source)
     {
         if (string.IsNullOrWhiteSpace(source.DefinitionId))
             return CardType.Unknown;

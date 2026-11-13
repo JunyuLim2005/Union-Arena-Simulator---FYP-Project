@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -10,6 +11,7 @@ namespace FYP.UA.Presentation
     public sealed class UASettingsUI : MonoBehaviour
     {
         public const string MainMenuSceneName = "UA Main Menu";
+        public const string BattleOverlayResourcePath = "UA-UI/Battle Settings Overlay";
 
         [SerializeField] private Slider bgmSlider;
         [SerializeField] private TMP_Text bgmValueText;
@@ -43,6 +45,12 @@ namespace FYP.UA.Presentation
         private Action<int, int, FullScreenMode> setResolution =
             (width, height, mode) => Screen.SetResolution(width, height, mode);
         private Action<string> loadScene = SceneManager.LoadScene;
+        private Action closeBattleOverlay;
+
+        public void ConfigureBattleOverlay(Action close)
+        {
+            closeBattleOverlay = close ?? throw new ArgumentNullException(nameof(close));
+        }
 
         internal bool IsAwaitingDisplayConfirmation => awaitingConfirmation;
         internal GameObject ConfirmationOverlay => confirmationOverlay;
@@ -113,7 +121,9 @@ namespace FYP.UA.Presentation
             sfxSource.loop = false;
             sfxSource.spatialBlend = 0f;
             sfxSource.volume = UASettings.SfxVolume;
-            if (battleMusic != null) bgmSource.Play();
+            if (battleMusic != null && closeBattleOverlay == null) bgmSource.Play();
+            if (closeBattleOverlay != null && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(bgmSlider.gameObject);
         }
 
         private void Update() => AdvanceCountdownForTests(Time.unscaledDeltaTime);
@@ -251,7 +261,8 @@ namespace FYP.UA.Presentation
         {
             if (awaitingConfirmation) return;
             ResetDisplaySelection();
-            loadScene(MainMenuSceneName);
+            if (closeBattleOverlay != null) closeBattleOverlay();
+            else loadScene(MainMenuSceneName);
         }
     }
 }

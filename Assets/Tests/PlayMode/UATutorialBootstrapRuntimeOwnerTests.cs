@@ -49,7 +49,7 @@ namespace FYP.UA.Networking.Tests
             Component owner = CreateOwner();
             Configure(owner, Deck, Restrictions, loads.Add, state => created = state);
 
-            Invoke(owner, "Start");
+            Begin(owner);
 
             Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone" }));
             Assert.That(created, Is.Not.Null);
@@ -79,7 +79,7 @@ namespace FYP.UA.Networking.Tests
             SetField(owner, "bootstrapUI", ui);
             Configure(owner, () => null, Restrictions, loads.Add, _ => { });
 
-            Invoke(owner, "Start");
+            Begin(owner);
 
             Assert.That(loads, Is.Empty);
             Assert.That(titleObject.GetComponent<TMP_Text>().text, Is.EqualTo("Preparing Tutorial"));
@@ -98,7 +98,7 @@ namespace FYP.UA.Networking.Tests
                 Enumerable.Repeat(source.CardIds[0], 50), source.Catalog,
                 "invalid-tutorial-test"), Restrictions, loads.Add, _ => { });
 
-            Invoke(owner, "Start");
+            Begin(owner);
 
             Assert.That(loads, Is.Empty);
             yield break;
@@ -111,7 +111,7 @@ namespace FYP.UA.Networking.Tests
             var states = new List<MatchState>();
             Component owner = CreateOwner();
             Configure(owner, Deck, Restrictions, loads.Add, states.Add);
-            Invoke(owner, "Start");
+            Begin(owner);
             Invoke(owner, "RestartTutorial");
 
             Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone", "UA Battle Zone" }));
@@ -142,7 +142,7 @@ namespace FYP.UA.Networking.Tests
                     "UA-Rules/card_usage_restrictions_jp"));
                 SetField(owner, "cardDatabase", database);
                 Configure(owner, null, null, loads.Add, states.Add);
-                Invoke(owner, "Start");
+                Begin(owner);
                 Assert.That(states, Has.Count.EqualTo(1), "Production resources must prepare successfully.");
                 UnityEngine.Object.DestroyImmediate(databaseObject);
 
@@ -183,7 +183,7 @@ namespace FYP.UA.Networking.Tests
             Component owner = CreateOwner();
             Configure(owner, Deck, Restrictions, loads.Add, _ => { });
             Invoke(owner, "ExitToMainMenu");
-            Invoke(owner, "Start");
+            Begin(owner);
             Invoke(owner, "RestartTutorial");
             Assert.That(loads, Is.EqualTo(new[] { "UA Main Menu" }));
         }
@@ -195,7 +195,7 @@ namespace FYP.UA.Networking.Tests
             Component owner = CreateOwner();
             bool valid = true;
             Configure(owner, () => valid ? Deck() : null, Restrictions, loads.Add, _ => { });
-            Invoke(owner, "Start");
+            Begin(owner);
             valid = false;
             Invoke(owner, "RestartTutorial");
             Assert.That(loads, Is.EqualTo(new[] { "UA Battle Zone" }));
@@ -209,7 +209,7 @@ namespace FYP.UA.Networking.Tests
             var loads = new List<string>();
             Component owner = CreateOwner();
             Configure(owner, Deck, Restrictions, loads.Add, _ => { });
-            Invoke(owner, "Start");
+            Begin(owner);
             var root = Track(new GameObject("Tutorial battle binding"));
             AddTutorialOverlay(root);
             var input = root.AddComponent<UAInputCommandAdapter>();
@@ -251,7 +251,7 @@ namespace FYP.UA.Networking.Tests
         {
             Component owner = CreateOwner();
             Configure(owner, Deck, Restrictions, _ => { }, _ => { });
-            Invoke(owner, "Start");
+            Begin(owner);
             var root = Track(new GameObject("Incomplete tutorial battle"));
             AddTutorialOverlay(root);
             var input = root.AddComponent<UAInputCommandAdapter>();
@@ -313,6 +313,11 @@ namespace FYP.UA.Networking.Tests
             Assert.That(message.text, Is.EqualTo("Tutorial could not be prepared."));
         }
 
+        private static void Begin(Component owner)
+        {
+            Invoke(owner, "Start");
+            Invoke(owner, "StartLesson", UATutorialLesson.FullBasics);
+        }
         private Component CreateOwner()
         {
             var owner = (MonoBehaviour)Track(new GameObject("Tutorial owner")).AddComponent(

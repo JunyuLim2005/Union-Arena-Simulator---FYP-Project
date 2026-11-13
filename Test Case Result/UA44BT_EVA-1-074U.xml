@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-074" name="UA44BT/EVA-1-074U" result="Passed" total="5" testcasecount="5" passed="5" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.04637">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-074U" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-074U" result="Passed">
+    <test-case id="1996" name="Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" methodname="Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="780852403" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.013438" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1997" name="Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" methodname="Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="469530955" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.003848" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2001" name="Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" methodname="Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1945385820" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.010562" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2002" name="Eva074OnPlayMayLeaveInspectedCardOnTop" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074OnPlayMayLeaveInspectedCardOnTop" methodname="Eva074OnPlayMayLeaveInspectedCardOnTop" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1143613044" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.004121" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="1998" name="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44BT/EVA-1-074U&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44BT/EVA-1-074U&quot;)" methodname="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1688351103" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.014401" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

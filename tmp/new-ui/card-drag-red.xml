@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.3053637">
+  <test-suite type="TestSuite" id="2200" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1085" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.305364" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2192" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1028" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.268064" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38688" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2193" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1028" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.247610" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2194" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1028" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.229168" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2195" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1028" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.211278" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2196" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1028" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.191140" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1550" name="UACardDragPreviewTests" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.165917" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1551" name="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" fullname="FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" methodname="LocalHandDragFollowsPointerWithoutReparentingOrSubmitting" classname="FYP.UA.Networking.Tests.UACardDragPreviewTests" runstate="Runnable" seed="207060040" result="Failed" start-time="2026-11-06 06:55:03Z" end-time="2026-11-06 06:55:04Z" duration="0.135944" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Dragging needs a visual above the hand's layout and mask.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UACardDragPreviewTests.LocalHandDragFollowsPointerWithoutReparentingOrSubmitting () [0x00051] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UACardDragPreviewTests.cs:45
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

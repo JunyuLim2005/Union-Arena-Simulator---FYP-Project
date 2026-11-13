@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="19" result="Passed" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.4094322">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1258" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.409432" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1288" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="248" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.352290" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="47444" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1289" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="248" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.346736" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1290" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="248" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.335499" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1293" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="245" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:18Z" duration="1.317280" total="19" passed="19" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1067" name="UADeckBuilderFeedbackTests" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-06 11:47:16Z" end-time="2026-11-06 11:47:17Z" duration="0.832998" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1073" name="BlankSaveNameHasVisibleFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.BlankSaveNameHasVisibleFeedback" methodname="BlankSaveNameHasVisibleFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="860751599" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.486314" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1080" name="DeleteFileFailureKeepsWorkingDeckAndShowsReason" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.DeleteFileFailureKeepsWorkingDeckAndShowsReason" methodname="DeleteFileFailureKeepsWorkingDeckAndShowsReason" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="898845887" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.037388" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1075" name="FailedDropdownLoadPreservesWorkingNameAndDirtyState" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.FailedDropdownLoadPreservesWorkingNameAndDirtyState" methodname="FailedDropdownLoadPreservesWorkingNameAndDirtyState" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="170500632" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.059881" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[[读档] 卡组 Working 读取成功，共 0 张
+]]></output>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1079" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.052222" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1076" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:null}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="428258323" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.013747" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1077" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;Other\&quot;,\&quot;CardIds\&quot;:[]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="419223333" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.009756" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1078" name="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck(&quot;{\&quot;GameType\&quot;:\&quot;UA\&quot;,\&quot;CardIds\&quot;:[null]}&quot;)" methodname="MalformedOrIncompatibleSaveDoesNotReplaceWorkingDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1462301020" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.008941" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1082" name="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" methodname="NoDeckSelectionGetsFeedbackAndPopupIsReusedAndCloseable" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1263816214" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.016180" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1072" name="RejectedAddExplainsReasonAndPreservesDeck" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.114760" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1068" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;full&quot;,&quot;50&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="349393507" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.017320" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1069" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;copies&quot;,&quot;4 copies&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="413106226" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.017325" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1070" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;series&quot;,&quot;series&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="848660962" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.020276" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1071" name="RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.RejectedAddExplainsReasonAndPreservesDeck(&quot;missing&quot;,&quot;not available&quot;)" methodname="RejectedAddExplainsReasonAndPreservesDeck" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="179008294" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.011752" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1081" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="242327816" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.014123" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1074" name="UnchangedSaveHasInformationalFeedback" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnchangedSaveHasInformationalFeedback" methodname="UnchangedSaveHasInformationalFeedback" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="28652326" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:17Z" duration="0.011290" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1083" name="UADeckManagerValidationTests" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:18Z" duration="0.465004" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1087" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:18Z" duration="0.427914" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1084" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="615704861" result="Passed" start-time="2026-11-06 11:47:17Z" end-time="2026-11-06 11:47:18Z" duration="0.384696" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1085" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1488364174" result="Passed" start-time="2026-11-06 11:47:18Z" end-time="2026-11-06 11:47:18Z" duration="0.021832" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+                <test-case id="1086" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="268952835" result="Passed" start-time="2026-11-06 11:47:18Z" end-time="2026-11-06 11:47:18Z" duration="0.018164" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-case id="1089" name="NonEvaDeckAtOfficialLimitIsAllowed" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.NonEvaDeckAtOfficialLimitIsAllowed" methodname="NonEvaDeckAtOfficialLimitIsAllowed" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1173866581" result="Passed" start-time="2026-11-06 11:47:18Z" end-time="2026-11-06 11:47:18Z" duration="0.015441" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[[存档] 卡组 General deck 保存成功
+]]></output>
+              </test-case>
+              <test-case id="1088" name="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" methodname="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="523485557" result="Passed" start-time="2026-11-06 11:47:18Z" end-time="2026-11-06 11:47:18Z" duration="0.007376" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1090" name="StandaloneValidationRejectsMixedWorks" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationRejectsMixedWorks" methodname="StandaloneValidationRejectsMixedWorks" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1047251057" result="Passed" start-time="2026-11-06 11:47:18Z" end-time="2026-11-06 11:47:18Z" duration="0.005204" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

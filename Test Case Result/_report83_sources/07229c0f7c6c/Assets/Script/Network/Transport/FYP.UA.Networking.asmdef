@@ -1,0 +1,11 @@
+{
+  "name": "FYP.UA.Networking",
+  "rootNamespace": "FYP.UA.Networking",
+  "references": [
+    "FYP.UA.MatchCore",
+    "Unity.Collections",
+    "Unity.Netcode.Runtime",
+    "Unity.Networking.Transport"
+  ],
+  "autoReferenced": true
+}

@@ -1,0 +1,11 @@
+{
+  "name": "FYP.CardContent.Runtime",
+  "rootNamespace": "FYP.CardContent",
+  "references": [
+    "Unity.Addressables",
+    "Unity.ResourceManager",
+    "Unity.Newtonsoft.Json",
+    "Unity.TextMeshPro"
+  ],
+  "autoReferenced": true
+}

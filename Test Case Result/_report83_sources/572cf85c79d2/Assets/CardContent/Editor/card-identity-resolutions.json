@@ -1,0 +1,665 @@
+[
+  {
+    "CanonicalKey": "AOT-2-017",
+    "Members": [
+      "EX10BT/AOT-2-017R",
+      "EX10BT/AOT-2-017R★"
+    ],
+    "AuthoritativeCardId": "EX10BT/AOT-2-017R",
+    "ExpectedConflicts": {
+      "EffectText3": {
+        "EX10BT/AOT-2-017R": "[登場時]［特徴：地鳴らし］以外の必要エナジーが3以下の自分の〔場のキャラか場外のキャラカード〕をそれぞれカード名が異なるように合計3枚まで選び、このキャラの下に裏向きで置く。",
+        "EX10BT/AOT-2-017R★": "[登場時]［特徴：地鳴らし］以外の必要エナジーが3以下の〔自分の場のキャラか場外のキャラカード〕をそれぞれカード名が異なるように合計3枚まで選び、このキャラの下に裏向きで置く。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "同一发行内以非星版本为权威。"
+  },
+  {
+    "CanonicalKey": "ARK-1-040",
+    "Members": [
+      "UA30BT/ARK-1-040U",
+      "UAPR/ARK-1-040U"
+    ],
+    "AuthoritativeCardId": "UA30BT/ARK-1-040U",
+    "ExpectedConflicts": {
+      "Traits": {
+        "UA30BT/ARK-1-040U": "ロドス / アイランド製薬",
+        "UAPR/ARK-1-040U": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-1-040",
+    "Members": [
+      "UA01DC/BLC-1-040R",
+      "UA01DC/BLC-1-040R★",
+      "UA08BT/BLC-1-040R",
+      "UA08BT/BLC-1-040R★",
+      "UAPR/BLC-1-040R"
+    ],
+    "AuthoritativeCardId": "UA08BT/BLC-1-040R",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA01DC/BLC-1-040R": "[登場時]自分の山札の上から1枚見て、山札の上か場外に置く。",
+        "UA01DC/BLC-1-040R★": "[登場時]自分の山札の上から1枚見て、山札の上か場外に置く。",
+        "UA08BT/BLC-1-040R": "[登場時]自分の山札の上から1枚見る。そのカードを自分の山札の上か場外に置く。",
+        "UA08BT/BLC-1-040R★": "[登場時]自分の山札の上から1枚見る。そのカードを自分の山札の上か場外に置く。",
+        "UAPR/BLC-1-040R": "[登場時]自分の山札の上から1枚見て、山札の上か場外に置く。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-1-041",
+    "Members": [
+      "UA01DC/BLC-1-041SR",
+      "UA01DC/BLC-1-041SR★",
+      "UA08BT/BLC-1-041SR",
+      "UA08BT/BLC-1-041SR★",
+      "UA08BT/BLC-1-041SR★★",
+      "UA08BT/BLC-1-041SR★★★",
+      "UAPR/BLC-1-041UR"
+    ],
+    "AuthoritativeCardId": "UA08BT/BLC-1-041SR",
+    "ExpectedConflicts": {
+      "EffectText2": {
+        "UA01DC/BLC-1-041SR": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UA01DC/BLC-1-041SR★": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UA08BT/BLC-1-041SR": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UA08BT/BLC-1-041SR★": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UA08BT/BLC-1-041SR★★": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UA08BT/BLC-1-041SR★★★": "[登場時]自分の山札の上から2枚を場外に置く。自分の場外にあるカードを望む枚数リムーブエリアに置く。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。",
+        "UAPR/BLC-1-041UR": "[登場時]自分の場外にあるカードを望む枚数リムーブエリアに置いてもよい。そうした場合、相手のフロントLのキャラを1枚まで選び、この効果でリムーブエリアに置いたカード1枚につき、このターン中、BP-500。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-1-104",
+    "Members": [
+      "UA01DC/BLC-1-104SR",
+      "UA01DC/BLC-1-104SR★",
+      "UA08ST/BLC-1-104SR"
+    ],
+    "AuthoritativeCardId": "UA08ST/BLC-1-104SR",
+    "ExpectedConflicts": {
+      "EffectText2": {
+        "UA01DC/BLC-1-104SR": "[起動メイン] [ターン1]自分の場外にあるカードを4枚リムーブエリアに置く。そうした場合、カードを1枚引き、このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手に1ダメージ）を得る。",
+        "UA01DC/BLC-1-104SR★": "[起動メイン] [ターン1]自分の場外にあるカードを4枚リムーブエリアに置く。そうした場合、カードを1枚引き、このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手に1ダメージ）を得る。",
+        "UA08ST/BLC-1-104SR": "[起動メイン] [ターン1] 自分の場外にあるカードを4枚リムーブエリアに置く。そうした場合、カードを1枚引き、このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "经官方当前页面人工核对，以原始 ST 版本为权威，DC 复刻同步于该版本。"
+  },
+  {
+    "CanonicalKey": "BLC-2-029",
+    "Members": [
+      "EX07BT/BLC-2-029U",
+      "UAPR/BLC-2-029U"
+    ],
+    "AuthoritativeCardId": "EX07BT/BLC-2-029U",
+    "ExpectedConflicts": {
+      "Traits": {
+        "EX07BT/BLC-2-029U": "護廷十三隊",
+        "UAPR/BLC-2-029U": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-2-034",
+    "Members": [
+      "EX07BT/BLC-2-034SR",
+      "EX07BT/BLC-2-034SR★★",
+      "EX07BT/BLC-2-034SR★★★",
+      "UAPR/BLC-2-034UR"
+    ],
+    "AuthoritativeCardId": "EX07BT/BLC-2-034SR",
+    "ExpectedConflicts": {
+      "EffectText2": {
+        "EX07BT/BLC-2-034SR": "[登場時][フロントLにある場合]相手のフロントLのキャラを1枚まで選び、『レストにする』。自分のターン中で、自分のフロントLに元々の消費APが2以上のキャラがある場合、『レストにし、このキャラがフロントLを離れるまで、選んだキャラはアクティブにならない。』に代わる。",
+        "EX07BT/BLC-2-034SR★★": "[登場時][フロントLにある場合]相手のフロントLのキャラを1枚まで選び、『レストにする』。自分のターン中で、自分のフロントLに元々の消費APが2以上のキャラがある場合、『レストにし、このキャラがフロントLを離れるまで、選んだキャラはアクティブにならない。』に代わる。",
+        "EX07BT/BLC-2-034SR★★★": "[登場時][フロントLにある場合]相手のフロントLのキャラを1枚まで選び、『レストにする』。自分のターン中で、自分のフロントLに元々の消費APが2以上のキャラがある場合、『レストにし、このキャラがフロントLを離れるまで、選んだキャラはアクティブにならない。』に代わる。",
+        "UAPR/BLC-2-034UR": "[登場時][フロントLにある場合]相手のフロントLのキャラを1枚まで選び、『レストにする』。自分のターン中で、自分のフロントLに元々の消費APが2以上のキャラがある場合、『レストにし、このキャラが移動するか場を離れるまで、そのキャラはアクティブにならない。』に代わる。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-2-050",
+    "Members": [
+      "EX07BT/BLC-2-050C",
+      "UA01DC/BLC-2-050C",
+      "UA01DC/BLC-2-050C★"
+    ],
+    "AuthoritativeCardId": "EX07BT/BLC-2-050C",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "EX07BT/BLC-2-050C": "[登場時]自分の山札の上から5枚見る。その中から特徴を持たず[レイド]を持たないキャラカードを1枚まで公開し手札に加える。残りを望む順で自分の山札の下に置く。手札に加えた場合、自分の手札を1枚場外に置く。",
+        "UA01DC/BLC-2-050C": "[登場時]自分の山札の上から5枚見て、特徴を持たず[レイド]を持たないキャラカードを1枚まで公開し手札に加える。残りを望む順で山札の下に置く。手札に加えた場合、自分の手札を1枚場外に置く。",
+        "UA01DC/BLC-2-050C★": "[登場時]自分の山札の上から5枚見て、特徴を持たず[レイド]を持たないキャラカードを1枚まで公開し手札に加える。残りを望む順で山札の下に置く。手札に加えた場合、自分の手札を1枚場外に置く。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BLC-4-027",
+    "Members": [
+      "EX15BT/BLC-4-027SR",
+      "EX15BT/BLC-4-027SR★★",
+      "EX15BT/BLC-4-027SR★★★",
+      "UAPR/BLC-4-027UR"
+    ],
+    "AuthoritativeCardId": "EX15BT/BLC-4-027SR",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "EX15BT/BLC-4-027SR": "[ドロー]カードを1枚引く。",
+        "EX15BT/BLC-4-027SR★★": "[ドロー]カードを1枚引く。",
+        "EX15BT/BLC-4-027SR★★★": "[ドロー]カードを1枚引く。",
+        "UAPR/BLC-4-027UR": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "BTR-1-057",
+    "Members": [
+      "UA09BT/BTR-1-057U",
+      "UA09BT/BTR-1-057U★"
+    ],
+    "AuthoritativeCardId": "UA09BT/BTR-1-057U",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "UA09BT/BTR-1-057U": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "UA09BT/BTR-1-057U★": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "同一发行内以非星版本为权威。"
+  },
+  {
+    "CanonicalKey": "CGH-1-077",
+    "Members": [
+      "UA01BT/CGH-1-077R",
+      "UA01BT/CGH-1-077R★",
+      "UAPR/CGH-1-077R"
+    ],
+    "AuthoritativeCardId": "UA01BT/CGH-1-077R",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA01BT/CGH-1-077R": "自分の場外にある［特徴：ピザ］の枚数により、このキャラは以下の効果を全て得る。",
+        "UA01BT/CGH-1-077R★": "自分の場外にある［特徴：ピザ］の枚数により、このキャラは以下の効果を全て得る。",
+        "UAPR/CGH-1-077R": "自分の場外にある［特徴：ピザ］の枚数により、このキャラは以下の効果を全て得る。・2枚以上：このキャラはアクティブで場に登場させる。・4枚以上：[インパクト（1）]・6枚以上：[自分のターン中]このキャラはBP+1000と[2回アタック]（このキャラがこのターン初めてアタックした時、アクティブにする）"
+      },
+      "EffectText2": {
+        "UA01BT/CGH-1-077R": "・2枚以上：このキャラはアクティブで場に登場させる。",
+        "UA01BT/CGH-1-077R★": "・2枚以上：このキャラはアクティブで場に登場させる。",
+        "UAPR/CGH-1-077R": null
+      },
+      "EffectText3": {
+        "UA01BT/CGH-1-077R": "・4枚以上：[インパクト（1）]",
+        "UA01BT/CGH-1-077R★": "・4枚以上：[インパクト（1）]",
+        "UAPR/CGH-1-077R": null
+      },
+      "EffectText4": {
+        "UA01BT/CGH-1-077R": "・6枚以上：[自分のターン中]このキャラはBP+1000と[2回アタック]（このキャラがこのターン初めてアタックした時、アクティブにする）",
+        "UA01BT/CGH-1-077R★": "・6枚以上：[自分のターン中]このキャラはBP+1000と[2回アタック]（このキャラがこのターン初めてアタックした時、アクティブにする）",
+        "UAPR/CGH-1-077R": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "GNT-1-085",
+    "Members": [
+      "UA11BT/GNT-1-085U",
+      "UA11ST/GNT-1-085U"
+    ],
+    "AuthoritativeCardId": "UA11BT/GNT-1-085U",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "UA11BT/GNT-1-085U": "[アクティブ]自分の場のキャラクターを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "UA11ST/GNT-1-085U": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT 版本。"
+  },
+  {
+    "CanonicalKey": "GNT-1-099",
+    "Members": [
+      "UA11BT/GNT-1-099R",
+      "UA11ST/GNT-1-099R"
+    ],
+    "AuthoritativeCardId": "UA11BT/GNT-1-099R",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "UA11BT/GNT-1-099R": "[スペシャル]相手のフロントLのキャラクターを1枚選び、退場させる。",
+        "UA11ST/GNT-1-099R": "[スペシャル]相手のフロントLのキャラを1枚選び、退場させる。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT 版本。"
+  },
+  {
+    "CanonicalKey": "HIQ-1-AP01",
+    "Members": [
+      "UA19BT/HIQ-1-AP01",
+      "UA19ST/HIQ-1-AP01"
+    ],
+    "AuthoritativeCardId": "UA19BT/HIQ-1-AP01",
+    "ExpectedConflicts": {
+      "Name": {
+        "UA19BT/HIQ-1-AP01": "アクションポイントカード(ハイキュー‼)",
+        "UA19ST/HIQ-1-AP01": "アクションポイントカードハイキュー‼)"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT 版本。"
+  },
+  {
+    "CanonicalKey": "HTR-1-026",
+    "Members": [
+      "UA03BT/HTR-1-026U",
+      "UAPR/HTR-1-026U"
+    ],
+    "AuthoritativeCardId": "UA03BT/HTR-1-026U",
+    "ExpectedConflicts": {
+      "CardType": {
+        "UA03BT/HTR-1-026U": "フィールド",
+        "UAPR/HTR-1-026U": "キャラクター"
+      },
+      "EffectText1": {
+        "UA03BT/HTR-1-026U": "※このカードはデッキに3枚までしか入れられない。",
+        "UAPR/HTR-1-026U": "※このカードはデッキに3枚までしか入れられない。自分の手札の上限は15枚になる。[登場時]カードを1枚引く。"
+      },
+      "EffectText2": {
+        "UA03BT/HTR-1-026U": "自分の手札の上限は15枚になる。",
+        "UAPR/HTR-1-026U": null
+      },
+      "EffectText3": {
+        "UA03BT/HTR-1-026U": "[登場時]カードを1枚引く。",
+        "UAPR/HTR-1-026U": null
+      }
+    },
+    "FieldOverrides": {
+      "CardType": "フィールド"
+    },
+    "Reason": "按人工确认同步于 UA03BT，并显式锁定 CardType 为 フィールド。"
+  },
+  {
+    "CanonicalKey": "HTR-2-024",
+    "Members": [
+      "EX01BT/HTR-2-024SR",
+      "EX01BT/HTR-2-024SR★★",
+      "EX01BT/HTR-2-024SR★★★",
+      "UAPR/HTR-2-024UR"
+    ],
+    "AuthoritativeCardId": "EX01BT/HTR-2-024SR",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "EX01BT/HTR-2-024SR": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "EX01BT/HTR-2-024SR★★": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "EX01BT/HTR-2-024SR★★★": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "UAPR/HTR-2-024UR": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "HTR-2-029",
+    "Members": [
+      "EX01BT/HTR-2-029SR",
+      "EX01BT/HTR-2-029SR★★",
+      "UAPR/HTR-2-029OBC"
+    ],
+    "AuthoritativeCardId": "EX01BT/HTR-2-029SR",
+    "ExpectedConflicts": {
+      "Name": {
+        "EX01BT/HTR-2-029SR": "キルア＝ゾルディック",
+        "EX01BT/HTR-2-029SR★★": "キルア＝ゾルディック",
+        "UAPR/HTR-2-029OBC": "キルア・ゾルディック"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "JJK-1-053",
+    "Members": [
+      "UA02BT/JJK-1-053R",
+      "UAPR/JJK-1-053R"
+    ],
+    "AuthoritativeCardId": "UA02BT/JJK-1-053R",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA02BT/JJK-1-053R": "自分の山札が15枚以下の場合、このキャラは[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。",
+        "UAPR/JJK-1-053R": "自分の山札が15枚以下の場合、このキャラは[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。[登場時]自分の場外にあるカードを7枚リムーブエリアに置いてもよい。そうした場合、カードを3枚引く。"
+      },
+      "EffectText2": {
+        "UA02BT/JJK-1-053R": "[登場時]自分の場外にあるカードを7枚リムーブエリアに置いてもよい。そうした場合、カードを3枚引く。",
+        "UAPR/JJK-1-053R": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "JJK-3-018",
+    "Members": [
+      "EX04BT/JJK-3-018U",
+      "UAPR/JJK-3-018U"
+    ],
+    "AuthoritativeCardId": "EX04BT/JJK-3-018U",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "EX04BT/JJK-3-018U": "[カラー]BP3500以下の相手のフロントLのキャラを1枚選び、手札に戻す。",
+        "UAPR/JJK-3-018U": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "KGD-1-049",
+    "Members": [
+      "UA48BT/KGD-1-049R",
+      "UA48BT/KGD-1-049R★",
+      "UA48ST/KGD-1-049R"
+    ],
+    "AuthoritativeCardId": "UA48BT/KGD-1-049R",
+    "ExpectedConflicts": {
+      "EffectText3": {
+        "UA48BT/KGD-1-049R": "[アタック時]自分の手札から必要エナジーが2以下の青のイベントカードをAPを支払わずに1枚使用できる。",
+        "UA48BT/KGD-1-049R★": "[アタック時]自分の手札から必要エナジーが2以下の青のイベントカードをAPを支払わずに1枚使用できる。",
+        "UA48ST/KGD-1-049R": "[アタック時]自分の手札から必要エナジーが2以下の青のイベントカードを1枚までAPを支払わずに使用する。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT 版本。"
+  },
+  {
+    "CanonicalKey": "KMR-1-021",
+    "Members": [
+      "UA29BT/KMR-1-021SR",
+      "UA29BT/KMR-1-021SR★",
+      "UA29BT/KMR-1-021SR★★★",
+      "UAPR/KMR-1-021UR"
+    ],
+    "AuthoritativeCardId": "UA29BT/KMR-1-021SR",
+    "ExpectedConflicts": {
+      "Traits": {
+        "UA29BT/KMR-1-021SR": "飛電インテリジェンス",
+        "UA29BT/KMR-1-021SR★": "飛電インテリジェンス",
+        "UA29BT/KMR-1-021SR★★★": "飛電インテリジェンス",
+        "UAPR/KMR-1-021UR": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "KMY-1-015",
+    "Members": [
+      "UA05BT/KMY-1-015U",
+      "UA05ST/KMY-1-015U",
+      "UAPR/KMY-1-015U"
+    ],
+    "AuthoritativeCardId": "UA05BT/KMY-1-015U",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA05BT/KMY-1-015U": "[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）",
+        "UA05ST/KMY-1-015U": "[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）",
+        "UAPR/KMY-1-015U": "[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）[フロントLにある場合]自分のアタックフェイズ終了時、このキャラがアクティブの場合、このキャラを退場させる。このキャラがアタックしてバトルに敗北した時、このキャラを退場させる。"
+      },
+      "EffectText2": {
+        "UA05BT/KMY-1-015U": "[フロントLにある場合]自分のアタックフェイズ終了時、このキャラがアクティブの場合、このキャラを退場させる。",
+        "UA05ST/KMY-1-015U": "[フロントLにある場合]自分のアタックフェイズ終了時、このキャラがアクティブの場合、このキャラを退場させる。",
+        "UAPR/KMY-1-015U": null
+      },
+      "EffectText3": {
+        "UA05BT/KMY-1-015U": "このキャラがアタックしてバトルに敗北した時、このキャラを退場させる。",
+        "UA05ST/KMY-1-015U": "このキャラがアタックしてバトルに敗北した時、このキャラを退場させる。",
+        "UAPR/KMY-1-015U": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "MHA-1-053",
+    "Members": [
+      "UA10BT/MHA-1-053U",
+      "UAPR/MHA-1-053U"
+    ],
+    "AuthoritativeCardId": "UA10BT/MHA-1-053U",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA10BT/MHA-1-053U": "[アタック時]以下から1つ選ぶ。",
+        "UAPR/MHA-1-053U": "[アタック時]以下から1つ選ぶ。・このキャラはこのターン中、BP+1000。・このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。"
+      },
+      "EffectText2": {
+        "UA10BT/MHA-1-053U": "・このキャラはこのターン中、BP+1000。",
+        "UAPR/MHA-1-053U": null
+      },
+      "EffectText3": {
+        "UA10BT/MHA-1-053U": "・このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。",
+        "UAPR/MHA-1-053U": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "NIK-1-092",
+    "Members": [
+      "UA18BT/NIK-1-092SR",
+      "UA18BT/NIK-1-092SR★★"
+    ],
+    "AuthoritativeCardId": "UA18BT/NIK-1-092SR",
+    "ExpectedConflicts": {
+      "EffectText3": {
+        "UA18BT/NIK-1-092SR": "[登場時]相手のフロントLのキャラを1枚まで選び、エナジーLに移動させる。（移動させる時にエナジーLに空きがない場合、相手はエナジーLのカードを1枚選んでリムーブエリアに置いてから移動させる）",
+        "UA18BT/NIK-1-092SR★★": "[登場時]相手のフロントLのキャラを1枚まで選び、エナジーLに移動させる。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "同一发行内以非星版本为权威。"
+  },
+  {
+    "CanonicalKey": "REZ-1-086",
+    "Members": [
+      "UA40BT/REZ-1-086U",
+      "UAPR/REZ-1-086U"
+    ],
+    "AuthoritativeCardId": "UAPR/REZ-1-086U",
+    "ExpectedConflicts": {
+      "GeneratedEnergy": {
+        "UA40BT/REZ-1-086U": "0",
+        "UAPR/REZ-1-086U": "紫1"
+      }
+    },
+    "FieldOverrides": {
+      "GeneratedEnergy": "紫1"
+    },
+    "Reason": "BT GeneratedEnergy 为爬取失误；按人工确认显式锁定为紫1。"
+  },
+  {
+    "CanonicalKey": "REZ-1-090",
+    "Members": [
+      "UA40BT/REZ-1-090SR",
+      "UA40BT/REZ-1-090SR★★★",
+      "UAPR/REZ-1-090UR"
+    ],
+    "AuthoritativeCardId": "UA40BT/REZ-1-090SR",
+    "ExpectedConflicts": {
+      "GeneratedEnergy": {
+        "UA40BT/REZ-1-090SR": "0",
+        "UA40BT/REZ-1-090SR★★★": "0",
+        "UAPR/REZ-1-090UR": "紫1"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "RNK-1-086",
+    "Members": [
+      "UA41BT/RNK-1-086U",
+      "UAPR/RNK-1-086U"
+    ],
+    "AuthoritativeCardId": "UA41BT/RNK-1-086U",
+    "ExpectedConflicts": {
+      "TriggerEffect": {
+        "UA41BT/RNK-1-086U": "[アクティブ]自分の場のキャラを1枚選び、アクティブにし、このターン中、BP+3000。",
+        "UAPR/RNK-1-086U": "[アクティブ]自分のライフが無い場合、自分の山札の上から1枚を自分のライフエリアに置く。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "SMD-1-022",
+    "Members": [
+      "UA43BT/SMD-1-022C",
+      "UAPR/SMD-1-022C"
+    ],
+    "AuthoritativeCardId": "UA43BT/SMD-1-022C",
+    "ExpectedConflicts": {
+      "Traits": {
+        "UA43BT/SMD-1-022C": "坂本商店",
+        "UAPR/SMD-1-022C": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "SMD-1-058",
+    "Members": [
+      "UA43BT/SMD-1-058U",
+      "UAPR/SMD-1-058U"
+    ],
+    "AuthoritativeCardId": "UA43BT/SMD-1-058U",
+    "ExpectedConflicts": {
+      "Traits": {
+        "UA43BT/SMD-1-058U": "ORDER",
+        "UAPR/SMD-1-058U": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "TKG-1-088",
+    "Members": [
+      "UA47BT/TKG-1-088U",
+      "UAPR/TKG-1-088U"
+    ],
+    "AuthoritativeCardId": "UA47BT/TKG-1-088U",
+    "ExpectedConflicts": {
+      "Traits": {
+        "UA47BT/TKG-1-088U": "CCG",
+        "UAPR/TKG-1-088U": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "TKN-1-106",
+    "Members": [
+      "UA13ST/TKN-1-106U",
+      "UAPR/TKN-1-106U"
+    ],
+    "AuthoritativeCardId": "UA13ST/TKN-1-106U",
+    "ExpectedConflicts": {
+      "EffectText2": {
+        "UA13ST/TKN-1-106U": "[登場時]自分の山札の上から1枚を裏向きでこのキャラの下に置いてもよい。",
+        "UAPR/TKN-1-106U": "[登場時]自分の山札の上から1枚を裏向きでこのキャラの下に置く。"
+      },
+      "EffectText3": {
+        "UA13ST/TKN-1-106U": null,
+        "UAPR/TKN-1-106U": "※このカードには、記載内容の訂正があります。"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "经官方当前页面人工核对，UAPR 的额外文本是订正提示；同步于订正后的原始 ST 版本。"
+  },
+  {
+    "CanonicalKey": "TOA-1-003",
+    "Members": [
+      "UA06BT/TOA-1-003R",
+      "UAPR/TOA-1-003R"
+    ],
+    "AuthoritativeCardId": "UA06BT/TOA-1-003R",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA06BT/TOA-1-003R": "[レイド]〈アルフェン〉アクティブにし、フロントLに移動できる",
+        "UAPR/TOA-1-003R": "[レイド]〈アルフェン〉アクティブにし、フロントLに移動できる[登場時]BP3000以下の相手のフロントLのキャラを1枚まで選び、手札に戻す。[起動メイン][手札を1枚場外に置く]このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。"
+      },
+      "EffectText2": {
+        "UA06BT/TOA-1-003R": "[登場時]BP3000以下の相手のフロントLのキャラを1枚まで選び、手札に戻す。",
+        "UAPR/TOA-1-003R": null
+      },
+      "EffectText3": {
+        "UA06BT/TOA-1-003R": "[起動メイン][手札を1枚場外に置く]このキャラはこのターン中、[インパクト（1）]（アタックしてバトルに勝利した時、相手プレイヤーに1ダメージ）を得る。",
+        "UAPR/TOA-1-003R": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "TSK-1-012",
+    "Members": [
+      "UA07BT/TSK-1-012R",
+      "UAPR/TSK-1-012R"
+    ],
+    "AuthoritativeCardId": "UA07BT/TSK-1-012R",
+    "ExpectedConflicts": {
+      "EffectText1": {
+        "UA07BT/TSK-1-012R": "[レイド]〈リムル〉アクティブにし、フロントLに移動できる",
+        "UAPR/TSK-1-012R": "[レイド]〈リムル〉アクティブにし、フロントLに移動できる[アタック時]カードを1枚引く。BP3000以上の自分の場の他のキャラを1枚まで選び、このターン中、BP+2000。"
+      },
+      "EffectText2": {
+        "UA07BT/TSK-1-012R": "[アタック時]カードを1枚引く。BP3000以上の自分の場の他のキャラを1枚まで選び、このターン中、BP+2000。",
+        "UAPR/TSK-1-012R": null
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  },
+  {
+    "CanonicalKey": "TSK-2-044",
+    "Members": [
+      "EX09BT/TSK-2-044SR",
+      "EX09BT/TSK-2-044SR★★",
+      "EX09BT/TSK-2-044SR★★★",
+      "UAPR/TSK-2-044UR"
+    ],
+    "AuthoritativeCardId": "EX09BT/TSK-2-044SR",
+    "ExpectedConflicts": {
+      "Traits": {
+        "EX09BT/TSK-2-044SR": "魔王",
+        "EX09BT/TSK-2-044SR★★": "魔王",
+        "EX09BT/TSK-2-044SR★★★": "魔王",
+        "UAPR/TSK-2-044UR": "-"
+      }
+    },
+    "FieldOverrides": {},
+    "Reason": "复刻版本同步于 BT/EXBT 非星版本。"
+  }
+]

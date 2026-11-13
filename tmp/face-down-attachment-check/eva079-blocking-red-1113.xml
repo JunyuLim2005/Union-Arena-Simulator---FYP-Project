@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="4" result="Failed(Child)" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.2339541">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1576" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.233954" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2870" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="943" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.200197" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="11456" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2871" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="943" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.189487" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2872" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="943" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.181521" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2875" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="882" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.170962" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2876" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="882" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.163815" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2061" name="EvaRulesStarterAndPromoTests" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="41" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.139213" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="2094" name="Eva079BlockingDoesNotOpenAttackEndActivation" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.117905" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2091" name="Eva079BlockingDoesNotOpenAttackEndActivation(2)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation(2)" methodname="Eva079BlockingDoesNotOpenAttackEndActivation" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1544731780" result="Failed" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.099743" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: collection containing <FYP.UA.MatchCore.CardState>
+  But was:  < <FYP.UA.MatchCore.CardState> >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation (System.Int32 attachmentCount) [0x000af] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRulesStarterAndPromoTests.cs:743
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2092" name="Eva079BlockingDoesNotOpenAttackEndActivation(3)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation(3)" methodname="Eva079BlockingDoesNotOpenAttackEndActivation" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1246694060" result="Failed" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.003084" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: collection containing <FYP.UA.MatchCore.CardState>
+  But was:  < <FYP.UA.MatchCore.CardState> >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation (System.Int32 attachmentCount) [0x000af] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRulesStarterAndPromoTests.cs:743
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2093" name="Eva079BlockingDoesNotOpenAttackEndActivation(4)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation(4)" methodname="Eva079BlockingDoesNotOpenAttackEndActivation" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1209380833" result="Failed" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.003193" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: collection containing <FYP.UA.MatchCore.CardState>
+  But was:  < <FYP.UA.MatchCore.CardState> >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079BlockingDoesNotOpenAttackEndActivation (System.Int32 attachmentCount) [0x000af] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRulesStarterAndPromoTests.cs:743
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="2095" name="Eva079DoesNotTriggerAfterAnotherFriendlyCharactersAttack" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079DoesNotTriggerAfterAnotherFriendlyCharactersAttack" methodname="Eva079DoesNotTriggerAfterAnotherFriendlyCharactersAttack" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1308954183" result="Failed" start-time="2026-11-13 01:11:39Z" end-time="2026-11-13 01:11:39Z" duration="0.003274" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Only the attacking 079 may offer its own attack-end effect.
+  Expected: null
+  But was:  <FYP.UA.MatchCore.EffectSessionState>
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079DoesNotTriggerAfterAnotherFriendlyCharactersAttack () [0x000b3] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRulesStarterAndPromoTests.cs:769
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

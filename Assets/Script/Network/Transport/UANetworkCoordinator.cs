@@ -24,6 +24,7 @@ namespace FYP.UA.Networking
         private bool latestSnapshotIsRecovery;
         private bool awaitingClientRecovery;
         private DateTimeOffset? clientRecoveryDeadline;
+        private DateTimeOffset? nextClientReconnectAttempt;
         private bool disposed;
 
         public UANetworkCoordinator(
@@ -199,9 +200,18 @@ namespace FYP.UA.Networking
             {
                 awaitingClientRecovery = false;
                 clientRecoveryDeadline = null;
+                nextClientReconnectAttempt = null;
                 IsMatchEndedSafely = true;
                 SetConnectionStatus("Host disconnected — match ended");
                 return;
+            }
+            if (!disposed && !IsMatchEndedSafely && !transport.IsHost &&
+                awaitingClientRecovery && nextClientReconnectAttempt.HasValue &&
+                reconnectService.UtcNow >= nextClientReconnectAttempt.Value)
+            {
+                nextClientReconnectAttempt = null;
+                if (!transport.RestartClient())
+                    ScheduleClientReconnect();
             }
             if (disposed || IsMatchEndedSafely || !transport.IsHost ||
                 !IsMatchPaused || !reconnectService.IsExpired(new PlayerId(1)))
@@ -215,6 +225,14 @@ namespace FYP.UA.Networking
                 transport.DisconnectClient(connection);
             }
             unboundConnections.Clear();
+        }
+
+        private void ScheduleClientReconnect()
+        {
+            if (awaitingClientRecovery && !IsMatchEndedSafely &&
+                !nextClientReconnectAttempt.HasValue)
+                nextClientReconnectAttempt = reconnectService.UtcNow +
+                    TimeSpan.FromSeconds(1);
         }
 
         public void PublishCurrentSnapshots()
@@ -282,13 +300,9 @@ namespace FYP.UA.Networking
                 if (transport.IsClient && awaitingClientRecovery &&
                     connectionId == transport.ServerClientId)
                 {
+                    nextClientReconnectAttempt = null;
                     if (!RequestSnapshot(latestSnapshot?.Revision ?? 0))
-                    {
-                        awaitingClientRecovery = false;
-                        IsMatchEndedSafely = true;
-                        IsMatchPaused = true;
-                        SetConnectionStatus("Host disconnected — match ended");
-                    }
+                        ScheduleClientReconnect();
                 }
                 return;
             }
@@ -346,11 +360,16 @@ namespace FYP.UA.Networking
                 IsMatchPaused = true;
                 if (IsMatchEndedSafely)
                     return;
+                if (string.IsNullOrEmpty(clientReconnectToken))
+                {
+                    IsMatchEndedSafely = true;
+                    SetConnectionStatus("Host disconnected");
+                    return;
+                }
                 if (awaitingClientRecovery)
                 {
-                    awaitingClientRecovery = false;
-                    IsMatchEndedSafely = true;
-                    SetConnectionStatus("Host disconnected — match ended");
+                    // NGO/Relay shutdown can repeat this callback while reconnecting.
+                    ScheduleClientReconnect();
                     return;
                 }
                 awaitingClientRecovery = true;
@@ -358,12 +377,7 @@ namespace FYP.UA.Networking
                     TimeSpan.FromSeconds(30);
                 SetConnectionStatus("Connection interrupted — reconnecting");
                 if (!transport.RestartClient())
-                {
-                    awaitingClientRecovery = false;
-                    clientRecoveryDeadline = null;
-                    IsMatchEndedSafely = true;
-                    SetConnectionStatus("Host disconnected — match ended");
-                }
+                    ScheduleClientReconnect();
             }
         }
 
@@ -499,12 +513,14 @@ namespace FYP.UA.Networking
                     RecoverySnapshotReceived?.Invoke(snapshot);
                     awaitingClientRecovery = false;
                     clientRecoveryDeadline = null;
+                    nextClientReconnectAttempt = null;
                     IsMatchPaused = false;
                     SetConnectionStatus("Reconnected");
                     break;
                 case UAReconnectMessageKind.End:
                     awaitingClientRecovery = false;
                     clientRecoveryDeadline = null;
+                    nextClientReconnectAttempt = null;
                     IsMatchPaused = true;
                     IsMatchEndedSafely = true;
                     SetConnectionStatus(message.Status);

@@ -1,0 +1,35 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using FYP.UA.MatchCore.Tests;
+using NUnit.Framework;
+
+int failures = 0;
+int passed = 0;
+foreach (Type testType in new[] { typeof(RaidTests), typeof(MainActionAvailabilityTests), typeof(PlayAndMovementTests), typeof(MatchCommandProcessorTests) })
+foreach (MethodInfo method in testType.GetMethods())
+{
+    TestCaseAttribute[] cases = method.GetCustomAttributes<TestCaseAttribute>().ToArray();
+    object[][] arguments = cases.Length > 0
+        ? cases.Select(item => item.Arguments).ToArray()
+        : method.IsDefined(typeof(TestAttribute))
+            ? new[] { Array.Empty<object>() }
+            : Array.Empty<object[]>();
+    foreach (object[] values in arguments)
+    {
+        try
+        {
+            method.Invoke(Activator.CreateInstance(testType), values);
+            passed++;
+            Console.WriteLine("PASS " + method.Name + "(" + string.Join(",", values) + ")");
+        }
+        catch (Exception exception)
+        {
+            failures++;
+            Console.WriteLine("FAIL " + method.Name + ": " + (exception.InnerException ?? exception));
+        }
+    }
+}
+Console.WriteLine($"Domain regression: passed={passed}, failed={failures}");
+return failures == 0 ? 0 : 1;
+

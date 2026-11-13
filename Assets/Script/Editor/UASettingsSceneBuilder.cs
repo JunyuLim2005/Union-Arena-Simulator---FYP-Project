@@ -141,11 +141,48 @@ namespace FYP.UA.Editor
             UAApplicationStyleBuilder.ApplyToScene(scene);
             if (!EditorSceneManager.SaveScene(scene, CardContentBuildSceneOrder.SettingsScenePath))
                 throw new InvalidOperationException("Failed to save UA Settings scene.");
+            SaveBattleOverlay(canvasObject);
             EditorBuildSettings.scenes = CardContentBuildSceneOrder.Paths.Select(path =>
                 new EditorBuildSettingsScene(path, true)).ToArray();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath, OpenSceneMode.Single);
+        }
+
+        [MenuItem("FYP/UA/Export Battle Settings Overlay")]
+        public static void ExportBattleOverlay()
+        {
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.SettingsScenePath);
+            SaveBattleOverlay(scene.GetRootGameObjects().Single(root => root.GetComponent<UASettingsUI>() != null));
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void SaveBattleOverlay(GameObject settingsCanvas)
+        {
+            GameObject copy = UnityEngine.Object.Instantiate(settingsCanvas);
+            try
+            {
+                copy.name = "Battle Settings Overlay";
+                copy.SetActive(false);
+                foreach (AudioListener listener in copy.GetComponentsInChildren<AudioListener>(true))
+                    UnityEngine.Object.DestroyImmediate(listener);
+                var state = new SerializedObject(copy.GetComponent<UASettingsUI>());
+                foreach (string field in new[] { "displayModeDropdown", "resolutionDropdown", "cardLanguageDropdown" })
+                {
+                    SerializedProperty reference = state.FindProperty(field);
+                    var original = (TMP_Dropdown)reference.objectReferenceValue;
+                    GameObject control = original.gameObject;
+                    string configuration = JsonUtility.ToJson(original);
+                    UnityEngine.Object.DestroyImmediate(original);
+                    var dropdown = control.AddComponent<UASettingsDropdown>();
+                    JsonUtility.FromJsonOverwrite(configuration, dropdown);
+                    reference.objectReferenceValue = dropdown;
+                }
+                state.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(copy,
+                    "Assets/Resources/" + UASettingsUI.BattleOverlayResourcePath + ".prefab");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(copy); }
         }
 
         public static void BuildTwiceAndValidate()

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.5238945">
+  <test-suite type="TestSuite" id="2265" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1140" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.523895" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2257" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.495092" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36636" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2258" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.477475" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2259" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.461456" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2260" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.441165" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2261" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1083" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.421503" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2176" name="UASettingsTests" fullname="FYP.UA.Networking.Tests.UASettingsTests" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" testcasecount="16" result="Failed" site="Child" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.405047" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2177" name="BattleSettingsOpensLocallyAndBackPreservesBattle" fullname="FYP.UA.Networking.Tests.UASettingsTests.BattleSettingsOpensLocallyAndBackPreservesBattle" methodname="BattleSettingsOpensLocallyAndBackPreservesBattle" classname="FYP.UA.Networking.Tests.UASettingsTests" runstate="Runnable" seed="1995547533" result="Failed" label="Error" start-time="2026-11-07 11:18:03Z" end-time="2026-11-07 11:18:03Z" duration="0.382017" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[UnityEngine.MissingComponentException : There is no 'CanvasGroup' attached to the "Battle canvas" game object, but a script is trying to access it.
+You probably need to add a CanvasGroup to the game object "Battle canvas". Or your script needs to check if the component is attached before using it.]]></message>
+                    <stack-trace><![CDATA[  at UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) [0x000cd] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) [0x00010] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.CanvasGroup.get_interactable () [0x00006] in <e38a05dc40cb4f9eb7c6234262785c89>:0 
+  at FYP.UA.Presentation.UABattleHud.OpenSettings (UnityEngine.Canvas canvas) [0x000c6] in C:\Users\Inori\Unity\FYP\Assets\Script\Network\Presentation\UABattleHud.cs:88 
+  at FYP.UA.Presentation.UABattleHud+<>c__DisplayClass19_0.<Start>b__0 () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Network\Presentation\UABattleHud.cs:66 
+  at UnityEngine.Events.InvokableCall.Invoke () [0x00010] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at UnityEngine.Events.UnityEvent.Invoke () [0x00022] in <31f3cd5c2a074982a9d5664e7709cac1>:0 
+  at FYP.UA.Networking.Tests.UASettingsTests+<BattleSettingsOpensLocallyAndBackPreservesBattle>d__4.MoveNext () [0x00392] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UASettingsTests.cs:74 
+  at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44 ]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

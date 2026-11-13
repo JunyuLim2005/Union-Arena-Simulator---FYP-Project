@@ -5,7 +5,8 @@ public enum ActionableOutlineState
 {
     None,
     Playable,
-    ActivatableMain
+    ActivatableMain,
+    PlayableEvent
 }
 
 public sealed class UAActionableCardOutline : MonoBehaviour
@@ -15,6 +16,8 @@ public sealed class UAActionableCardOutline : MonoBehaviour
         new Color32(0, 200, 255, 255);
     private static readonly Color ActivatableGold =
         new Color32(255, 196, 64, 255);
+    private static readonly Color PlayableEventGreen =
+        new Color32(64, 220, 120, 255);
     private static readonly Vector2 BorderInset = new Vector2(5f, 5f);
     private Image ownedBorder;
 
@@ -36,9 +39,12 @@ public sealed class UAActionableCardOutline : MonoBehaviour
         }
 
         EnsureBorder();
-        ownedBorder.color = state == ActionableOutlineState.Playable
-            ? PlayableBlue
-            : ActivatableGold;
+        ownedBorder.color = state switch
+        {
+            ActionableOutlineState.Playable => PlayableBlue,
+            ActionableOutlineState.PlayableEvent => PlayableEventGreen,
+            _ => ActivatableGold
+        };
         ownedBorder.enabled = true;
     }
 

@@ -7,6 +7,8 @@ using FYP.UA.Presentation;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -16,6 +18,127 @@ namespace FYP.UA.Networking.Tests
     public sealed class UASettingsTests
     {
         private SettingsFixture fixture;
+        private Scene battleScene;
+        private Scene originalScene;
+
+        [UnityTearDown]
+        public IEnumerator CloseBattleSettingsScenes()
+        {
+            if (!battleScene.IsValid()) yield break;
+            if (originalScene.isLoaded) SceneManager.SetActiveScene(originalScene);
+            if (battleScene.isLoaded) yield return SceneManager.UnloadSceneAsync(battleScene);
+            battleScene = default;
+        }
+
+        [UnityTest]
+        public IEnumerator BattleSettingsOpensLocallyAndBackPreservesBattle()
+        {
+            originalScene = SceneManager.GetActiveScene();
+            battleScene = SceneManager.CreateScene("Settings battle test");
+            SceneManager.SetActiveScene(battleScene);
+            var canvasObject = new GameObject("Battle canvas", typeof(RectTransform),
+                typeof(Canvas), typeof(GraphicRaycaster), typeof(AudioListener));
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var events = new GameObject("Battle events", typeof(EventSystem), typeof(StandaloneInputModule));
+            EventSystem.current = events.GetComponent<EventSystem>();
+            var turn = new GameObject("Turn", typeof(RectTransform), typeof(TextMeshProUGUI));
+            turn.transform.SetParent(canvasObject.transform, false);
+            var hud = canvasObject.AddComponent<UABattleHud>();
+            hud.turnText = turn.GetComponent<TMP_Text>();
+            var audio = canvasObject.AddComponent<UABattleAudioController>();
+            yield return null;
+
+            Button button = canvasObject.GetComponentsInChildren<Button>(true)
+                .SingleOrDefault(item => item.name == "Battle Settings");
+            Assert.That(button, Is.Not.Null, "Players need a Settings entry in the battle HUD.");
+            var battleAction = new GameObject("Battle action", typeof(RectTransform), typeof(Image), typeof(Button));
+            battleAction.transform.SetParent(canvasObject.transform, false);
+            var duel = new GameObject("Opening duel blocker", typeof(RectTransform), typeof(Canvas),
+                typeof(Image), typeof(GraphicRaycaster));
+            duel.transform.SetParent(canvasObject.transform, false);
+            var duelRect = (RectTransform)duel.transform;
+            duelRect.anchorMin = Vector2.zero;
+            duelRect.anchorMax = Vector2.one;
+            duelRect.offsetMin = duelRect.offsetMax = Vector2.zero;
+            duel.GetComponent<Canvas>().overrideSorting = true;
+            duel.GetComponent<Canvas>().sortingOrder = 30000;
+            yield return null;
+            var buttonHits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position =
+                RectTransformUtility.WorldToScreenPoint(null, button.transform.TransformPoint(
+                    ((RectTransform)button.transform).rect.center)) }, buttonHits);
+            buttonHits.RemoveAll(hit => hit.gameObject.scene != battleScene);
+            Assert.That(buttonHits, Is.Not.Empty);
+            Assert.That(buttonHits[0].gameObject, Is.EqualTo(button.gameObject),
+                "Players must still be able to open settings during the opening duel.");
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                EventSystem.current.SetSelectedGameObject(button.gameObject);
+                button.onClick.Invoke();
+                yield return null;
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(battleScene));
+                UASettingsUI view = canvasObject.GetComponentsInChildren<UASettingsUI>().Single();
+                Assert.That(view.GetComponent<Canvas>().overrideSorting, Is.True);
+                Assert.That(view.GetComponent<Canvas>().sortingOrder, Is.EqualTo(32000));
+                Assert.That(battleAction.GetComponent<Button>().IsInteractable(), Is.False,
+                    "Keyboard navigation must not reach hidden battle actions.");
+                Assert.That(EventSystem.current.currentSelectedGameObject.transform.IsChildOf(view.transform), Is.True);
+                foreach (TMP_Dropdown dropdown in view.GetComponentsInChildren<TMP_Dropdown>())
+                {
+                    dropdown.Show();
+                    yield return null;
+                    Transform list = dropdown.transform.Find("Dropdown List");
+                    Assert.That(list, Is.Not.Null);
+                    Toggle[] options = list.GetComponentsInChildren<Toggle>();
+                    Toggle option = options.First(item => item.IsInteractable() && !item.isOn);
+                    var optionHits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position =
+                        RectTransformUtility.WorldToScreenPoint(null, option.transform.TransformPoint(
+                            ((RectTransform)option.transform).rect.center)) }, optionHits);
+                    optionHits.RemoveAll(hit => hit.gameObject.scene != battleScene);
+                    Assert.That(optionHits, Is.Not.Empty);
+                    Assert.That(optionHits[0].gameObject.transform.IsChildOf(list), Is.True,
+                        "Settings dropdown options must render and receive clicks above the modal.");
+                    ExecuteEvents.Execute(option.gameObject, new PointerEventData(EventSystem.current),
+                        ExecuteEvents.pointerClickHandler);
+                    Assert.That(dropdown.value, Is.EqualTo(Array.IndexOf(options, option)));
+                    float deadline = Time.realtimeSinceStartup + 3f;
+                    while (dropdown.IsExpanded && Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(dropdown.IsExpanded, Is.False);
+                    yield return null;
+                }
+                Assert.That(SceneManager.GetSceneByName("UA Settings").isLoaded, Is.False,
+                    "Local settings must not load another network scene.");
+                Assert.That(view.GetComponentsInChildren<EventSystem>(true), Is.Empty);
+                Assert.That(view.GetComponentsInChildren<AudioListener>(true), Is.Empty);
+                Assert.That(view.GetComponentsInChildren<AudioSource>(true)
+                    .Any(item => item.loop && item.isPlaying), Is.False,
+                    "Opening settings must not start a second battle music source.");
+                var slider = (Slider)typeof(UASettingsUI).GetField("bgmSlider",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+                slider.value = 0.37f;
+                Assert.That(audio.BgmSource.volume, Is.EqualTo(0.37f).Within(0.001f));
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current)
+                    { position = new Vector2(Screen.width / 2f, Screen.height / 2f) }, hits);
+                hits.RemoveAll(hit => hit.gameObject.scene != battleScene);
+                Assert.That(hits, Is.Not.Empty);
+                Assert.That(hits[0].gameObject.transform.IsChildOf(view.transform), Is.True,
+                    "Settings must block clicks from reaching battle controls underneath. Hits: " +
+                    string.Join(", ", hits.Select(hit => hit.gameObject.name + ":" + hit.sortingOrder +
+                        "/" + hit.module.sortOrderPriority)));
+                var back = (Button)typeof(UASettingsUI).GetField("backButton",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view);
+                back.onClick.Invoke();
+                yield return null;
+                Assert.That(canvasObject.GetComponentsInChildren<UASettingsUI>(true), Is.Empty);
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(battleScene));
+                Assert.That(hud != null && audio != null && events != null, Is.True);
+                Assert.That(button.interactable, Is.True);
+                Assert.That(battleAction.GetComponent<Button>().IsInteractable(), Is.True);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(button.gameObject));
+            }
+        }
 
         [SetUp]
         public void SetUp() => UASettings.ResetForTests();

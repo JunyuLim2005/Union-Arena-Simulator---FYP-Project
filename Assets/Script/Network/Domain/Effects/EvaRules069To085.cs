@@ -413,30 +413,6 @@ namespace FYP.UA.MatchCore
             return RuleResult.Accept();
         }
 
-        internal override IEnumerable<CardState> TriggerCandidates(
-            MatchState state)
-        {
-            PlayerMatchState player = state.Player(
-                state.PendingTriggerCheck.DamagedPlayer);
-            return player.FrontLine.Concat(player.EnergyLine)
-                .Where(card => card.TopDefinition.CardType ==
-                    CardType.Character);
-        }
-
-        internal override RuleResult ResolveTriggerTarget(
-            MatchState state,
-            CardState target,
-            string modifierId)
-        {
-            UAActivationEngine.TryActivate(target);
-            target.Modifiers.Add(new CardModifierState(
-                modifierId,
-                3000,
-                EnergyRequirement.None,
-                Array.Empty<Keyword>(),
-                EffectExpiry.EndOfTurn));
-            return RuleResult.Accept();
-        }
     }
 
     internal sealed class Eva075Rule : EvaRedCardRule

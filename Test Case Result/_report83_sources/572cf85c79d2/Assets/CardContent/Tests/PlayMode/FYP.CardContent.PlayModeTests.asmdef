@@ -1,0 +1,15 @@
+{
+  "name": "FYP.CardContent.PlayModeTests",
+  "rootNamespace": "FYP.CardContent.Tests.PlayMode",
+  "references": [
+    "FYP.CardContent.Runtime",
+    "Unity.Addressables",
+    "Unity.ResourceManager",
+    "Unity.TextMeshPro"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": false
+}

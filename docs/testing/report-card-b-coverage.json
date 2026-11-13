@@ -1,0 +1,337 @@
+[
+  {
+    "case_id": "UA_EFFECT_070_01",
+    "checks": [
+      "Top-three candidate identities and boundary below inspected pool",
+      "Zero or one card to Sideline; two selections reject with canonical rollback"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "Report Removal Area is corrected to printed Sideline (Outside); Removed remains empty."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_070_02",
+    "checks": [
+      "Chosen reverse order of all remaining inspected cards on deck top",
+      "Uninspected lower deck unchanged",
+      "Incomplete and duplicate ordering reject atomically",
+      "Exact resulting deck/Sideline partition proves no duplication or loss"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "Report removed cards means sidelined cards for this printed card."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_070_03",
+    "checks": [
+      "Deck sizes0,1,2 and optional Sideline branches",
+      "Exact card conservation",
+      "Owner effect view available; opponent session absent",
+      "SnapshotPrivacyScanner clean for both viewers"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_070_04",
+    "checks": [
+      "Draw Trigger draws exact top card and leaves next card",
+      "Trigger goes to Sideline, never field",
+      "No When Played inspection session"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_102_01",
+    "checks": [
+      "Top-two inspection",
+      "Retain0,1,2 with selected top ordering",
+      "Every unretained inspected card enters Sideline",
+      "Third deck card stays beneath retained cards"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_102_02",
+    "checks": [
+      "Deck sizes0 and1 with retain/discard branches",
+      "Exact hand/deck/Sideline partition and card conservation",
+      "Choice maximum bounded by available deck"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_102_03",
+    "checks": [
+      "Friendly Front and Energy Line character activated",
+      "Field card, opponent character and hand card excluded and forged selections rejected atomically",
+      "Exact3000 BP gain",
+      "Production turn end removes BP modifier"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_093_01",
+    "checks": [
+      "Owner sees all top-five inspected identities",
+      "Only Character with required Unit00/Unit01 name eligible",
+      "At most one eligible card moves to hand",
+      "Private inspection hidden from opponent",
+      "Public CardsRevealed event required for selected character"
+    ],
+    "limitations": [],
+    "scope_notes": [
+      "Historical execution on 7 November 2026 failed the public-reveal check; the focused retest on 8 November passed. Current status is determined by fresh execution of the unchanged reveal assertions."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_093_02",
+    "checks": [
+      "Named Event/Field, wrong-name Character and sixth deck card excluded",
+      "Forged and excess selections reject atomically",
+      "Zero selection allowed",
+      "Incomplete order rejects atomically",
+      "Exact chosen bottom order beneath uninspected sixth card"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_093_03",
+    "checks": [
+      "Deck sizes0 through4, optional take/no-take branches",
+      "Available pool candidate validation",
+      "Exact bottom order and card conservation without duplicates"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_093_04",
+    "checks": [
+      "Only own Energy Line target candidates",
+      "Own Front Line, opponent Energy Line and hand cards rejected atomically",
+      "Move/Attack/End phase activation rejected atomically",
+      "Second activation rejected in same turn",
+      "Actual turn ends expire once-per-turn marker and allow new activation"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_093_05",
+    "checks": [
+      "Exact Get Trigger card added to hand",
+      "Revealed Life cleared",
+      "No When Played search session"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_105_01",
+    "checks": [
+      "Legal Rei base from Front or Energy Line",
+      "AP consumption exact; Raid stack has base plus raid card",
+      "Result Active and Raid abilities enabled",
+      "Energy base moves to Front Line",
+      "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_105_02",
+    "checks": [
+      "Wrong-name base, insufficient AP or Energy rejected",
+      "Illegal optional move replacement rejected",
+      "Full canonical rollback, hand retention and original base stack"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_105_03",
+    "checks": [
+      "First block refreshes Active",
+      "Second block remains Rested",
+      "Production turn end clears usage; first block in later turn refreshes again"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_105_04",
+    "checks": [
+      "Battle sidelines raid character and draws exact two cards",
+      "One hand card discarded to Sideline",
+      "Eligible low-cost red Rei recovered from Sideline and deployed Rested"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "Report hand removal and recovery from Removal Area corrected to discard to Sideline and recovery from Sideline, per printed card."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_105_05",
+    "checks": [
+      "Declining discard leaves eligible recovery target in Sideline and opens no deployment",
+      "Declining deployment permitted",
+      "Wrong name, Required Energy above1, missing red requirement and Removed-zone candidates excluded",
+      "Forged ineligible selections reject atomically",
+      "Successful optional recovery to Energy Line Rested"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "All references to removal/recovery in this report case use the printed Sideline zones."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_105_06",
+    "checks": [
+      "Add-to-hand, Raid-stay and Raid-move trigger branches",
+      "Rested base becomes Active; two-layer Raid stack",
+      "Normal AP not required or spent",
+      "Wrong base/insufficient Energy removes Raid candidates; forged Raid rejected atomically"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_01",
+    "checks": [
+      "Legal Shinji base from Front or Energy Line",
+      "Exact AP cost, Active state and Raid stack",
+      "Wrong base, insufficient AP/Energy and illegal movement replacement rejected with rollback",
+      "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_02",
+    "checks": [
+      "Red Rei from Sideline attached face down",
+      "Same Required Energy duplicate pair rejected atomically",
+      "Distinct Energy values accepted",
+      "Zero and one selections allowed",
+      "Wrong name, colour, type and source zone rejected",
+      "Both snapshots satisfy privacy scanner"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_03",
+    "checks": [
+      "Exact5000 BP bonus and Impact3 with zero undercards on controller turn",
+      "No bonus on opponent turn",
+      "One undercard disables both bonuses on either turn"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_04",
+    "checks": [
+      "Opponent Special Trigger includes target at3 attachments and excludes at4",
+      "Own Trigger selection predicate remains eligible",
+      "Normal opposing Event can select and sideline four-attachment target"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_05",
+    "checks": [
+      "Attack-end production sequence",
+      "Retrieve0,1,2 underlying cards to hand",
+      "Public reveal includes selected definitions only",
+      "Remaining card order and conservation",
+      "Reactivates only when exactly2 retrieved"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_06",
+    "checks": [
+      "Owner snapshot sees undercard identities; opponent sees neither physical instance IDs nor definitions",
+      "Both-viewer privacy scanning",
+      "4-to3 count change removes protection",
+      "Removal of final undercard activates BP/Impact conditions",
+      "Production attack-end reveal contains only retrieved cards, scoped AllPlayers/CurrentRevision"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_079_07",
+    "checks": [
+      "Add-to-hand, Raid-stay and Raid-move trigger branches",
+      "Exact stack, destination and Active result",
+      "Wrong base/Energy cannot be bypassed by forged trigger token",
+      "No normal AP spent"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_094_01",
+    "checks": [
+      "Own field Shinji or name containing Unit01 permits Event",
+      "Absent qualifying character rejects with full rollback and no AP/card payment",
+      "Matching hand/Sideline/opponent/Field-type card does not satisfy prerequisite"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_094_02",
+    "checks": [
+      "Opponent Front Line5000 BP accepted and sidelined",
+      "5001 BP, opponent Energy Line, friendly Front Line and opponent hand excluded",
+      "Invalid selections reject atomically"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_094_03",
+    "checks": [
+      "Eligible Rei from own Sideline attached face down to empty-under-card friendly Shinji",
+      "Optional no-Rei selection supported",
+      "Wrong-name and foreign Rei rejected atomically",
+      "Occupied, wrong-name and foreign hosts rejected atomically",
+      "Empty mandatory host selection rejected without revision/state changes",
+      "Both-viewer snapshot privacy scanning"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_094_04",
+    "checks": [
+      "Special Trigger sidelines12000 BP opponent Front Line character",
+      "No matching Event prerequisite on controller field",
+      "Opposing Energy Line and friendly Front Line excluded and rejected atomically",
+      "Full four-character enemy Front Line works"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_100_01",
+    "checks": [
+      "Initial AP1/2/3 produce2/3/3 after Event cost and recovery",
+      "AP never exceeds maximum3",
+      "Event goes to Sideline and no pending selection"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "Report adding2 AP means restore2 after paying Event AP cost, capped at maximum; net AP change depends on initial AP."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_100_02",
+    "checks": [
+      "At zero Life and available deck card, exact top card becomes Life",
+      "Victory remains InProgress during pending activation and after recovery",
+      "Trigger queue/session finishes",
+      "Normal Event AP recovery not executed"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_100_03",
+    "checks": [
+      "Existing Life retained; deck top unchanged",
+      "No Life added",
+      "Available AP remains0",
+      "Trigger leaves Revealed Life for Sideline with no Event effect session"
+    ],
+    "limitations": []
+  }
+]

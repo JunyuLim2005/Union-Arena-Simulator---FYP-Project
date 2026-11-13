@@ -1,0 +1,28 @@
+{
+  "run_id": "20261106T171807088Z-PlayMode",
+  "started_utc": "2026-11-06T17:18:07.1098050Z",
+  "platform": "PlayMode",
+  "project": "C:\\Users\\Inori\\Unity\\FYP",
+  "unity": "D:\\Unity\\6000.3.9f1\\Editor\\Unity.exe",
+  "filter": "FYP.UA.Networking.Tests.ReportNetworkCasesTests;FYP.UA.Networking.Tests.ReportInterfaceCasesTests",
+  "graphics": true,
+  "arguments": [
+    "-batchmode",
+    "-projectPath",
+    "C:\\Users\\Inori\\Unity\\FYP",
+    "-runTests",
+    "-testPlatform",
+    "PlayMode",
+    "-testResults",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261106T171807088Z-PlayMode\\results.xml",
+    "-logFile",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261106T171807088Z-PlayMode\\Editor.log",
+    "-testFilter",
+    "FYP.UA.Networking.Tests.ReportNetworkCasesTests;FYP.UA.Networking.Tests.ReportInterfaceCasesTests"
+  ],
+  "git_commit": "f9575602d8dca28e3f6d7252c44dd1cba2406c64",
+  "working_tree_dirty": true,
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "architecture": true,
+  "manifest_sha256": "F7D51DB2908CB4D91A90CCCC51844121ED6F57E4B1AC4A8758BA77FB5E7BA952"
+}

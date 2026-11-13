@@ -5,6 +5,7 @@ using System.Linq;
 using FYP.CardContent.Editor;
 using FYP.UA.Presentation;
 using FYP.UA.Networking;
+using FYP.UA.MatchCore;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -246,8 +247,6 @@ namespace FYP.UA.Editor
             ScrollRect libraryScroll = library.GetComponent<ScrollRect>();
             ConfigureGrid(libraryScroll, 5, new Vector2(158, 222));
             RectTransform deck = Find(scene, "UA Deck Scroll View");
-            Place(deck, new Vector2(710, -120), new Vector2(410, 510));
-            ConfigureGrid(deck.GetComponent<ScrollRect>(), 3, new Vector2(115, 161));
             Place(Find(scene, "SaveDeck DropDown List"), new Vector2(710, 280), new Vector2(410, 48));
             Place(Find(scene, "DeckName"), new Vector2(710, 215), new Vector2(410, 45));
             Place(Find(scene, "Deck Count"), new Vector2(635, 160), new Vector2(240, 38));
@@ -281,6 +280,150 @@ namespace FYP.UA.Editor
             }
             MoveBack(scene);
             UAMyDecksSceneBuilder.StyleDeckBuilder(scene);
+            ConfigureDeckList(scene, canvas, deck);
+        }
+
+        private static void ConfigureDeckList(Scene scene, Canvas canvas, RectTransform rect)
+        {
+            UADeckBuilderUI ui = All<UADeckBuilderUI>(scene).Single();
+            Place(rect, new Vector2(710, -95), new Vector2(410, 480));
+            ScrollRect scroll = rect.GetComponent<ScrollRect>();
+            UAModernTheme.Surface(rect.GetComponent<Image>(), UAModernTheme.Panel);
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.scrollSensitivity = 30;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            if (scroll.horizontalScrollbar != null) scroll.horizontalScrollbar.gameObject.SetActive(false);
+            Stretch(scroll.viewport, Vector2.zero, new Vector2(-16, 0));
+            if (scroll.verticalScrollbar != null)
+            {
+                RectTransform bar = scroll.verticalScrollbar.GetComponent<RectTransform>();
+                bar.anchorMin = new Vector2(1, 0);
+                bar.anchorMax = Vector2.one;
+                bar.pivot = new Vector2(1, .5f);
+                bar.anchoredPosition = new Vector2(-2, 0);
+                bar.sizeDelta = new Vector2(8, -12);
+                scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            }
+            GridLayoutGroup oldGrid = scroll.content.GetComponent<GridLayoutGroup>();
+            if (oldGrid != null) UnityEngine.Object.DestroyImmediate(oldGrid);
+            VerticalLayoutGroup layout = Get<VerticalLayoutGroup>(scroll.content.gameObject);
+            layout.padding = new RectOffset(8, 8, 8, 8);
+            layout.spacing = 8;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            scroll.content.anchorMin = new Vector2(0, 1);
+            scroll.content.anchorMax = Vector2.one;
+            scroll.content.pivot = new Vector2(.5f, 1);
+            scroll.content.anchoredPosition = Vector2.zero;
+            scroll.content.sizeDelta = Vector2.zero;
+            ContentSizeFitter fitter = Get<ContentSizeFitter>(scroll.content.gameObject);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            RectTransform title = Find(scene, "Deck Count");
+            Place(title, new Vector2(635, 225), new Vector2(240, 38));
+            SetText(title, "Your deck", 26);
+            Place(ui.deckCountText.rectTransform, new Vector2(850, 225), new Vector2(120, 38));
+            ui.deckCountText.fontSize = 25;
+            ui.deckCountText.alignment = TextAlignmentOptions.Right;
+            RectTransform track = Element(canvas.transform, "Your deck progress");
+            Place(track, new Vector2(710, 192), new Vector2(390, 4));
+            Get<Image>(track.gameObject).color = UAModernTheme.Border;
+            RectTransform fill = Element(track, "Fill");
+            Stretch(fill, Vector2.zero, Vector2.zero);
+            fill.anchorMax = new Vector2(0, 1);
+            ui.deckProgressFill = Get<Image>(fill.gameObject);
+            ui.deckProgressFill.color = UAModernTheme.Accent;
+            ui.deckProgressFill.raycastTarget = false;
+            ui.deckCompletionText = Label(canvas.transform, "Your deck completion", "Add 50 more cards to complete your deck",
+                new Vector2(710, 168), new Vector2(390, 28), 19, true);
+            ui.deckBreakdownText = Label(canvas.transform, "Your deck breakdown", "0 Characters  ·  0 Events  ·  0 Fields\nUp to 4 copies of each card.",
+                new Vector2(710, -365), new Vector2(390, 44), 18, true);
+            ui.deckBreakdownText.textWrappingMode = TextWrappingModes.Normal;
+            ui.deckEmptyText = Label(scroll.viewport, "Empty deck", "A blank canvas.\nAdd cards from the library to begin.",
+                Vector2.zero, new Vector2(350, 120), 24, true);
+            ui.deckEmptyText.alignment = TextAlignmentOptions.Center;
+            EditorUtility.SetDirty(ui);
+        }
+
+        private static void BuildDeckRowPrefab()
+        {
+            const string path = "Assets/Prefab/Deck CardPrefab.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                RectTransform rect = root.GetComponent<RectTransform>();
+                Place(rect, Vector2.zero, new Vector2(378, 72));
+                LayoutElement layout = Get<LayoutElement>(root);
+                layout.minHeight = layout.preferredHeight = 72;
+                Image background = root.GetComponent<Image>();
+                Button button = root.GetComponent<Button>();
+                UAModernTheme.Button(button);
+                UAModernTheme.Surface(background, UAModernTheme.Panel);
+                background.preserveAspect = false;
+                RectTransform artRect = Element(root.transform, "Card art");
+                Place(artRect, new Vector2(-155, 0), new Vector2(42, 60));
+                Image art = Get<Image>(artRect.gameObject);
+                art.color = Color.white;
+                art.preserveAspect = true;
+                art.raycastTarget = false;
+                UADeckEntryUI entry = root.GetComponent<UADeckEntryUI>();
+                entry.cardImage = art;
+                entry.cardNameText = (TextMeshProUGUI)Label(root.transform, "Card name", "Card name", new Vector2(-27, 12), new Vector2(184, 30), 20);
+                entry.cardNameText.overflowMode = TextOverflowModes.Ellipsis;
+                entry.cardNameText.richText = false;
+                entry.cardNumberText = Label(root.transform, "Card number", "EVA-1-079", new Vector2(-27, -15), new Vector2(184, 23), 16, true);
+                entry.cardCountText = (TextMeshProUGUI)Label(root.transform, "Quantity", "0", new Vector2(121, 0), new Vector2(28, 34), 22);
+                entry.cardCountText.alignment = TextAlignmentOptions.Center;
+                entry.decreaseButton = DeckQuantityButton(root.transform, "Decrease quantity", "-", 91);
+                entry.increaseButton = DeckQuantityButton(root.transform, "Increase quantity", "+", 151);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static Button DeckQuantityButton(Transform parent, string name, string caption, float x)
+        {
+            RectTransform rect = Element(parent, name);
+            Place(rect, new Vector2(x, 0), new Vector2(26, 30));
+            Image image = Get<Image>(rect.gameObject);
+            Button button = Get<Button>(rect.gameObject);
+            button.targetGraphic = image;
+            TMP_Text label = Label(rect, "Label", caption, Vector2.zero, new Vector2(26, 30), 22);
+            label.alignment = TextAlignmentOptions.Center;
+            UAModernTheme.Button(button);
+            return button;
+        }
+
+        [MenuItem("FYP/UA/Build Your Deck List")]
+        public static void BuildDeckList()
+        {
+            EnsureResources();
+            BuildDeckRowPrefab();
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.DeckBuilderScenePath);
+            ApplyToScene(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save the deck-list layout.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("UA_DECK_LIST_BUILT");
+        }
+
+        public static void BuildDeckListAndRenderPreviews()
+        {
+            BuildDeckList();
+            Scene scene = SceneManager.GetActiveScene();
+            PopulatePreviewContent(scene);
+            string output = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "tmp/new-ui/deck-list");
+            Directory.CreateDirectory(output);
+            foreach (int width in new[] { 1920, 1280 })
+                Render(scene, width, width * 9 / 16, Path.Combine(output, "your-deck-" + width + ".png"));
+            EditorSceneManager.OpenScene(CardContentBuildSceneOrder.DeckBuilderScenePath);
+            Debug.Log("UA_DECK_LIST_PREVIEWS " + output);
         }
 
         private static void ConfigureGrid(ScrollRect scroll, int columns, Vector2 cell)
@@ -596,15 +739,37 @@ namespace FYP.UA.Editor
                     card.CardArtImage.sprite = PreviewArt(index);
                     card.CardArtImage.color = Color.white;
                 }
-                for (int index = 0; index < 9; index++)
+                var templates = Newtonsoft.Json.JsonConvert.DeserializeObject<List<UACardTemplate>>(
+                    Resources.Load<TextAsset>("UA-Cards/ua_cards_unity").text);
+                UACardTranslationCatalog.Reload(templates);
+                var byId = templates.GroupBy(card => card.CardId).ToDictionary(group => group.Key, group => group.First());
+                var sample = Newtonsoft.Json.JsonConvert.DeserializeObject<DeckSaveData>(Resources.Load<TextAsset>("ReportEvaRedDeck").text);
+                sample.CardIds.RemoveRange(sample.CardIds.Count - 3, 3);
+                int rowIndex = 0;
+                foreach (var copies in sample.CardIds.GroupBy(id => id))
                 {
                     GameObject item = UnityEngine.Object.Instantiate(deck.deckCardPrefab, deck.deckContentParent);
                     UADeckEntryUI card = item.GetComponent<UADeckEntryUI>();
-                    card.cardImage.sprite = PreviewArt(index);
-                    card.cardImage.color = Color.white;
-                    if (card.cardNameText != null) card.cardNameText.text = "Evangelion";
-                    if (card.cardCountText != null) card.cardCountText.text = "x4";
+                    Image art = card.cardImage;
+                    card.cardImage = null;
+                    card.Setup(byId[copies.Key], copies.Count(), deck);
+                    card.cardImage = art;
+                    art.sprite = PreviewArt(rowIndex++);
+                    art.color = Color.white;
                 }
+                deck.deckNameInput.SetTextWithoutNotify("EVA Red");
+                deck.deckCountText.text = "47 / 50";
+                deck.deckCountText.color = new Color32(225, 195, 123, 255);
+                if (deck.deckProgressFill != null) deck.deckProgressFill.rectTransform.anchorMax = new Vector2(.94f, 1);
+                if (deck.deckCompletionText != null) deck.deckCompletionText.text = "Add 3 more cards to complete your deck";
+                if (deck.deckBreakdownText != null)
+                {
+                    int characters = sample.CardIds.Count(id => byId[id].CardType == "キャラクター");
+                    int events = sample.CardIds.Count(id => byId[id].CardType == "イベント");
+                    int fields = sample.CardIds.Count(id => byId[id].CardType == "フィールド");
+                    deck.deckBreakdownText.text = $"{characters} Characters  ·  {events} Events  ·  {fields} Fields\nUp to 4 copies of each card.";
+                }
+                if (deck.deckEmptyText != null) deck.deckEmptyText.gameObject.SetActive(false);
                 deck.cardEffectText.text = "<b>Card details</b>\nSelect a card to inspect its artwork, energy requirements, battle points, and complete effects. Long effect text wraps within this panel and can be scrolled.";
                 deck.bigCardImage.sprite = PreviewArt(0);
                 deck.bigCardImage.color = Color.white;
@@ -625,6 +790,52 @@ namespace FYP.UA.Editor
         {
             ApplyAll();
             RenderPreviews();
+        }
+
+        [MenuItem("FYP/UA/Render Opening Duel Previews")]
+        public static void RenderOpeningDuelPreviews()
+        {
+            Scene scene = EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath);
+            Canvas canvas = All<Canvas>(scene).First(item => item.isRootCanvas);
+            UABattlePresenter presenter = All<UABattlePresenter>(scene).Single();
+            typeof(UABattlePresenter).GetMethod("Awake", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(presenter, null);
+            UAInputCommandAdapter adapter = All<UAInputCommandAdapter>(scene).First();
+            adapter.Configure(_ => { }, 0);
+            adapter.SetInputEnabled(true);
+            var definition = new CardDefinition("preview-rps", CardType.Character, 3000, 0,
+                EnergyRequirement.None, EnergyRequirement.None, "-", "-", TriggerKind.Draw,
+                string.Empty, Array.Empty<Keyword>(), "Opening preview", null, 0, 1);
+            var deck = new EvaRedDeckDefinition(Enumerable.Repeat(definition.CardId, 50).ToArray(),
+                new Dictionary<string, CardDefinition> { [definition.CardId] = definition }, "opening-preview");
+            MatchState state = MatchSetupEngine.CreateForNetwork("opening-preview", deck, deck, 77);
+            string output = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "tmp/new-ui/opening-duel");
+            Directory.CreateDirectory(output);
+            void capture(string name, int seat = 0)
+            {
+                PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state, new PlayerId(seat));
+                presenter.ConfigureLocalPlayer(new PlayerId(seat));
+                presenter.ApplyRecoverySnapshot(snapshot);
+                foreach (int width in new[] { 1920, 1280 })
+                    Render(scene, width, width * 9 / 16, Path.Combine(output, name + "-" + width + ".png"));
+            }
+            void submit(int seat, MatchCommand command)
+            {
+                CommandResult result = new MatchCommandProcessor().Process(state, new PlayerId(seat),
+                    new MatchCommandEnvelope(state.MatchId, Guid.NewGuid().ToString("N"), state.Revision, command));
+                if (!result.Accepted) throw new InvalidOperationException("Opening preview command failed: " + result.Reason);
+            }
+            capture("choose");
+            submit(0, new SubmitRpsChoiceCommand(1, RpsChoice.Rock));
+            capture("locked");
+            submit(1, new SubmitRpsChoiceCommand(1, RpsChoice.Rock));
+            capture("tie");
+            submit(0, new SubmitRpsChoiceCommand(2, RpsChoice.Rock));
+            submit(1, new SubmitRpsChoiceCommand(2, RpsChoice.Scissors));
+            capture("winner");
+            capture("loser", 1);
+            EditorSceneManager.OpenScene(CardContentBuildSceneOrder.BattleScenePath);
+            Debug.Log("UA_OPENING_DUEL_PREVIEWS " + output);
         }
 
         [MenuItem("FYP/UA/Render Settings Dropdown Previews")]

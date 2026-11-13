@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-100" name="UA44BT/EVA-1-100U" result="Passed" total="4" testcasecount="4" passed="4" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.026828">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-100U" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-100U" result="Passed">
+    <test-case id="2041" name="Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" methodname="Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="569519700" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.002496" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2042" name="Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" methodname="Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="133666052" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.015010" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2040" name="Eva100PaysOneThenImmediatelyActivatesTwoAp" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100PaysOneThenImmediatelyActivatesTwoAp" methodname="Eva100PaysOneThenImmediatelyActivatesTwoAp" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1038879148" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004359" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2043" name="MultipleEva100FinalsOnlyFirstRestoresLife" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.MultipleEva100FinalsOnlyFirstRestoresLife" methodname="MultipleEva100FinalsOnlyFirstRestoresLife" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="2018016810" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004963" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

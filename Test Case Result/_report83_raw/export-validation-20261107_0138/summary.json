@@ -1,0 +1,49 @@
+{
+  "report_cases": 83,
+  "statuses": {
+    "Pass": 70,
+    "Fail": 6,
+    "Blocked": 7,
+    "Not Run": 0
+  },
+  "runs": [
+    {
+      "run_id": "20261106T172510494Z-EditMode",
+      "platform": "EditMode",
+      "execution_started_utc": "2026-11-06 17:26:03Z",
+      "execution_started_malaysia": "2026-11-07T01:26:03+08:00",
+      "instances": 282,
+      "source_consistent": true,
+      "source_fingerprint": "572cf85c79d207c3d70a36ef862ed13aaa0891f1111e7d1a6879db8a7bd273b5",
+      "manifest_fingerprint": "0f4ed39b28fc3639fd8a6425d1ab2b38acb1916b8f2de161dc0b5fb2eda34a61",
+      "font_fingerprint_policy": "The two dynamic TMP font assets exclude generated glyph/kerning/atlas caches from authored-source hashes; full before/after cache hashes are separately retained. Source TTFs and authored font configuration remain hashed.",
+      "xml_sha256": "3939d023330dd52acf8c6b4ea076c13dcdb1766d1c003a70904ce4bcad3bec96"
+    },
+    {
+      "run_id": "20261106T172712458Z-PlayMode",
+      "platform": "PlayMode",
+      "execution_started_utc": "2026-11-06 17:27:53Z",
+      "execution_started_malaysia": "2026-11-07T01:27:53+08:00",
+      "instances": 18,
+      "source_consistent": true,
+      "source_fingerprint": "572cf85c79d207c3d70a36ef862ed13aaa0891f1111e7d1a6879db8a7bd273b5",
+      "manifest_fingerprint": "0f4ed39b28fc3639fd8a6425d1ab2b38acb1916b8f2de161dc0b5fb2eda34a61",
+      "font_fingerprint_policy": "The two dynamic TMP font assets exclude generated glyph/kerning/atlas caches from authored-source hashes; full before/after cache hashes are separately retained. Source TTFs and authored font configuration remain hashed.",
+      "xml_sha256": "fd0d4e042595b6735f5d123a7486032c20fea9ca0d9c9a51392edc5dde7a06d2"
+    },
+    {
+      "run_id": "20261106T173058537Z-StandaloneWindows64",
+      "platform": "StandaloneWindows64",
+      "execution_started_utc": "2026-11-06 17:37:06Z",
+      "execution_started_malaysia": "2026-11-07T01:37:06+08:00",
+      "instances": 1,
+      "source_consistent": true,
+      "source_fingerprint": "572cf85c79d207c3d70a36ef862ed13aaa0891f1111e7d1a6879db8a7bd273b5",
+      "manifest_fingerprint": "0f4ed39b28fc3639fd8a6425d1ab2b38acb1916b8f2de161dc0b5fb2eda34a61",
+      "font_fingerprint_policy": "The two dynamic TMP font assets exclude generated glyph/kerning/atlas caches from authored-source hashes; full before/after cache hashes are separately retained. Source TTFs and authored font configuration remain hashed.",
+      "xml_sha256": "498f08c6be7efffc146c1d54ec861ca850a433e242057dd0faf9505894faafe6"
+    }
+  ],
+  "execution_errors": [],
+  "scope": "Original report IDs; NUnit instance counts are separate. Actual NGO tests use loopback, not physical LAN."
+}

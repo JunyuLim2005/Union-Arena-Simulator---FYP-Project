@@ -530,6 +530,19 @@ namespace FYP.UA.MatchCore.Tests
                     command));
         }
 
+        public static void ResolveRaidPosition(MatchState state,
+            bool moveToFront = true)
+        {
+            EffectSessionState session = state.PendingEffectSession;
+            Assert.That(session.RuleId, Is.EqualTo("system.raid.position"));
+            Assert.That(session.TryResolveTokens(session.CandidateTokens,
+                out string[] options), Is.True);
+            Assert.That(Process(state, "raid-position-" + session.Id,
+                new ChooseOptionCommand(session.Id,
+                    session.CandidateTokens[Array.IndexOf(options,
+                        moveToFront ? "move" : "stay")])).Accepted, Is.True);
+        }
+
         public static CardState AddHand(
             PlayerMatchState player,
             string instanceId,

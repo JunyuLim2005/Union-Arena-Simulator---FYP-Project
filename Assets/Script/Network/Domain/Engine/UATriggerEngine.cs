@@ -139,9 +139,7 @@ namespace FYP.UA.MatchCore
             CardState target;
             if (EvaRedRuleRegistry.Shared.TryGetCurrentTriggerRule(
                     state, out EvaRedCardRule evaRule) &&
-                (evaRule.TriggerMode ==
-                    EvaRedTriggerMode.ActiveFriendlyCharacter ||
-                 evaRule.TriggerMode == EvaRedTriggerMode.ColorEnemyFront))
+                evaRule.TriggerMode == EvaRedTriggerMode.ColorEnemyFront)
             {
                 target = evaRule.TriggerCandidates(state)
                     .Where(card => EvaRedRuleRegistry.Shared
@@ -746,7 +744,7 @@ namespace FYP.UA.MatchCore
                             if (OpenTargetSession(
                                     state,
                                     EffectSessionKind.ActiveTriggerTarget,
-                                    evaRule.TriggerCandidates(state)))
+                                    FriendlyCharacters(state)))
                             {
                                 return;
                             }

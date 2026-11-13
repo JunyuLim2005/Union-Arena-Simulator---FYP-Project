@@ -443,7 +443,10 @@ namespace FYP.UA.MatchCore
             CardState source,
             PendingAttackState attack)
         {
-            return source.FaceDownCards.Count > 0;
+            return attack != null &&
+                string.Equals(attack.AttackerInstanceId, source.TopInstanceId,
+                    StringComparison.Ordinal) &&
+                source.FaceDownCards.Count > 0;
         }
 
         internal override RuleResult OnPlayed(

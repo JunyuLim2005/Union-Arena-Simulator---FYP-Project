@@ -10,6 +10,101 @@ namespace FYP.UA.MatchCore.Tests
 {
     public sealed class RaidTests
     {
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void EnergyLineRaidWaitsForPositionChoice(bool move, bool fullFront)
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            AddSixRedEnergy(player);
+            CardState basis = PlayRuleFixture.AddEnergy(player, "position-base",
+                "UA44BT/EVA-1-069C");
+            basis.Orientation = CardOrientation.Rested;
+            CardState raid = PlayRuleFixture.AddHand(player, "position-raid",
+                "UA44BT/EVA-1-080SR★");
+            if (fullFront)
+                for (int index = 0; index < 4; index++)
+                    PlayRuleFixture.AddFront(player, "front-" + index,
+                        EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-071R"]);
+
+            Assert.That(PlayRuleFixture.Process(state, "position-raid",
+                new RaidCommand(raid.TopInstanceId, basis.TopInstanceId))
+                .Accepted, Is.True);
+
+            Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
+            CardState stack = player.EnergyLine.Single(card =>
+                card.TopInstanceId == raid.TopInstanceId);
+            Assert.That(stack.RaidAbilitiesEnabled, Is.True);
+            Assert.That(stack.Orientation, Is.EqualTo(CardOrientation.Active));
+            EffectSessionState choice = state.PendingEffectSession;
+            Assert.That(choice, Is.Not.Null,
+                "An Energy Line Raid must offer stay/move before changing lines.");
+            Assert.That(choice.ChoiceKind, Is.EqualTo(EffectChoiceKind.Option));
+            Assert.That(choice.TryResolveTokens(choice.CandidateTokens,
+                out string[] options), Is.True);
+            Assert.That(options,
+                Is.EquivalentTo(new[] { "stay", "move" }));
+            Assert.That(new EffectSessionEngine().CreateView(state,
+                new PlayerId(1)), Is.Null);
+
+            Assert.That(PlayRuleFixture.Process(state, "choose-position",
+                new ChooseOptionCommand(choice.Id,
+                    choice.CandidateTokens[Array.IndexOf(options,
+                        move ? "move" : "stay")])).Accepted, Is.True);
+            if (move && fullFront)
+            {
+                EffectSessionState replacement = state.PendingEffectSession;
+                Assert.That(replacement.ChoiceKind, Is.EqualTo(EffectChoiceKind.Cards));
+                Assert.That(PlayRuleFixture.Process(state, "choose-replacement",
+                    new ChooseCardsCommand(replacement.Id,
+                        new[] { replacement.TokenFor("front-0") })).Accepted,
+                    Is.True);
+                Assert.That(player.Removed.Select(card => card.TopInstanceId),
+                    Does.Contain("front-0"));
+            }
+
+            Assert.That(state.PendingEffectSession, Is.Null);
+            Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
+            Assert.That(player.FrontLine.Any(card =>
+                card.TopInstanceId == raid.TopInstanceId), Is.EqualTo(move));
+            Assert.That(player.EnergyLine.Any(card =>
+                card.TopInstanceId == raid.TopInstanceId), Is.EqualTo(!move));
+            if (!move)
+                Assert.That(player.Removed, Is.Empty);
+            MatchStateInvariantValidator.AssertValid(state);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EnergyRaidRunsWhenPlayedOnlyAfterPositionChoice(bool move)
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(2);
+            PlayerMatchState player = state.Player(0);
+            AddSixRedEnergy(player);
+            CardState basis = PlayRuleFixture.AddEnergy(player, "shinji-base",
+                "UA44BT/EVA-1-074U");
+            CardState raid = PlayRuleFixture.AddHand(player, "raid-079",
+                "UAPR/EVA-1-079UR");
+            player.Outside.Add(new CardState("outside-rei",
+                EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-069C"],
+                player.Id, CardZone.Outside));
+
+            Assert.That(PlayRuleFixture.Process(state, "raid-079",
+                new RaidCommand(raid.TopInstanceId, basis.TopInstanceId))
+                .Accepted, Is.True);
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("system.raid.position"));
+            PlayRuleFixture.ResolveRaidPosition(state, move);
+
+            Assert.That(state.PendingEffectSession.RuleId,
+                Is.EqualTo("eva.079.on-play.attach"));
+            Assert.That(state.PendingEffectSession.SourceInstanceId,
+                Is.EqualTo(raid.TopInstanceId));
+            Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
+        }
+
         [Test]
         public void NamedRaidStacksPaysCostsAndMovesActiveToFront()
         {
@@ -33,6 +128,7 @@ namespace FYP.UA.MatchCore.Tests
                     baseCard.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
+            PlayRuleFixture.ResolveRaidPosition(state);
             Assert.That(player.AvailableActionPoints, Is.EqualTo(1));
             Assert.That(player.EnergyLine.Select(card => card.TopInstanceId),
                 Does.Not.Contain(raidCard.InstanceId));
@@ -223,6 +319,7 @@ namespace FYP.UA.MatchCore.Tests
                 new RaidCommand(
                     raidCard.InstanceId,
                     baseCard.TopInstanceId)).Accepted, Is.True);
+            PlayRuleFixture.ResolveRaidPosition(state);
 
             for (int index = 0; index < 3; index++)
             {
@@ -329,6 +426,7 @@ namespace FYP.UA.MatchCore.Tests
                     baseCard.TopInstanceId));
 
             Assert.That(result.Accepted, Is.True);
+            PlayRuleFixture.ResolveRaidPosition(state);
             Assert.That(player.FrontLine.Single().Modifiers, Is.Empty);
         }
 
@@ -454,6 +552,7 @@ namespace FYP.UA.MatchCore.Tests
                 new RaidCommand(
                     firstRaid.InstanceId,
                     baseCard.TopInstanceId)).Accepted, Is.True);
+            PlayRuleFixture.ResolveRaidPosition(state);
             CardState secondRaid = PlayRuleFixture.AddHand(
                 player,
                 "command-second-raid",

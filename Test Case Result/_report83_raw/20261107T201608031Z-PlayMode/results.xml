@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="7" result="Passed" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.5010152">
+  <test-suite type="TestSuite" id="2269" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1144" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.501015" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2261" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.455040" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="30572" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2262" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.439668" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2263" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.425791" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2264" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.410712" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2265" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 20:17:18Z" end-time="2026-11-07 20:17:25Z" duration="6.396959" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1153" name="ReportInterfaceCasesTests" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-07 20:17:19Z" end-time="2026-11-07 20:17:23Z" duration="4.094457" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1158" name="LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot" methodname="LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="860510353" result="Passed" start-time="2026-11-07 20:17:19Z" end-time="2026-11-07 20:17:22Z" duration="2.885040" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NFR_003" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+[UACombatAnimation] Revision 101: step None -> None, cues=
+[UACombatAnimation] Revision 101: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1159" name="RejectedGameplayActionHasUnderstandableVisibleFeedback" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback" methodname="RejectedGameplayActionHasUnderstandableVisibleFeedback" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="1321106111" result="Passed" start-time="2026-11-07 20:17:22Z" end-time="2026-11-07 20:17:23Z" duration="1.158729" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NFR_003" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1164" name="ReportNetworkCasesTests" fullname="FYP.UA.Networking.Tests.ReportNetworkCasesTests" classname="FYP.UA.Networking.Tests.ReportNetworkCasesTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-11-07 20:17:23Z" end-time="2026-11-07 20:17:25Z" duration="1.873112" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1166" name="InvalidConnectionReportsFailureAndCanRetry" fullname="FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry" methodname="InvalidConnectionReportsFailureAndCanRetry" classname="FYP.UA.Networking.Tests.ReportNetworkCasesTests" runstate="Runnable" seed="1808376214" result="Passed" start-time="2026-11-07 20:17:23Z" end-time="2026-11-07 20:17:24Z" duration="1.343406" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NET_002" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Connected 127.0.0.1:25745; revision=0
+]]></output>
+                </test-case>
+                <test-case id="1167" name="UnavailableEndpointShowsFailureAndReenablesConnectionControls" fullname="FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls" methodname="UnavailableEndpointShowsFailureAndReenablesConnectionControls" classname="FYP.UA.Networking.Tests.ReportNetworkCasesTests" runstate="Runnable" seed="745425032" result="Passed" start-time="2026-11-07 20:17:24Z" end-time="2026-11-07 20:17:25Z" duration="0.511124" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="ReportCaseId" value="UA_NET_002" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Failed to connect to server.
+
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1174" name="ReportNormalRaidDropTests" fullname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests" classname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-07 20:17:25Z" end-time="2026-11-07 20:17:25Z" duration="0.097983" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1175" name="Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove" fullname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove" methodname="Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove" classname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests" runstate="Runnable" seed="610099438" result="Passed" start-time="2026-11-07 20:17:25Z" end-time="2026-11-07 20:17:25Z" duration="0.088911" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_080_01" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1176" name="Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove" fullname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove" methodname="Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove" classname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests" runstate="Runnable" seed="1733930347" result="Passed" start-time="2026-11-07 20:17:25Z" end-time="2026-11-07 20:17:25Z" duration="0.001728" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_105_01" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1177" name="Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove" fullname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove" methodname="Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove" classname="FYP.UA.Networking.Tests.ReportNormalRaidDropTests" runstate="Runnable" seed="2098071834" result="Passed" start-time="2026-11-07 20:17:25Z" end-time="2026-11-07 20:17:25Z" duration="0.001466" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_079_01" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

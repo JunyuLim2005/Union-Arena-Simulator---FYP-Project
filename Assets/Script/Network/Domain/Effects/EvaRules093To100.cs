@@ -138,6 +138,8 @@ namespace FYP.UA.MatchCore
                 chosen.Zone = CardZone.Hand;
                 chosen.Slot = -1;
                 player.Hand.Add(chosen);
+                state.RecordPublicCardReveal(resolution.Owner, new[] { chosen },
+                    RevealAudience.AllPlayers, RevealLifetime.CurrentRevision);
             }
 
             foreach (string id in ordered)

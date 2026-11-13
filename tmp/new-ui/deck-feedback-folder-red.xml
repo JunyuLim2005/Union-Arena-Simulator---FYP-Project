@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="2" result="Failed(Child)" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.928179">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1261" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.928179" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1292" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="251" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.842256" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="46792" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1293" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="251" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.834612" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1294" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="251" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.829180" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1297" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="248" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.824187" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1067" name="UADeckBuilderFeedbackTests" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="16" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.814121" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1085" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.801204" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1083" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(False)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(False)" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="759827411" result="Passed" start-time="2026-11-06 11:50:43Z" end-time="2026-11-06 11:50:44Z" duration="0.737912" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1084" name="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(True)" fullname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization(True)" methodname="UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization" classname="FYP.UA.EditorTests.UADeckBuilderFeedbackTests" runstate="Runnable" seed="1151023688" result="Failed" start-time="2026-11-06 11:50:44Z" end-time="2026-11-06 11:50:44Z" duration="0.021578" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Player needs a visible popup, not only Console output.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.AssertPopup (System.String title, System.String reason) [0x00006] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:212
+at FYP.UA.EditorTests.UADeckBuilderFeedbackTests.UnavailableSavedDeckFolderExplainsFailureAndResetsInitialization (System.Boolean blockedAncestor) [0x00058] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckBuilderFeedbackTests.cs:176
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

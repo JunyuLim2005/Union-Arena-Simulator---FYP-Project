@@ -9,7 +9,7 @@ namespace FYP.UA.MatchCore.Tests
     public sealed class MainActionAvailabilityTests
     {
         [Test]
-        public void FindsNormalReplacementAndRaidRoutesWithoutListingEvents()
+        public void FindsNormalReplacementAndRaidRoutesWithoutUnaffordableEvents()
         {
             MatchState state = PlayRuleFixture.CreateMainPhaseState(0);
             PlayerMatchState player = state.Player(0);
@@ -51,6 +51,42 @@ namespace FYP.UA.MatchCore.Tests
                 Does.Contain(raid.TopInstanceId));
             Assert.That(availability.PlayableHandInstanceIds,
                 Does.Not.Contain(gameEvent.TopInstanceId));
+        }
+
+        [TestCase(1, 3, true, true)]
+        [TestCase(0, 3, true, false)]
+        [TestCase(1, 2, true, false)]
+        [TestCase(1, 3, false, false)]
+        public void EventAvailabilityUsesActualCostsAndPrintedConditions(
+            int actionPoints, int energyCards, bool hasShinji, bool expected)
+        {
+            MatchState state = PlayRuleFixture.CreateMainPhaseState(actionPoints);
+            PlayerMatchState player = state.Player(0);
+            for (int index = 0; index < energyCards; index++)
+                PlayRuleFixture.AddEnergy(player, "energy-" + index,
+                    "UA44BT/EVA-1-093C");
+            if (hasShinji)
+                PlayRuleFixture.AddFront(player, "shinji",
+                    EvaRedFixture.CreateDeck().Catalog["UA44BT/EVA-1-074U"]);
+            CardState card = PlayRuleFixture.AddHand(player, "event-094",
+                "UA44BT/EVA-1-094C");
+            string before = CanonicalStateWriter.Write(state);
+
+            Assert.That(new UAPlayEngine().TryPlayEvent(state.DeepClone(),
+                player.Id, card.TopInstanceId).Accepted, Is.EqualTo(expected));
+            MainActionAvailability availability =
+                UAMainActionAvailability.Evaluate(state, player.Id);
+
+            Assert.That(availability.PlayableHandInstanceIds.Contains(
+                card.TopInstanceId), Is.EqualTo(expected));
+            Assert.That(CanonicalStateWriter.Write(state), Is.EqualTo(before));
+            PlayerSnapshot snapshot = PlayerSnapshotBuilder.Build(state, player.Id);
+            Assert.That(snapshot.PlayableHandInstanceIds.Contains(
+                card.TopInstanceId), Is.EqualTo(expected));
+            Assert.That(SnapshotPrivacyScanner.Scan(snapshot, state, player.Id),
+                Is.Empty);
+            Assert.That(PlayerSnapshotBuilder.Build(state, new PlayerId(1))
+                .PlayableHandInstanceIds, Is.Empty);
         }
 
         [Test]

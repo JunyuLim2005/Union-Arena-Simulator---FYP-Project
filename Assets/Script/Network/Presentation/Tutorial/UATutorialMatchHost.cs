@@ -30,8 +30,8 @@ public sealed class UATutorialMatchHost : IDisposable
 
     public UATutorialMatchHost(MatchState state, UABattlePresenter presenter,
         UAInputCommandAdapter inputAdapter, UAEffectSessionPresenter effectPresenter,
-        UAInMemoryMatchHost inMemoryHost)
-        : this(state, new UATutorialDirector(), new UATutorialOpponent(),
+        UAInMemoryMatchHost inMemoryHost, UATutorialDirector lessonDirector = null)
+        : this(state, lessonDirector ?? new UATutorialDirector(), new UATutorialOpponent(),
             new BattleView(presenter, inputAdapter, effectPresenter, inMemoryHost),
             sink => inputAdapter.Configure(sink, 0))
     {

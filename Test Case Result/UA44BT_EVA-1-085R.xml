@@ -1,0 +1,41 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-085" name="UA44BT/EVA-1-085R" result="Passed" total="5" testcasecount="5" passed="5" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.047306">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-085R" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-085R" result="Passed">
+    <test-case id="2020" name="Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" methodname="Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="391243613" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.010029" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2022" name="Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" methodname="Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1784446871" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.006212" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2023" name="Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" methodname="Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="920329699" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.011271" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2018" name="EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-085R&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-085R&quot;)" methodname="EvaDrawTriggersDrawExactlyOneCard" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1508549372" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.017368" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2021" name="StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" methodname="StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="892403101" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.002426" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

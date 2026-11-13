@@ -1,0 +1,302 @@
+[
+  {
+    "CardId": "UA44BT/EVA-1-084C",
+    "Rules": [
+      {
+        "RuleId": "eva_084c_on_play_draw_1_discard_1",
+        "SourceCardId": "UA44BT/EVA-1-084C",
+        "DisplayText": "[登場時]カードを1枚引き、自分の手札を1枚場外に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
+          },
+          {
+            "Type": "SendToOutside",
+            "Owner": "Self",
+            "Amount": 1,
+            "ZoneFrom": "Hand",
+            "ZoneTo": "Outside"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_084c_life_draw_1",
+        "SourceCardId": "UA44BT/EVA-1-084C",
+        "DisplayText": "[ドロー]カードを1枚引く。",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44BT/EVA-1-085R",
+    "Rules": [
+      {
+        "RuleId": "eva_085r_on_play_choose_1",
+        "SourceCardId": "UA44BT/EVA-1-085R",
+        "DisplayText": "[登場時]以下から1つ選ぶ。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "ChoiceOptions": [
+          {
+            "RuleId": "eva_085r_option_bp_1000",
+            "DisplayText": "自分の場の他のキャラを1枚まで選び、このターン中、BP+1000。",
+            "Targets": [
+              {
+                "Id": "target1",
+                "Owner": "Self",
+                "Zone": "Field",
+                "CardType": "Character",
+                "Selection": "PlayerChoice",
+                "Amount": 1,
+                "Optional": true,
+                "ExcludeSource": true
+              }
+            ],
+            "Actions": [
+              {
+                "Type": "ModifyBP",
+                "TargetRef": "target1",
+                "Value": 1000,
+                "Duration": "UntilEndOfTurn"
+              }
+            ]
+          },
+          {
+            "RuleId": "eva_085r_option_move_line",
+            "DisplayText": "自分の場のキャラを1枚まで選び、別のラインに移動させる。",
+            "Targets": [
+              {
+                "Id": "target1",
+                "Owner": "Self",
+                "Zone": "Field",
+                "CardType": "Character",
+                "Selection": "PlayerChoice",
+                "Amount": 1,
+                "Optional": true
+              }
+            ],
+            "Actions": [
+              {
+                "Type": "MoveCard",
+                "TargetRef": "target1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_085r_life_draw_1",
+        "SourceCardId": "UA44BT/EVA-1-085R",
+        "DisplayText": "[ドロー]カードを1枚引く。",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44BT/EVA-1-080SR★",
+    "Rules": [
+      {
+        "RuleId": "eva_080sr_raid",
+        "SourceCardId": "UA44BT/EVA-1-080SR★",
+        "DisplayText": "[レイド]〈綾波 レイ〉アクティブにし、フロントLに移動できる",
+        "Trigger": "OnRaid",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          },
+          {
+            "Type": "MoveCard",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_080sr_on_retire_draw_2",
+        "SourceCardId": "UA44BT/EVA-1-080SR★",
+        "DisplayText": "[退場時]カードを2枚引く。",
+        "Trigger": "OnRetire",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44ST/EVA-1-105SR",
+    "Rules": [
+      {
+        "RuleId": "eva_105sr_raid",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[レイド]〈綾波 レイ〉アクティブにし、フロントLに移動できる",
+        "Trigger": "OnRaid",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          },
+          {
+            "Type": "MoveCard",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_105sr_double_block",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[2回ブロック]（このキャラがこのターン初めてブロックした時、アクティブにする）",
+        "Trigger": "OnBlock",
+        "Timing": "Auto",
+        "OncePerTurn": true,
+        "Actions": [
+          {
+            "Type": "Active",
+            "TargetRef": "Self"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_105sr_on_retire_draw_2",
+        "SourceCardId": "UA44ST/EVA-1-105SR",
+        "DisplayText": "[退場時]カードを2枚引く。",
+        "Trigger": "OnRetire",
+        "Timing": "Auto",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44BT/EVA-1-070U",
+    "Rules": [
+      {
+        "RuleId": "eva_070u_on_play_look_top_3",
+        "SourceCardId": "UA44BT/EVA-1-070U",
+        "DisplayText": "[登場時]自分の山札の上から3枚見る。その中から1枚まで場外に置き、残りを望む順で山札の上に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "Actions": [
+          {
+            "Type": "LookTopDeck",
+            "Owner": "Self",
+            "Amount": 3,
+            "Value": 1,
+            "ZoneTo": "Outside"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_070u_life_draw_1",
+        "SourceCardId": "UA44BT/EVA-1-070U",
+        "DisplayText": "[ドロー]カードを1枚引く。",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UAPR/EVA-1-070U",
+    "Rules": [
+      {
+        "RuleId": "eva_uapr_070u_on_play_look_top_3",
+        "SourceCardId": "UAPR/EVA-1-070U",
+        "DisplayText": "[登場時]自分の山札の上から3枚見る。その中から1枚まで場外に置き、残りを望む順で山札の上に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "Actions": [
+          {
+            "Type": "LookTopDeck",
+            "Owner": "Self",
+            "Amount": 3,
+            "Value": 1,
+            "ZoneTo": "Outside"
+          }
+        ]
+      },
+      {
+        "RuleId": "eva_uapr_070u_life_draw_1",
+        "SourceCardId": "UAPR/EVA-1-070U",
+        "DisplayText": "[ドロー]カードを1枚引く。",
+        "Trigger": "LifeTrigger",
+        "Timing": "Trigger",
+        "Actions": [
+          {
+            "Type": "DrawCard",
+            "Owner": "Self",
+            "Amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "CardId": "UA44BT/EVA-1-093C",
+    "Rules": [
+      {
+        "RuleId": "eva_093c_on_play_search_top_5",
+        "SourceCardId": "UA44BT/EVA-1-093C",
+        "DisplayText": "[登場時]自分の山札の上から5枚見る。その中からカード名に「零号機」か「初号機」を含むキャラカードを1枚まで公開し手札に加える。残りを望む順で山札の下に置く。",
+        "Trigger": "OnPlay",
+        "Timing": "Auto",
+        "Optional": false,
+        "Actions": [
+          {
+            "Type": "SearchFromTopDeck",
+            "Owner": "Self",
+            "Amount": 5,
+            "Value": 1,
+            "CardType": "キャラクター",
+            "NameContainsAny": [
+              "零号機",
+              "初号機"
+            ],
+            "ZoneTo": "Hand",
+            "Optional": true
+          }
+        ]
+      }
+    ]
+  }
+]

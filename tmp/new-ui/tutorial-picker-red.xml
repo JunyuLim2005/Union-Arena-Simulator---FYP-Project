@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.1319533">
+  <test-suite type="TestSuite" id="2275" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1146" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.131953" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2265" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.096500" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32708" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2266" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.071231" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2267" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.050534" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2268" name="Tests" fullname="FYP.UA.Tests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.037301" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2269" name="PlayMode" fullname="FYP.UA.Tests.PlayMode" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.036357" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1075" name="UATutorialLessonMenuTests" fullname="FYP.UA.Tests.PlayMode.UATutorialLessonMenuTests" classname="FYP.UA.Tests.PlayMode.UATutorialLessonMenuTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.034554" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1076" name="LessonPickerAndProgressStoreAreAvailable" fullname="FYP.UA.Tests.PlayMode.UATutorialLessonMenuTests.LessonPickerAndProgressStoreAreAvailable" methodname="LessonPickerAndProgressStoreAreAvailable" classname="FYP.UA.Tests.PlayMode.UATutorialLessonMenuTests" runstate="Runnable" seed="1678031305" result="Failed" start-time="2026-11-08 10:35:28Z" end-time="2026-11-08 10:35:28Z" duration="0.015237" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  The tutorial needs a selectable lesson menu.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Tests.PlayMode.UATutorialLessonMenuTests.LessonPickerAndProgressStoreAreAvailable () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialLessonMenuTests.cs:11
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

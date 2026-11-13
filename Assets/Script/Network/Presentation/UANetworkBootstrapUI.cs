@@ -208,6 +208,14 @@ namespace FYP.UA.Presentation
 
         private void HandleStatusChanged(string status)
         {
+            if (connectionStarted && session?.Phase == UARoomPhase.NotConnected)
+            {
+                connectionStarted = false;
+                if (deckDropdown != null) deckDropdown.interactable = true;
+                if (addressInput != null) addressInput.interactable = true;
+                if (portInput != null) portInput.interactable = true;
+                SetConnectionControls(deckIsValid);
+            }
             SetStatus(status);
             RefreshReady();
         }

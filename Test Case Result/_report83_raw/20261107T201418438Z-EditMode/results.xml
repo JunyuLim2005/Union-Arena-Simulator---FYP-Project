@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="16" result="Passed" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="1.2325063">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1551" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="1.232506" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2839" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="918" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="1.102365" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="33268" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2840" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="918" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="1.041704" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2841" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="918" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="1.011622" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2844" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="857" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="0.977295" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2845" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="857" result="Passed" start-time="2026-11-07 20:15:39Z" end-time="2026-11-07 20:15:40Z" duration="0.943830" total="16" passed="16" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2328" name="ReportCardCases069To085Tests" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" testcasecount="103" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.315665" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="2430" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.274222" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_080_01" />
+                  </properties>
+                  <test-case id="2424" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;move&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;move&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="1174869742" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.212212" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2425" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;front-base&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;front-base&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="1839970783" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.002199" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2426" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;wrong-base&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;wrong-base&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="1010131181" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.013153" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2427" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;no-ap&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;no-ap&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="379141808" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.003428" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2428" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;no-energy&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;no-energy&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="1572226817" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.004022" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2429" name="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;invalid-move&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove(&quot;invalid-move&quot;)" methodname="RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove" classname="FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests" runstate="Runnable" seed="1204880051" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.005037" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="2504" name="ReportCardCasesEventsTests" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests" classname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.222870" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2505" name="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" methodname="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" classname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests" runstate="Runnable" seed="1272807682" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.099461" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_093_01" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2521" name="SearchMakesTheSelectedCharacterPubliclyRevealed" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed" methodname="SearchMakesTheSelectedCharacterPubliclyRevealed" classname="FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests" runstate="Runnable" seed="151196413" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.076150" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_093_01" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2459" name="ReportCardCasesPromoAndEventsTests" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" testcasecount="35" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.076236" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="2481" name="PrintedRaidPaysApActivatesAndUsesLegalBase" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.033468" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_105_01" />
+                    <property name="ReportCaseId" value="UA_EFFECT_079_01" />
+                  </properties>
+                  <test-case id="2477" name="PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UA44ST/EVA-1-105SR&quot;,&quot;UA44BT/EVA-1-069C&quot;,4,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UA44ST/EVA-1-105SR&quot;,&quot;UA44BT/EVA-1-069C&quot;,4,False)" methodname="PrintedRaidPaysApActivatesAndUsesLegalBase" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="1458576888" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.008702" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2478" name="PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UA44ST/EVA-1-105SR&quot;,&quot;UA44BT/EVA-1-069C&quot;,4,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UA44ST/EVA-1-105SR&quot;,&quot;UA44BT/EVA-1-069C&quot;,4,True)" methodname="PrintedRaidPaysApActivatesAndUsesLegalBase" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="516010824" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.007227" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2479" name="PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UAPR/EVA-1-079UR&quot;,&quot;UA44BT/EVA-1-074U&quot;,7,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UAPR/EVA-1-079UR&quot;,&quot;UA44BT/EVA-1-074U&quot;,7,False)" methodname="PrintedRaidPaysApActivatesAndUsesLegalBase" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="615107047" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.007350" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2480" name="PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UAPR/EVA-1-079UR&quot;,&quot;UA44BT/EVA-1-074U&quot;,7,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase(&quot;UAPR/EVA-1-079UR&quot;,&quot;UA44BT/EVA-1-074U&quot;,7,True)" methodname="PrintedRaidPaysApActivatesAndUsesLegalBase" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="636835971" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.005118" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2486" name="ShinjiRaidRejectsInvalidInputsAtomically" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.020333" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="ReportCaseId" value="UA_EFFECT_079_01" />
+                  </properties>
+                  <test-case id="2482" name="ShinjiRaidRejectsInvalidInputsAtomically(&quot;wrong-base&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(&quot;wrong-base&quot;)" methodname="ShinjiRaidRejectsInvalidInputsAtomically" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="1890051415" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.004881" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2483" name="ShinjiRaidRejectsInvalidInputsAtomically(&quot;ap&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(&quot;ap&quot;)" methodname="ShinjiRaidRejectsInvalidInputsAtomically" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="1472419402" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.003258" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2484" name="ShinjiRaidRejectsInvalidInputsAtomically(&quot;energy&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(&quot;energy&quot;)" methodname="ShinjiRaidRejectsInvalidInputsAtomically" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="1732582717" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.003253" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2485" name="ShinjiRaidRejectsInvalidInputsAtomically(&quot;illegal-move&quot;)" fullname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically(&quot;illegal-move&quot;)" methodname="ShinjiRaidRejectsInvalidInputsAtomically" classname="FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests" runstate="Runnable" seed="1729091194" result="Passed" start-time="2026-11-07 20:15:40Z" end-time="2026-11-07 20:15:40Z" duration="0.002955" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

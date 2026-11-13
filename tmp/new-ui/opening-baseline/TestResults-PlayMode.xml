@@ -1,0 +1,843 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="103" result="Passed" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.2328607">
+  <test-suite type="TestSuite" id="2181" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1069" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.232861" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2173" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1012" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.176442" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12140" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2174" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1012" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.163132" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2175" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1012" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.151154" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2176" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1012" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.139597" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2177" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1012" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:16Z" duration="12.127506" total="103" passed="103" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1075" name="NetworkDtoRoundTripTests" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" testcasecount="60" result="Passed" start-time="2026-11-05 07:50:04Z" end-time="2026-11-05 07:50:05Z" duration="0.317188" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1100" name="EverySupportedCommandRoundTrips" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.200709" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1077" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.AdvancePhaseCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.AdvancePhaseCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1023382009" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.053475" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1078" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.SelectPhaseCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.SelectPhaseCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="694454004" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.002279" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1079" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DecideMulliganCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DecideMulliganCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1927507020" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.001619" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1080" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DecideExtraDrawCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DecideExtraDrawCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="152495116" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000584" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1081" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveHandLimitCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveHandLimitCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="991604960" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.007052" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1082" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayCharacterCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayCharacterCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="456248657" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.002664" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1083" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayFieldCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayFieldCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="200731938" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000638" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1084" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayEventCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PlayEventCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="771950319" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000523" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1085" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.RaidCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.RaidCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="808300519" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.001176" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1086" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.MoveCardsCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.MoveCardsCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1585676757" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.006280" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1087" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DeclareAttackCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DeclareAttackCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="495599560" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.001425" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1088" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DeclareBlockCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.DeclareBlockCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1407999011" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000944" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1089" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PassBlockCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.PassBlockCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="70622945" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000345" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1090" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.BeginBlockSelectionCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.BeginBlockSelectionCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1828040959" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000255" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1091" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.SelectLifeCardsCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.SelectLifeCardsCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1042387902" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000475" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1092" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.OrderLifeTriggersCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.OrderLifeTriggersCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="795284718" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000386" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1093" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveTriggerTargetCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveTriggerTargetCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1523455552" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.001033" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1094" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveRaidTriggerCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ResolveRaidTriggerCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="789583638" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000996" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1095" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ActivateMainCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ActivateMainCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1383399553" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000812" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1096" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ChooseOptionCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ChooseOptionCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1165327181" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000807" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1097" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ChooseCardsCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.ChooseCardsCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1152832371" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000423" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1098" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.OrderCardsCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.OrderCardsCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1129907942" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000350" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1099" name="EverySupportedCommandRoundTrips(FYP.UA.MatchCore.CancelOptionalChoiceCommand)" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.EverySupportedCommandRoundTrips(FYP.UA.MatchCore.CancelOptionalChoiceCommand)" methodname="EverySupportedCommandRoundTrips" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="334193049" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:05Z" duration="0.000271" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+              <test-suite type="TestFixture" id="1147" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="363" result="Passed" start-time="2026-11-05 07:50:05Z" end-time="2026-11-05 07:50:08Z" duration="3.372173" total="30" passed="30" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1356" name="CollapsedAdapterStillReportsBlockerClickWithoutCommand" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedAdapterStillReportsBlockerClickWithoutCommand" methodname="CollapsedAdapterStillReportsBlockerClickWithoutCommand" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="35536188" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.014485" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1357" name="CollapsedBlockerClickOnlyOpensInspection" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedBlockerClickOnlyOpensInspection" methodname="CollapsedBlockerClickOnlyOpensInspection" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1944522802" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.458267" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1149" name="CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction" methodname="CollapsedCardRefreshKeepsOrderVisualsCallbacksAndDisabledInteraction" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1810732333" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.043524" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1367" name="CollapsedDisableEnableRestoresOnlyPriorInput" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedDisableEnableRestoresOnlyPriorInput" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.033947" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1365" name="CollapsedDisableEnableRestoresOnlyPriorInput(True)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedDisableEnableRestoresOnlyPriorInput(True)" methodname="CollapsedDisableEnableRestoresOnlyPriorInput" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1575942149" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.013230" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1366" name="CollapsedDisableEnableRestoresOnlyPriorInput(False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedDisableEnableRestoresOnlyPriorInput(False)" methodname="CollapsedDisableEnableRestoresOnlyPriorInput" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1862783685" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.009807" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1358" name="CollapsedEffectPanelOffersOnlyViewActionsAndRejectsCommands" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedEffectPanelOffersOnlyViewActionsAndRejectsCommands" methodname="CollapsedEffectPanelOffersOnlyViewActionsAndRejectsCommands" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1853650549" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.017112" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1151" name="CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle" methodname="CollapsedInlineSnapshotKeepsTokensUntilNextStepAndResetsLifecycle" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="100951170" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.031357" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1373" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.086792" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1368" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;operation&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;operation&quot;)" methodname="CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1223931514" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.017979" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1369" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;recovery&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;recovery&quot;)" methodname="CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1610832856" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.013067" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1370" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;snapshot&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;snapshot&quot;)" methodname="CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1253980166" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.012963" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1371" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;match&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;match&quot;)" methodname="CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="677482987" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.015749" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1372" name="CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;disable&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedLifecycleClearsInspectorMenuAndOldStatus(&quot;disable&quot;)" methodname="CollapsedLifecycleClearsInspectorMenuAndOldStatus" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1453487781" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.011827" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1150" name="CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction" methodname="CollapsedOptionRefreshKeepsSecondTabCallbacksAndDisabledInteraction" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="610400517" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.013596" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1362" name="CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" methodname="CollapsedPanelRejectsDropMovePhaseAndDecisionRequests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1621215077" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.011721" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1364" name="CollapsedStatusSurvivesInspectionAndExpandClosesItFirst" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedStatusSurvivesInspectionAndExpandClosesItFirst" methodname="CollapsedStatusSurvivesInspectionAndExpandClosesItFirst" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1704344474" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.013270" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1361" name="CollapsedWithoutAnyDetailViewerDoesNotOfferEmptyAction" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedWithoutAnyDetailViewerDoesNotOfferEmptyAction" methodname="CollapsedWithoutAnyDetailViewerDoesNotOfferEmptyAction" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1852126541" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.017656" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1360" name="CollapsedWithoutInspectorFallsBackToDetailsOnly" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedWithoutInspectorFallsBackToDetailsOnly" methodname="CollapsedWithoutInspectorFallsBackToDetailsOnly" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1044356795" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.027473" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1363" name="CollapsedZonesUseDedicatedInspectorWithPublicDefinitionsOnly" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CollapsedZonesUseDedicatedInspectorWithPublicDefinitionsOnly" methodname="CollapsedZonesUseDedicatedInspectorWithPublicDefinitionsOnly" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="22724800" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.054332" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1453" name="LocalSidelineCloseSurvivesOpponentDecisionRefresh" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.LocalSidelineCloseSurvivesOpponentDecisionRefresh" methodname="LocalSidelineCloseSurvivesOpponentDecisionRefresh" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1692271411" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.135843" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1464" name="OpeningReadOnlyInspectorPreservesPendingSelection" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpeningReadOnlyInspectorPreservesPendingSelection" methodname="OpeningReadOnlyInspectorPreservesPendingSelection" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1952809986" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:07Z" duration="0.011110" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1455" name="OpponentRemoveAreaCloseSurvivesRemoteEffectResolution" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentRemoveAreaCloseSurvivesRemoteEffectResolution" methodname="OpponentRemoveAreaCloseSurvivesRemoteEffectResolution" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1427011024" result="Passed" start-time="2026-11-05 07:50:07Z" end-time="2026-11-05 07:50:08Z" duration="0.026014" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1454" name="OpponentSidelineCloseSurvivesApDrawDecisionRefresh" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentSidelineCloseSurvivesApDrawDecisionRefresh" methodname="OpponentSidelineCloseSurvivesApDrawDecisionRefresh" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="754885831" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.027009" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1359" name="OrdinarySnapshotEndingCollapsedDecisionClosesInspector" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OrdinarySnapshotEndingCollapsedDecisionClosesInspector" methodname="OrdinarySnapshotEndingCollapsedDecisionClosesInspector" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="144959819" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.044159" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1233" name="PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack" methodname="PublicZonesShowOnlyTopPreviewAndDeckShowsOneOpaqueBack" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1699986980" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.012103" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1466" name="ReadOnlyInspectorDetailsAndCloseHaveNoSelectionCallbacks" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReadOnlyInspectorDetailsAndCloseHaveNoSelectionCallbacks" methodname="ReadOnlyInspectorDetailsAndCloseHaveNoSelectionCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1061190079" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.005455" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1465" name="ReadOnlyInspectorKeepsUnknownUnderCardFaceDown" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReadOnlyInspectorKeepsUnknownUnderCardFaceDown" methodname="ReadOnlyInspectorKeepsUnknownUnderCardFaceDown" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="863717033" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.006802" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1463" name="ReadOnlyInspectorOpensDefinitionsWithoutCommandCapability" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReadOnlyInspectorOpensDefinitionsWithoutCommandCapability" methodname="ReadOnlyInspectorOpensDefinitionsWithoutCommandCapability" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="348421062" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.006476" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1180" name="RuntimeMulliganCollapseFadesContentAndIndependentBackdrop" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RuntimeMulliganCollapseFadesContentAndIndependentBackdrop" methodname="RuntimeMulliganCollapseFadesContentAndIndependentBackdrop" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1148805898" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.287295" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1179" name="RuntimeYesNoCollapseFadesContentAndIndependentBackdrop" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RuntimeYesNoCollapseFadesContentAndIndependentBackdrop" methodname="RuntimeYesNoCollapseFadesContentAndIndependentBackdrop" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="386504981" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.262901" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1451" name="SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions" methodname="SnapshotProjectsBothPlayersPublicZoneCountsAndDefinitions" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="650442521" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.010862" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1535" name="UACollapsiblePanelTests" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:11Z" duration="2.654550" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1543" name="AttachPreservesAuthoredCollapseButtonCaptionAndGeometry" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.AttachPreservesAuthoredCollapseButtonCaptionAndGeometry" methodname="AttachPreservesAuthoredCollapseButtonCaptionAndGeometry" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="2018804131" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:08Z" duration="0.006647" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1537" name="ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals" methodname="ClonedAuthoredPanelRestoresBindingsWithoutDuplicateVisuals" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1821323150" result="Passed" start-time="2026-11-05 07:50:08Z" end-time="2026-11-05 07:50:09Z" duration="0.763049" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1549" name="DisablingDuringTransitionAppliesDeterministicState" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.DisablingDuringTransitionAppliesDeterministicState" methodname="DisablingDuringTransitionAppliesDeterministicState" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1723892034" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.257768" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1541" name="EmptyTitleAndOperationIdHaveStableFallbacks" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.EmptyTitleAndOperationIdHaveStableFallbacks" methodname="EmptyTitleAndOperationIdHaveStableFallbacks" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1575607095" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.004545" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1539" name="EndAndLifecycleResetClearOperationAndStatusBar" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.EndAndLifecycleResetClearOperationAndStatusBar" methodname="EndAndLifecycleResetClearOperationAndStatusBar" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="326835605" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.009048" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1547" name="ExpandRestoresCallerInteractionFlags" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.ExpandRestoresCallerInteractionFlags" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.019999" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1545" name="ExpandRestoresCallerInteractionFlags(True)" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.ExpandRestoresCallerInteractionFlags(True)" methodname="ExpandRestoresCallerInteractionFlags" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1284292793" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.005653" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1546" name="ExpandRestoresCallerInteractionFlags(False)" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.ExpandRestoresCallerInteractionFlags(False)" methodname="ExpandRestoresCallerInteractionFlags" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1370444715" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:09Z" duration="0.004934" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1536" name="IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller" methodname="IdleAuthoredAndClonedPanelsLeaveViewerContentToCaller" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="921333169" result="Passed" start-time="2026-11-05 07:50:09Z" end-time="2026-11-05 07:50:10Z" duration="0.259052" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1544" name="MissingCanvasGroupsSwitchImmediately" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.MissingCanvasGroupsSwitchImmediately" methodname="MissingCanvasGroupsSwitchImmediately" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="2119132133" result="Passed" start-time="2026-11-05 07:50:10Z" end-time="2026-11-05 07:50:10Z" duration="0.005174" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1540" name="RepeatedRequestsAreIdempotentAndRaiseEventsOnce" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.RepeatedRequestsAreIdempotentAndRaiseEventsOnce" methodname="RepeatedRequestsAreIdempotentAndRaiseEventsOnce" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="316043366" result="Passed" start-time="2026-11-05 07:50:10Z" end-time="2026-11-05 07:50:10Z" duration="0.259164" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1538" name="SameOperationKeepsCollapseAndNewOperationExpands" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.SameOperationKeepsCollapseAndNewOperationExpands" methodname="SameOperationKeepsCollapseAndNewOperationExpands" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1262651200" result="Passed" start-time="2026-11-05 07:50:10Z" end-time="2026-11-05 07:50:10Z" duration="0.259106" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1542" name="StatusBarIsCenteredAndCappedWhenCanvasResizes" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.StatusBarIsCenteredAndCappedWhenCanvasResizes" methodname="StatusBarIsCenteredAndCappedWhenCanvasResizes" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1992380768" result="Passed" start-time="2026-11-05 07:50:10Z" end-time="2026-11-05 07:50:10Z" duration="0.260997" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1548" name="TransitionUsesUnscaledTimeAndDisablesRaycastsImmediately" fullname="FYP.UA.Networking.Tests.UACollapsiblePanelTests.TransitionUsesUnscaledTimeAndDisablesRaycastsImmediately" methodname="TransitionUsesUnscaledTimeAndDisablesRaycastsImmediately" classname="FYP.UA.Networking.Tests.UACollapsiblePanelTests" runstate="Runnable" seed="1169381679" result="Passed" start-time="2026-11-05 07:50:10Z" end-time="2026-11-05 07:50:11Z" duration="0.509346" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1701" name="UALanFullMatchAcceptanceTests" fullname="FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests" classname="FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-05 07:50:11Z" end-time="2026-11-05 07:50:15Z" duration="4.293101" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1704" name="AllowedInjectedSocketSeamCompletesFaultedLanMatch" fullname="FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests.AllowedInjectedSocketSeamCompletesFaultedLanMatch" methodname="AllowedInjectedSocketSeamCompletesFaultedLanMatch" classname="FYP.UA.Networking.Tests.UALanFullMatchAcceptanceTests" runstate="Runnable" seed="2016282693" result="Passed" start-time="2026-11-05 07:50:11Z" end-time="2026-11-05 07:50:15Z" duration="4.273277" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+[UAEffectRuleDatabase] Loaded rules for 7 cards.
+[UACombatAnimation] Revision 1: step None -> None, cues=
+[UACombatAnimation] Revision 1: prepared cues=0.
+[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+[UACombatAnimation] Revision 5: step None -> None, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 6: step None -> None, cues=
+[UACombatAnimation] Revision 6: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 7: step None -> None, cues=
+[UACombatAnimation] Revision 7: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 8: step None -> None, cues=
+[UACombatAnimation] Revision 8: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 9: step None -> None, cues=
+[UACombatAnimation] Revision 9: prepared cues=0.
+[UACombatAnimation] Revision 10: step None -> None, cues=
+[UACombatAnimation] Revision 10: prepared cues=0.
+[UACombatAnimation] Revision 11: step None -> None, cues=
+[UACombatAnimation] Revision 11: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 12: step None -> None, cues=
+[UACombatAnimation] Revision 12: prepared cues=0.
+[UACombatAnimation] Revision 13: step None -> None, cues=
+[UACombatAnimation] Revision 13: prepared cues=0.
+[UACombatAnimation] Revision 14: step None -> None, cues=
+[UACombatAnimation] Revision 14: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 15: step None -> None, cues=
+[UACombatAnimation] Revision 15: prepared cues=0.
+[UACombatAnimation] Revision 16: step None -> None, cues=
+[UACombatAnimation] Revision 16: prepared cues=0.
+[UACombatAnimation] Revision 17: step None -> None, cues=
+[UACombatAnimation] Revision 17: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Revision 18: step None -> None, cues=
+[UACombatAnimation] Revision 18: prepared cues=0.
+[UACombatAnimation] Revision 19: step None -> None, cues=
+[UACombatAnimation] Revision 19: prepared cues=0.
+[UACombatAnimation] Revision 20: step None -> None, cues=
+[UACombatAnimation] Revision 20: prepared cues=0.
+[UACombatAnimation] Revision 21: step None -> None, cues=
+[UACombatAnimation] Revision 21: prepared cues=0.
+[UACombatAnimation] Revision 22: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 22: prepared cues=0.
+[UACombatAnimation] Revision 23: step SelectingInitialLife -> AwaitingBlockDecision, cues=
+[UACombatAnimation] Revision 23: prepared cues=0.
+[UACombatAnimation] Revision 24: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 24: prepared cues=0.
+[UACombatAnimation] Revision 25: step SelectingBlocker -> None, cues=Block
+[UACombatAnimation] Revision 25: prepared cues=1.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+[UACombatAnimation] Revision 26: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 26: prepared cues=0.
+[UACombatAnimation] Revision 27: step SelectingInitialLife -> TriggerCheck, cues=Attack,LifeDamage
+[UACombatAnimation] Revision 27: prepared cues=2.
+[UACombatAnimation] Enqueued 2 cue(s); running=True.
+[UACombatAnimation] Revision 28: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 28: prepared cues=0.
+[UACombatAnimation] Revision 29: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 29: prepared cues=0.
+[UACombatAnimation] Revision 30: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 30: prepared cues=0.
+[UACombatAnimation] Revision 31: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 31: prepared cues=0.
+[UACombatAnimation] Revision 32: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 32: prepared cues=0.
+[UACombatAnimation] Revision 33: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 33: prepared cues=0.
+[UACombatAnimation] Revision 34: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 34: prepared cues=0.
+[UACombatAnimation] Revision 35: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 35: prepared cues=0.
+[UACombatAnimation] Revision 36: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 36: prepared cues=0.
+[UACombatAnimation] Revision 37: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 37: prepared cues=0.
+[UACombatAnimation] Revision 38: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 38: prepared cues=0.
+[UACombatAnimation] Revision 39: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 39: prepared cues=0.
+[UACombatAnimation] Revision 40: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 40: prepared cues=0.
+[UACombatAnimation] Revision 41: step TriggerCheck -> None, cues=
+[UACombatAnimation] Revision 41: prepared cues=0.
+[UACombatAnimation] Revision 42: step None -> SelectingInitialLife, cues=
+[UACombatAnimation] Revision 42: prepared cues=0.
+[UACombatAnimation] Revision 43: step SelectingInitialLife -> TriggerCheck, cues=Attack,LifeDamage
+[UACombatAnimation] Revision 43: prepared cues=2.
+[UACombatAnimation] Enqueued 2 cue(s); running=True.
+[UACombatAnimation] Revision 44: step TriggerCheck -> TriggerCheck, cues=
+[UACombatAnimation] Revision 44: prepared cues=0.
+[UACombatAnimation] Revision 45: step TriggerCheck -> None, cues=
+[UACombatAnimation] Revision 45: prepared cues=0.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1911" name="UAOnlineLobbyUITests" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" testcasecount="36" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:16Z" duration="1.006863" total="36" passed="36" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1937" name="AutoRefreshRequiresBrowsingIntervalAndNoNameEditing" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.AutoRefreshRequiresBrowsingIntervalAndNoNameEditing" methodname="AutoRefreshRequiresBrowsingIntervalAndNoNameEditing" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1738544952" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:15Z" duration="0.184391" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[There can be only one active Event System.
+There are 2 event systems in the scene. Please ensure there is always exactly one event system in the scene
+There are 2 event systems in the scene. Please ensure there is always exactly one event system in the scene
+There are 2 event systems in the scene. Please ensure there is always exactly one event system in the scene
+]]></output>
+                </test-case>
+                <test-case id="1935" name="BindSelectsDeckAndInvalidSelectionBlocksEntry" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.BindSelectsDeckAndInvalidSelectionBlocksEntry" methodname="BindSelectsDeckAndInvalidSelectionBlocksEntry" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="246864611" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:15Z" duration="0.017800" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1932" name="BusyLocksControlsAndErrorUnlocksThem" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.BusyLocksControlsAndErrorUnlocksThem" methodname="BusyLocksControlsAndErrorUnlocksThem" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="2145586881" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:15Z" duration="0.013956" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1939" name="CreateUsesSelectedDeckAndLeaveReturnsToBrowsing" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.CreateUsesSelectedDeckAndLeaveReturnsToBrowsing" methodname="CreateUsesSelectedDeckAndLeaveReturnsToBrowsing" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1906082764" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:15Z" duration="0.035828" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1943" name="CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes" methodname="CreatingRoomOverlayBlocksAllControlsUntilCreationCompletes" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="178130293" result="Passed" start-time="2026-11-05 07:50:15Z" end-time="2026-11-05 07:50:16Z" duration="0.028108" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1913" name="EmptyDeckInitializationRetrySuccessRestoresSavedDeckHint" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.EmptyDeckInitializationRetrySuccessRestoresSavedDeckHint" methodname="EmptyDeckInitializationRetrySuccessRestoresSavedDeckHint" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="413049299" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.019785" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1912" name="EmptyDeckInitializationSuccessRestoresSavedDeckHint" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.EmptyDeckInitializationSuccessRestoresSavedDeckHint" methodname="EmptyDeckInitializationSuccessRestoresSavedDeckHint" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="50218185" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.013444" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1934" name="EmptyListAndFullRoomCannotJoin" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.EmptyListAndFullRoomCannotJoin" methodname="EmptyListAndFullRoomCannotJoin" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1590430408" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012638" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1945" name="FailedMenuReturnRestoresBackAndAllowsRetry" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.FailedMenuReturnRestoresBackAndAllowsRetry" methodname="FailedMenuReturnRestoresBackAndAllowsRetry" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="402011430" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.016128" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1944" name="FailedRoomCreationHidesOverlayAndRestoresBrowsingControls" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.FailedRoomCreationHidesOverlayAndRestoresBrowsingControls" methodname="FailedRoomCreationHidesOverlayAndRestoresBrowsingControls" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="288446902" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.019004" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1942" name="FailedRoomJoinHidesOverlayRestoresBrowsingAndPreservesError" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.FailedRoomJoinHidesOverlayRestoresBrowsingAndPreservesError" methodname="FailedRoomJoinHidesOverlayRestoresBrowsingAndPreservesError" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1814533144" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.023672" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1941" name="JoiningRoomOverlayShowsTargetAndBlocksControlsUntilJoinCompletes" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.JoiningRoomOverlayShowsTargetAndBlocksControlsUntilJoinCompletes" methodname="JoiningRoomOverlayShowsTargetAndBlocksControlsUntilJoinCompletes" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="649945116" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.020983" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1940" name="JoinShowsRegionPlayersAndReadyTracksRoomStatus" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.JoinShowsRegionPlayersAndReadyTracksRoomStatus" methodname="JoinShowsRegionPlayersAndReadyTracksRoomStatus" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="2128728221" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.019273" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1933" name="OnlineLobbyContainsNoIpOrPortControls" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.OnlineLobbyContainsNoIpOrPortControls" methodname="OnlineLobbyContainsNoIpOrPortControls" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="857986052" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.005094" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1947" name="OwnerBackAfterInitializationFailureStillReturnsToMenu" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.OwnerBackAfterInitializationFailureStillReturnsToMenu" methodname="OwnerBackAfterInitializationFailureStillReturnsToMenu" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="993968545" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.020000" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1946" name="OwnerBackWhileInitializationPendingCleansBeforeMenu" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.OwnerBackWhileInitializationPendingCleansBeforeMenu" methodname="OwnerBackWhileInitializationPendingCleansBeforeMenu" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1702164133" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.017617" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1948" name="OwnerHasSerializedTypedLobbyReference" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.OwnerHasSerializedTypedLobbyReference" methodname="OwnerHasSerializedTypedLobbyReference" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1402501057" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.002159" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1914" name="OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry" methodname="OwnerStartBindsBeforeInitializationAndFailureOffersWorkingRetry" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1045332047" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.043997" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA online bootstrap failed: UAOnlineException
+Saved deck validation failed: ArgumentNullException
+]]></output>
+                </test-case>
+                <test-case id="1936" name="QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" methodname="QueryFailureShowsRetryAtRefreshAndRecoversWithoutOverlap" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="89501806" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.020458" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1931" name="RoomRowShowsAllRequiredColumns" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.RoomRowShowsAllRequiredColumns" methodname="RoomRowShowsAllRequiredColumns" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1217070078" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.015124" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1938" name="ServiceFailureDuringQueryAlsoOffersRetry" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.ServiceFailureDuringQueryAlsoOffersRetry" methodname="ServiceFailureDuringQueryAlsoOffersRetry" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1178238872" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.015685" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1930" name="SharedRoomStatusIsDisplayedAsStableEnglish" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.352758" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1915" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host connected — waiting for opponent&quot;,&quot;Waiting for opponent&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host connected — waiting for opponent&quot;,&quot;Waiting for opponent&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1652447736" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.030791" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1916" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Connecting to host&quot;,&quot;Connecting to host&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Connecting to host&quot;,&quot;Connecting to host&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="928718349" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.033054" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1917" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Opponent connected — validating deck&quot;,&quot;Validating opponent deck&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Opponent connected — validating deck&quot;,&quot;Validating opponent deck&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="41719728" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.029296" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1918" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Connected — waiting for host to validate deck&quot;,&quot;Waiting for host deck validation&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Connected — waiting for host to validate deck&quot;,&quot;Waiting for host deck validation&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="692400174" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.027308" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1919" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host ready — waiting for opponent&quot;,&quot;Ready — waiting for opponent&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host ready — waiting for opponent&quot;,&quot;Ready — waiting for opponent&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1237731564" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.039197" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1920" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Ready — waiting for host&quot;,&quot;Ready — waiting for host&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Ready — waiting for host&quot;,&quot;Ready — waiting for host&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="531428077" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.010387" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1921" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Opponent deck accepted&quot;,&quot;Opponent deck accepted&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Opponent deck accepted&quot;,&quot;Opponent deck accepted&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1133663027" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.011505" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1922" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Deck accepted — ready available&quot;,&quot;Deck accepted — ready is available&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Deck accepted — ready available&quot;,&quot;Deck accepted — ready is available&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1713841726" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012047" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1923" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Client ready&quot;,&quot;Opponent is ready&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Client ready&quot;,&quot;Opponent is ready&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1868782121" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.011379" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1924" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Both players ready — starting match&quot;,&quot;Both players are ready — starting match&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Both players ready — starting match&quot;,&quot;Both players are ready — starting match&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="292666326" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012254" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1925" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host authorized match — waiting for scene synchronization&quot;,&quot;Waiting for battle scene synchronization&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host authorized match — waiting for scene synchronization&quot;,&quot;Waiting for battle scene synchronization&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1452121515" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012515" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1926" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host scene failed to start — both players remain in room&quot;,&quot;Battle scene failed to load. Please ready up again.&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host scene failed to start — both players remain in room&quot;,&quot;Battle scene failed to load. Please ready up again.&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1746963709" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012080" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1927" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Client disconnected&quot;,&quot;Opponent disconnected&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Client disconnected&quot;,&quot;Opponent disconnected&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="1682574478" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.013102" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1928" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host disconnected&quot;,&quot;Host disconnected&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;Host disconnected&quot;,&quot;Host disconnected&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="426991477" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.012843" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1929" name="SharedRoomStatusIsDisplayedAsStableEnglish(&quot;untrusted SDK details&quot;,&quot;Updating room status&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests.SharedRoomStatusIsDisplayedAsStableEnglish(&quot;untrusted SDK details&quot;,&quot;Updating room status&quot;)" methodname="SharedRoomStatusIsDisplayedAsStableEnglish" classname="FYP.UA.Networking.Tests.UAOnlineLobbyUITests" runstate="Runnable" seed="857797741" result="Passed" start-time="2026-11-05 07:50:16Z" end-time="2026-11-05 07:50:16Z" duration="0.014764" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

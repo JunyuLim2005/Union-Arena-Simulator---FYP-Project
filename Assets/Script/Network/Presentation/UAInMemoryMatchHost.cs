@@ -162,6 +162,11 @@ public sealed class UAInMemoryMatchHost : MonoBehaviour
         if (!result.Accepted)
         {
             commandFailure = $"{command.CommandType} rejected: {result.Reason}";
+            if (actor.Value == localPlayerSeat)
+            {
+                inputAdapter?.NotifyCommandRejected(result.Reason);
+                effectSessionPresenter?.NotifyCommandRejected(result.Reason);
+            }
             return;
         }
         observedEventTypes.AddRange(result.Events.Select(item => item.EventType));

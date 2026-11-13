@@ -114,6 +114,13 @@ public sealed class UATutorialSpotlight : MonoBehaviour
             blocker.GetComponent<Image>().raycastTarget = blocking;
     }
 
+    public void RenderOpenBoard(RectTransform coach)
+    {
+        Render(null, coach);
+        foreach (RectTransform blocker in blockers) blocker.gameObject.SetActive(false);
+        foreach (RectTransform blocker in extraBlockers) blocker.gameObject.SetActive(false);
+    }
+
     private Rect TargetRect(RectTransform target, Rect bounds)
     {
         target.GetWorldCorners(corners);

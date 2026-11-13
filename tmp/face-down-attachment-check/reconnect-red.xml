@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.2446882">
+  <test-suite type="TestSuite" id="2259" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1134" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.244688" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2251" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1077" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.208401" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26384" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2252" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1077" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.188197" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2253" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1077" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.170310" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2254" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1077" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.153779" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2255" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1077" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.134245" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2067" name="UAOnlineSessionTests" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" testcasecount="49" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.079921" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2094" name="TransientReconnectFailureRetainsRoomAndRetries" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.TransientReconnectFailureRetainsRoomAndRetries" methodname="TransientReconnectFailureRetainsRoomAndRetries" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="523068376" result="Failed" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.049200" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: 2
+  But was:  1
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UAOnlineSessionTests+<>c.<TransientReconnectFailureRetainsRoomAndRetries>b__25_0 () [0x0026d] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAOnlineSessionTests.cs:667
+at FYP.UA.Networking.Tests.UAOnlineSessionTests+<Run>d__39.MoveNext () [0x0004e] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAOnlineSessionTests.cs:1074
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2119" name="UAReconnectTests" fullname="FYP.UA.Networking.Tests.UAReconnectTests" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="46" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.024554" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="2161" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.018319" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2159" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery(False)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery(False)" methodname="DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1953684362" result="Failed" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.014707" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Shutdown/reconnect may emit another disconnect callback; recovery must remain active.
+  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery (System.Boolean recover) [0x00065] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAReconnectTests.cs:876
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2160" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery(True)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery(True)" methodname="DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1860426959" result="Failed" start-time="2026-11-07 04:09:27Z" end-time="2026-11-07 04:09:27Z" duration="0.000469" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Shutdown/reconnect may emit another disconnect callback; recovery must remain active.
+  Expected: False
+  But was:  True
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery (System.Boolean recover) [0x00065] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UAReconnectTests.cs:876
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

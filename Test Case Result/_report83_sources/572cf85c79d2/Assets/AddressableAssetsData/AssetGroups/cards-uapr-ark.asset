@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-uapr-ark
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-uapr-ark
+  m_GUID: d725c0caf089a2740958231bac6ee0df
+  m_SerializeEntries:
+  - m_GUID: 0505d35cbcf33b740b111cdfcf71389c
+    m_Address: images/UAPR_ARK-2-049R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0efd50dca8bc8dd468f4209ccb7a5673
+    m_Address: images/UAPR_ARK-P-002PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 16b0d25a21fae7c40a7a75e0abbc924f
+    m_Address: images/UAPR_ARK-1-046U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 207b40e3b8941914d9cc4235ce9ac78d
+    m_Address: images/UAPR_ARK-1-084C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 385bb90dffe326141baed25d3d93e427
+    m_Address: images/UAPR_ARK-1-077U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b1c0c9fbd10e1e4ebd9dc0eee330bb4
+    m_Address: images/UAPR_ARK-1-042UR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4594f806c53c6dd44ae7fbbffa9c9cb7
+    m_Address: images/UAPR_ARK-2-051UR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5f37f86343910df4c978285a5216fa45
+    m_Address: images/UAPR_ARK-1-045C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6ce6f6a46c247c848a60ac4fb87cae29
+    m_Address: images/UAPR_ARK-2-016C
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6db94b968b96e064a81a3b8062325696
+    m_Address: images/UAPR_ARK-2-048U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 86a143774378e8e44832f9cf7d6a7178
+    m_Address: images/UAPR_ARK-1-040U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b02b444369a80fd41b9a435ce22cfd79
+    m_Address: images/UAPR_ARK-1-014U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d9e23f06d5ea33842aebc7cfbd5de9cf
+    m_Address: images/UAPR_ARK-P-001PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 7aef783238f38df4f83ac31748a23930, type: 2}

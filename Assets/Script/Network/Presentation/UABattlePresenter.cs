@@ -118,6 +118,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UAYesNoConfirmationDialog blockDecisionDialog;
     private UAYesNoConfirmationDialog extraDrawDialog;
     private GameObject mulliganDialog;
+    private UAOpeningDuelPanel openingDuelPanel;
     private Button mulliganRedrawButton;
     private Button mulliganKeepButton;
     private UACollapsiblePanel mulliganCollapsiblePanel;
@@ -153,6 +154,10 @@ public sealed class UABattlePresenter : MonoBehaviour
          latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
 
     public bool AllowsTutorialInteraction => AllowsInteraction &&
+        !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
+
+    public bool IsTutorialPresentationReady => isActiveAndEnabled &&
+        !recoveryInProgress && !animationInteractionDeferred &&
         !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
 
     public bool TryGetCardRect(string presentationKey, out RectTransform rect)
@@ -195,6 +200,10 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (openingDuelPanel != null)
+        {
+            if (Application.isPlaying) Destroy(openingDuelPanel); else DestroyImmediate(openingDuelPanel);
+        }
         if (matchResultDialog != null)
             matchResultDialog.HideForLifecycle();
         returnToLobby = null;
@@ -233,6 +242,8 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        openingDuelPanel?.Hide();
+        if (openingDuelPanel != null) openingDuelPanel.enabled = false;
         if (matchResultDialog != null)
             matchResultDialog.HideForLifecycle();
         bool restoreInputOnEnable = inputWasEnabledBeforeCollapse ||
@@ -1718,7 +1729,7 @@ public sealed class UABattlePresenter : MonoBehaviour
         int depth = ReconcileLayers(visual, "RaidLayers", card.RaidLayers,
             desired, 0);
         ReconcileLayers(visual, "Attachments", card.FaceDownAttachments,
-            desired, depth);
+            desired, depth, faceDown: true);
     }
 
     private void PlaceZonePreview(GameObject visual, Transform root)
@@ -1827,7 +1838,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private int ReconcileLayers(GameObject visual, string groupName,
         IReadOnlyList<CardLayerSnapshot> layers, ISet<string> desired,
-        int depth)
+        int depth, bool faceDown = false)
     {
         Transform group = EnsureMarker(visual.transform, groupName);
         group.SetAsFirstSibling();
@@ -1853,17 +1864,18 @@ public sealed class UABattlePresenter : MonoBehaviour
             layerVisual.transform.localRotation = Quaternion.identity;
             layerVisual.transform.localScale = Vector3.one;
             SetCardInteraction(layerVisual, false);
-            string visibleDefinition = ApplyLayerIdentity(layerVisual, layer);
+            string visibleDefinition = ApplyLayerIdentity(layerVisual, layer,
+                faceDown);
             relay?.BindDetail(cardDetailPresenter, visibleDefinition, false);
         }
         return depth;
     }
 
     private string ApplyLayerIdentity(GameObject visual,
-        CardLayerSnapshot layer)
+        CardLayerSnapshot layer, bool faceDown)
     {
-        string visibleDefinition = layer.DefinitionId;
-        if (string.IsNullOrWhiteSpace(visibleDefinition) &&
+        string visibleDefinition = faceDown ? null : layer.DefinitionId;
+        if (!faceDown && string.IsNullOrWhiteSpace(visibleDefinition) &&
             !string.IsNullOrWhiteSpace(layer.BackToken))
             identityCache.TryGetValue(layer.BackToken, out visibleDefinition);
         ApplyIdentity(visual, visibleDefinition);
@@ -2116,8 +2128,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             if (key == null || !localHand.Contains(key) ||
                 !visuals.TryGetValue(key, out GameObject visual) || visual == null)
                 continue;
+            CardSnapshot card = local.Hand.Cards.First(candidate =>
+                candidate.InstanceId == instanceId);
             visual.GetComponent<UAActionableCardOutline>()?.SetState(
-                ActionableOutlineState.Playable);
+                inputAdapter?.ResolveLocalCardType(card) == CardType.Event
+                    ? ActionableOutlineState.PlayableEvent
+                    : ActionableOutlineState.Playable);
         }
         foreach (string instanceId in snapshot.ActivatableMainInstanceIds)
         {
@@ -2472,6 +2488,19 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void UpdateMulliganDialog(PlayerSnapshot snapshot, bool recovery)
     {
+        if (snapshot.OpeningDuel?.IsActive == true && openingDuelPanel == null)
+        {
+            openingDuelPanel = GetComponent<UAOpeningDuelPanel>() ?? gameObject.AddComponent<UAOpeningDuelPanel>();
+            openingDuelPanel.HostCanvas = CanvasOf(matchStatusText) ?? CanvasOf(eventLogText) ??
+                GetComponentInParent<Canvas>() ?? FindFirstObjectByType<Canvas>();
+        }
+        if (openingDuelPanel != null) openingDuelPanel.enabled = isActiveAndEnabled;
+        if (isActiveAndEnabled && (!recoveryInProgress || recovery))
+        {
+            if (recovery) openingDuelPanel?.RenderRecovery(snapshot, localPlayerSeat, inputAdapter);
+            else openingDuelPanel?.Render(snapshot, localPlayerSeat, inputAdapter);
+        }
+        else openingDuelPanel?.Hide();
         bool shouldShow = isActiveAndEnabled && (!recoveryInProgress || recovery) &&
             snapshot.PendingDecision != null &&
             snapshot.PendingDecision.Kind == DecisionKind.Mulligan &&
@@ -2787,9 +2816,12 @@ public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
     private bool hoverApplied;
     private Vector3 basePosition;
     private Vector3 baseScale;
+    private UACardDragPreview dragPreview;
 
     internal void Bind(UAInputCommandAdapter value, string key)
     {
+        if (adapter != value || presentationKey != key)
+            ResetHover();
         adapter = value;
         presentationKey = key;
     }
@@ -2799,20 +2831,24 @@ public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
     {
         if (!string.Equals(visibleDefinitionId, definitionId,
                 StringComparison.Ordinal) || liftOnHover != shouldLift)
-            RestoreHover();
+            ResetHover();
         detailPresenter = presenter;
         visibleDefinitionId = definitionId;
         liftOnHover = shouldLift;
     }
 
-    internal void ResetHover() => RestoreHover();
+    internal void ResetHover()
+    {
+        if (dragPreview != null) dragPreview.Cancel(this);
+        RestoreHover();
+    }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (string.IsNullOrWhiteSpace(visibleDefinitionId))
             return;
         detailPresenter?.ShowDetail(visibleDefinitionId);
-        if (!liftOnHover || hoverApplied)
+        if (!liftOnHover || hoverApplied || dragPreview != null && dragPreview.Owns(this))
             return;
         hoverApplied = true;
         basePosition = transform.localPosition;
@@ -2823,7 +2859,7 @@ public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
 
     public void OnPointerExit(PointerEventData eventData) => RestoreHover();
 
-    private void OnDisable() => RestoreHover();
+    private void OnDisable() => ResetHover();
 
     private void RestoreHover()
     {
@@ -2837,12 +2873,37 @@ public sealed class UAPresentedCardIntentRelay : MonoBehaviour,
     public void OnPointerClick(PointerEventData eventData) =>
         adapter?.ReportCardClick(presentationKey);
 
-    public void OnBeginDrag(PointerEventData eventData) =>
-        adapter?.ReportCardDragStarted(presentationKey);
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        Canvas canvas = GetComponentInParent<Canvas>()?.rootCanvas;
+        Transform front = transform.Find("Front") ?? transform.Find("Image");
+        Image face = front != null ? front.GetComponent<Image>() : null;
+        bool permitted = eventData.button == PointerEventData.InputButton.Left &&
+            adapter != null &&
+            !string.IsNullOrEmpty(visibleDefinitionId) && canvas != null &&
+            face != null && face.isActiveAndEnabled && adapter.TryBeginCardDrag(presentationKey);
+        if (permitted)
+        {
+            dragPreview = canvas.GetComponent<UACardDragPreview>() ?? canvas.gameObject.AddComponent<UACardDragPreview>();
+            permitted = dragPreview.Begin(this, adapter, presentationKey, face, eventData);
+        }
+        if (!permitted)
+        {
+            eventData.pointerDrag = null;
+            return;
+        }
+        RestoreHover();
+        adapter.ReportCardDragStarted(presentationKey);
+    }
 
-    public void OnDrag(PointerEventData eventData) =>
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (dragPreview != null) dragPreview.Move(this, eventData);
         adapter?.ReportCardDragged(presentationKey);
+    }
 
-    public void OnEndDrag(PointerEventData eventData) =>
-        adapter?.ReportCardDragEnded(presentationKey);
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (dragPreview != null) dragPreview.End(this, eventData);
+    }
 }

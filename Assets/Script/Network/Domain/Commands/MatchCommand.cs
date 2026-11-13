@@ -29,7 +29,9 @@ namespace FYP.UA.MatchCore
         OrderCards,
         CancelOptionalChoice,
         BeginBlockSelection,
-        SelectPhase
+        SelectPhase,
+        SubmitRpsChoice,
+        ChooseTurnOrder
     }
 
     public abstract class MatchCommand

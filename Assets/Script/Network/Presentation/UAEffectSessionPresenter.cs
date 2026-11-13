@@ -923,6 +923,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
     }
 
     private static string BuildOptionTitle(EffectSessionSnapshot session) =>
+        session.RuleId == UAPlayEngine.RaidPositionRuleId
+            ? "Choose a position after Raid" :
         session.RuleId == UATriggerEngine.LifeCardSidelineRuleId
             ? "Resolve life card" :
         session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId
@@ -951,6 +953,8 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
 
     private static string BuildCardTitle(EffectSessionSnapshot session) =>
         IsLegacy(session) ? BuildLegacyTitle(session.RuleId) :
+        session.RuleId == UAPlayEngine.RaidReplacementRuleId
+            ? "Choose a Front Line card to replace" :
         session.RuleId == UATriggerEngine.LifeCardChoiceRuleId
             ? "Choose a life card" :
         session.RuleId == EffectSessionKind.LifeTriggerOrder.ToString()
@@ -1071,7 +1075,9 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
                 raycaster = FindObjectsByType<GraphicRaycaster>(
                         FindObjectsInactive.Exclude,
                         FindObjectsSortMode.None)
-                    .FirstOrDefault(IsUsableRaycaster);
+                    .Where(IsUsableRaycaster)
+                    .OrderByDescending(item => item.GetComponent<Canvas>().isRootCanvas)
+                    .FirstOrDefault();
             }
             Transform host = raycaster != null
                 ? raycaster.transform
@@ -1134,6 +1140,9 @@ public sealed class UAEffectSessionPresenter : MonoBehaviour
         EffectSessionSnapshot session,
         EffectSessionCandidateSnapshot candidate, int index)
     {
+        if (session.RuleId == UAPlayEngine.RaidPositionRuleId)
+            return candidate.DisplayText == "stay"
+                ? "Stay on the Energy Line" : "Move to the Front Line";
         if (session.RuleId == UATriggerEngine.LifeCardSidelineRuleId)
             return "Confirm";
         if (session.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)

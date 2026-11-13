@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.3033896">
+  <test-suite type="TestSuite" id="2275" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1146" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.303390" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2265" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.219758" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31704" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2266" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.168397" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2267" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1089" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.132868" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2270" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1088" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.096789" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2271" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1088" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.061580" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2211" name="UATutorialExpansionIntegrationTests" fullname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" classname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" runstate="Runnable" testcasecount="1" result="Failed" site="Child" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.029402" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="2212" name="RuntimeCanStartASelectedLessonInsteadOfOnlyTheFullTutorial" fullname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests.RuntimeCanStartASelectedLessonInsteadOfOnlyTheFullTutorial" methodname="RuntimeCanStartASelectedLessonInsteadOfOnlyTheFullTutorial" classname="FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests" runstate="Runnable" seed="135446057" result="Failed" start-time="2026-11-08 10:33:56Z" end-time="2026-11-08 10:33:56Z" duration="0.011837" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  The lesson picker needs a runtime entry point for the selected lesson.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UATutorialExpansionIntegrationTests.RuntimeCanStartASelectedLessonInsteadOfOnlyTheFullTutorial () [0x0000b] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UATutorialExpansionIntegrationTests.cs:13
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

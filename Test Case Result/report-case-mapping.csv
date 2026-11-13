@@ -1,0 +1,62 @@
+﻿Card ID,Report Test Case ID,Executed Evidence IDs,Automation Result,Report Coverage Status,Coverage Notes
+UA44BT/EVA-1-069C,UA_EFFECT_069_01,AUTO_003,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-069C,UA_EFFECT_069_02,AUTO_003,Pass,Review required,Existing repeat-activation check does not explicitly reactivate the source before the second attempt.
+UA44BT/EVA-1-069C,UA_EFFECT_069_03,AUTO_002,Pass,Review required,Already-rested source is checked; the report also requests a wrong-phase variation.
+UA44BT/EVA-1-069C,UA_EFFECT_069_04,AUTO_003,Pass,Review required,Activated retirement is checked; a non-activated control is not explicit in the linked method.
+UA44BT/EVA-1-084C,UA_EFFECT_084_01,AUTO_021,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-084C,UA_EFFECT_084_02,AUTO_021,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-084C,UA_EFFECT_084_03,AUTO_028,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-074U,UA_EFFECT_074_01,"AUTO_007, AUTO_008",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-074U,UA_EFFECT_074_02,"AUTO_009, AUTO_010",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-074U,UA_EFFECT_074_03,AUTO_026,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-074U,UA_EFFECT_074_04,AUTO_026,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-070U,UA_EFFECT_070_01,AUTO_052,Pass,Review required,Placement into Sideline and ordering are checked. The report must replace Removal Area with Sideline; see report-corrections.md. Verify all selection-limit variations.
+UAPR/EVA-1-070U,UA_EFFECT_070_02,AUTO_052,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-070U,UA_EFFECT_070_03,"AUTO_089, AUTO_090, AUTO_091, AUTO_092, AUTO_093",Pass,Dedicated checks passed,"Dedicated report-case automation executed: 5 parameterised instance(s). Review the listed source assertions and any remaining integration requirements. Destination is Sideline (Japanese 場外), not Removal Area; see report-corrections.md."
+UAPR/EVA-1-070U,UA_EFFECT_070_04,AUTO_094,Pass,Dedicated checks passed,Dedicated report-case automation executed: 1 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44BT/EVA-1-071R,UA_EFFECT_071_01,"AUTO_001, AUTO_005",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-071R,UA_EFFECT_071_02,AUTO_004,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-071R,UA_EFFECT_071_03,AUTO_006,Pass,Review required,Distinct printed Energy values are checked; verify all requested colour/name/count negative variations.
+UA44BT/EVA-1-071R,UA_EFFECT_071_04,AUTO_004,Pass,Review required,Once-per-turn rejection is checked; the report also requests phase restrictions.
+UA44ST/EVA-1-102R,UA_EFFECT_102_01,"AUTO_065, AUTO_066",Pass,Review required,Keeping all and keeping none are checked; verify the one-card retention variation separately.
+UA44ST/EVA-1-102R,UA_EFFECT_102_02,"AUTO_109, AUTO_110, AUTO_111",Pass,Dedicated checks passed,Dedicated report-case automation executed: 3 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44ST/EVA-1-102R,UA_EFFECT_102_03,AUTO_027,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-085R,UA_EFFECT_085_01,AUTO_023,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-085R,UA_EFFECT_085_02,"AUTO_024, AUTO_025",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-085R,UA_EFFECT_085_03,"AUTO_023, AUTO_024, AUTO_025",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-085R,UA_EFFECT_085_04,AUTO_029,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-093C,UA_EFFECT_093_01,AUTO_038,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-093C,UA_EFFECT_093_02,"AUTO_035, AUTO_036, AUTO_038, AUTO_039",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-093C,UA_EFFECT_093_03,"AUTO_100, AUTO_101, AUTO_102, AUTO_103, AUTO_104, AUTO_105, AUTO_106, AUTO_107, AUTO_108",Pass,Dedicated checks passed,Dedicated report-case automation executed: 9 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44BT/EVA-1-093C,UA_EFFECT_093_04,AUTO_034,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-093C,UA_EFFECT_093_05,AUTO_037,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-075R,UA_EFFECT_075_01,AUTO_014,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-075R,UA_EFFECT_075_02,AUTO_013,Pass,Review required,"Insufficient discards are checked; verify AP, Energy, and source-zone variations separately."
+UA44BT/EVA-1-075R,UA_EFFECT_075_03,AUTO_012,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-075R,UA_EFFECT_075_04,AUTO_012,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-075R,UA_EFFECT_075_05,AUTO_011,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44ST/EVA-1-105SR,UA_EFFECT_105_01,"AUTO_069, AUTO_075",Pass,Review required,Double Block/raid-state evidence is related; it is not alone proof of all Raid cost and movement checks.
+UA44ST/EVA-1-105SR,UA_EFFECT_105_02,"AUTO_112, AUTO_113, AUTO_114, AUTO_115",Pass,Dedicated checks passed,Dedicated report-case automation executed: 4 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44ST/EVA-1-105SR,UA_EFFECT_105_03,AUTO_069,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44ST/EVA-1-105SR,UA_EFFECT_105_04,"AUTO_068, AUTO_072",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44ST/EVA-1-105SR,UA_EFFECT_105_05,"AUTO_067, AUTO_072",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44ST/EVA-1-105SR,UA_EFFECT_105_06,"AUTO_116, AUTO_117, AUTO_118, AUTO_119, AUTO_120",Pass,Dedicated checks passed,Dedicated report-case automation executed: 5 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44BT/EVA-1-080SR★,UA_EFFECT_080_01,AUTO_018,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-080SR★,UA_EFFECT_080_02,AUTO_017,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-080SR★,UA_EFFECT_080_03,AUTO_015,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-080SR★,UA_EFFECT_080_04,"AUTO_016, AUTO_030",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-080SR★,UA_EFFECT_080_05,"AUTO_017, AUTO_019",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_01,AUTO_060,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_02,AUTO_060,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_03,"AUTO_057, AUTO_064",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_04,"AUTO_062, AUTO_063",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_05,AUTO_055,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_06,"AUTO_057, AUTO_058, AUTO_059",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UAPR/EVA-1-079UR,UA_EFFECT_079_07,"AUTO_095, AUTO_096, AUTO_097, AUTO_098, AUTO_099",Pass,Dedicated checks passed,Dedicated report-case automation executed: 5 parameterised instance(s). Review the listed source assertions and any remaining integration requirements.
+UA44BT/EVA-1-094C,UA_EFFECT_094_01,"AUTO_041, AUTO_042, AUTO_044",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-094C,UA_EFFECT_094_02,AUTO_045,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-094C,UA_EFFECT_094_03,"AUTO_040, AUTO_043, AUTO_045",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-094C,UA_EFFECT_094_04,AUTO_046,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-100U,UA_EFFECT_100_01,"AUTO_047, AUTO_049",Pass,Review required,"Existing checks use automatic numeric AP recovery capped at maximum AP, not an AP-card selection interface."
+UA44BT/EVA-1-100U,UA_EFFECT_100_02,"AUTO_048, AUTO_050",Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."
+UA44BT/EVA-1-100U,UA_EFFECT_100_03,AUTO_048,Pass,Review required,"Related assertions are available; review every precondition, choice, boundary, and timing variation in the report definition."

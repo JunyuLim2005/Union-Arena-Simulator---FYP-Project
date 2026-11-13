@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-ua04nc
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-ua04nc
+  m_GUID: c6bfe989b9bb137469ebe21387f4a438
+  m_SerializeEntries:
+  - m_GUID: 075f19e6fdaf30042a5a35d146093d8b
+    m_Address: images/UA04NC_BLC-3-003SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 11cd15692a347ca418724f2e35b1c6a9
+    m_Address: images/UA04NC_BLC-3-009SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1a052176f8e05d843a297ed758a71720
+    m_Address: images/UA04NC_BLC-3-011SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 36ad6871599896740a5b8ca7ded03666
+    m_Address: images/UA04NC_BLC-3-004SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5de3b17ceed48ae40adea34cfade0568
+    m_Address: images/UA04NC_BLC-3-005SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 612d4b538ecd41e4c90fc1cd525db033
+    m_Address: images/UA04NC_BLC-3-008SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6ca45645c59bd9b4492351f49e2f01bf
+    m_Address: images/UA04NC_BLC-3-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b89d210720685649b6cbf98e45b48ee
+    m_Address: images/UA04NC_BLC-3-001SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bb7d150c970bf64479a0a1751046164a
+    m_Address: images/UA04NC_BLC-3-006SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c6d386f4ef37b484fa3812ab7e228f8e
+    m_Address: images/UA04NC_BLC-3-007SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ea3205dda7f6cb74ca7fa85f85195330
+    m_Address: images/UA04NC_BLC-3-010SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ec056f6a82e7a7c4bbe0e2fb77c65d30
+    m_Address: images/UA04NC_BLC-3-002SP
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 580578569e878264a8a9c216afdadbea, type: 2}

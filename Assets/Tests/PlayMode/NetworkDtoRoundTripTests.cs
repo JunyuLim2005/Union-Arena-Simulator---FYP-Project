@@ -1333,6 +1333,8 @@ namespace FYP.UA.Networking.Tests
 
         private static IEnumerable SupportedCommands()
         {
+            yield return new TestCaseData(new SubmitRpsChoiceCommand(2, RpsChoice.Scissors));
+            yield return new TestCaseData(new ChooseTurnOrderCommand(false));
             yield return new TestCaseData(new AdvancePhaseCommand());
             yield return new TestCaseData(new SelectPhaseCommand(UAPhase.Attack));
             yield return new TestCaseData(new DecideMulliganCommand(true));
@@ -1390,6 +1392,10 @@ namespace FYP.UA.Networking.Tests
         {
             switch (command)
             {
+                case SubmitRpsChoiceCommand item:
+                    return new[] { "round:" + item.Round, "choice:" + item.Choice };
+                case ChooseTurnOrderCommand item:
+                    return new[] { "goFirst:" + item.GoFirst };
                 case AdvancePhaseCommand _:
                 case PassBlockCommand _:
                 case BeginBlockSelectionCommand _:

@@ -28,6 +28,32 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     private float lastValidAction;
     private bool paused;
     private bool presentationReady = true;
+    private Button lessonsButton;
+    private Action returnToLessons;
+
+    public void ConfigureLessonNavigation(Action action)
+    {
+        returnToLessons = action;
+        if (action != null && lessonsButton == null)
+        {
+            lessonsButton = Instantiate(exit, exit.transform.parent);
+            lessonsButton.name = "Lessons";
+            lessonsButton.onClick = new Button.ButtonClickedEvent();
+            lessonsButton.onClick.AddListener(() => returnToLessons?.Invoke());
+            SetCaption(lessonsButton, "Lessons");
+            var rect = (RectTransform)lessonsButton.transform;
+            rect.sizeDelta = new Vector2(216, 44);
+            rect.anchoredPosition = new Vector2(-112, -282);
+            var exitRect = (RectTransform)exit.transform;
+            exitRect.sizeDelta = new Vector2(216, 44);
+            exitRect.anchoredPosition = new Vector2(112, -282);
+            TMP_Text caption = exit.GetComponentInChildren<TMP_Text>(true);
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 14;
+            caption.fontSizeMax = 22;
+        }
+        if (lessonsButton != null) lessonsButton.gameObject.SetActive(action != null && current != null && IsBlockingModalVisible);
+    }
 
     public event Action ContinueRequested;
     public event Action ResumeRequested;
@@ -146,10 +172,11 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
             transform.SetAsLastSibling();
         progress.text = current.CardAnatomyPart >= 0 ? $"Card basics {current.CardAnatomyPart + 1} / 5" :
             $"Tutorial {current.LessonNumber} / {current.LessonCount}";
-        title.text = ColorLineNames(SummaryVisible ? "Tutorial Complete" : current.ShowSummary ?
-            UATutorialDirector.CompletionPendingTitle : current.Title);
+        title.text = ColorLineNames(SummaryVisible ? (current.LessonCount == 8 ? "Tutorial Complete" : current.Title) : current.ShowSummary ?
+            (current.LessonCount == 8 ? UATutorialDirector.CompletionPendingTitle : current.Title) : current.Title);
         body.text = ColorLineNames(paused ? "Tutorial paused." : !presentationReady && current.ShowSummary
-            ? "Resolving the final battle result… The 2000 BP attacker wins, and your 1000 BP blocker is sidelined."
+            ? (current.LessonCount != 8 ? "Resolving the final action…" :
+                "Resolving the final battle result… The 2000 BP attacker wins, and your 1000 BP blocker is sidelined.")
             : !presentationReady && (!current.InputBlocked || current.ShowContinue)
                 ? "Resolving the current action…" : current.Body);
         continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue && presentationReady);
@@ -159,6 +186,7 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
         exit.gameObject.SetActive(IsBlockingModalVisible);
         SetCaption(exit, SummaryVisible ? "Return to Main Menu" : "Exit to Main Menu");
         playAgain.gameObject.SetActive(SummaryVisible);
+        if (lessonsButton != null) lessonsButton.gameObject.SetActive(returnToLessons != null && IsBlockingModalVisible);
         if (anatomyCardImage != null)
         {
             bool visible = current.CardAnatomyPart >= 0 && !IsBlockingModalVisible;
@@ -198,6 +226,11 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
     {
         bool covered = IsBlockingModalVisible || !presentationReady ||
             current.InputBlocked && !current.ShowContinue;
+        if (current.AllowFreeInteraction && !covered)
+        {
+            spotlight.RenderOpenBoard(coach);
+            return;
+        }
         Color? focusColor = current.TargetKind switch
         {
             UATutorialTargetKind.FrontAndEnergyLines or UATutorialTargetKind.FrontLine => FrontLineTint,

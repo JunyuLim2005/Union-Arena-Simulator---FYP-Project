@@ -150,6 +150,15 @@ namespace FYP.UA.Networking
                     type = MatchCommandWireType.SelectPhase;
                     payload.TargetPhase = (int)command.TargetPhase;
                     break;
+                case SubmitRpsChoiceCommand command:
+                    type = MatchCommandWireType.SubmitRpsChoice;
+                    payload.Round = command.Round;
+                    payload.RpsChoice = (int)command.Choice;
+                    break;
+                case ChooseTurnOrderCommand command:
+                    type = MatchCommandWireType.ChooseTurnOrder;
+                    payload.BoolValue = command.GoFirst;
+                    break;
                 case DecideMulliganCommand command:
                     type = MatchCommandWireType.DecideMulligan;
                     payload.BoolValue = command.Redraw;
@@ -284,6 +293,10 @@ namespace FYP.UA.Networking
                     return new AdvancePhaseCommand();
                 case MatchCommandWireType.SelectPhase:
                     return new SelectPhaseCommand((UAPhase)payload.TargetPhase.Value);
+                case MatchCommandWireType.SubmitRpsChoice:
+                    return new SubmitRpsChoiceCommand(payload.Round.Value, (RpsChoice)payload.RpsChoice.Value);
+                case MatchCommandWireType.ChooseTurnOrder:
+                    return new ChooseTurnOrderCommand(payload.BoolValue.Value);
                 case MatchCommandWireType.DecideMulligan:
                     return new DecideMulliganCommand(payload.BoolValue.Value);
                 case MatchCommandWireType.DecideExtraDraw:
@@ -380,7 +393,10 @@ namespace FYP.UA.Networking
                         payload.TargetPhase.Value != (int)UAPhase.Draw;
                 case MatchCommandWireType.DecideMulligan:
                 case MatchCommandWireType.DecideExtraDraw:
+                case MatchCommandWireType.ChooseTurnOrder:
                     return payload.BoolValue.HasValue;
+                case MatchCommandWireType.SubmitRpsChoice:
+                    return payload.Round > 0 && ValidEnum<RpsChoice>(payload.RpsChoice);
                 case MatchCommandWireType.ResolveHandLimit:
                 case MatchCommandWireType.SelectLifeCards:
                 case MatchCommandWireType.OrderLifeTriggers:
@@ -453,6 +469,16 @@ namespace FYP.UA.Networking
                 Revision = source.Revision,
                 TurnNumber = source.TurnNumber,
                 ActiveSeat = source.ActivePlayer.Value,
+                FirstSeat = source.FirstPlayer.Value,
+                OpeningDuel = source.OpeningDuel == null ? null : new OpeningDuelDto
+                {
+                    Phase = (int)source.OpeningDuel.Phase, Round = source.OpeningDuel.Round,
+                    OwnChoice = (int?)source.OpeningDuel.OwnChoice,
+                    OpponentLocked = source.OpeningDuel.OpponentLocked,
+                    RevealedZero = (int?)source.OpeningDuel.RevealedZero,
+                    RevealedOne = (int?)source.OpeningDuel.RevealedOne,
+                    WinnerSeat = source.OpeningDuel.Winner?.Value
+                },
                 Phase = (int)source.Phase,
                 AttackStep = (int)source.AttackStep,
                 Outcome = (int)source.Outcome,
@@ -695,7 +721,13 @@ namespace FYP.UA.Networking
                     item.IdentityToken, (RevealAudience)item.Audience)),
                 ToAttackEndQueue(dto.PendingAttackEnd),
                 dto.PlayableHandInstanceIds,
-                dto.ActivatableMainInstanceIds);
+                dto.ActivatableMainInstanceIds,
+                new PlayerId(dto.FirstSeat),
+                dto.OpeningDuel == null ? null : new OpeningDuelSnapshot(
+                    (OpeningDuelPhase)dto.OpeningDuel.Phase, dto.OpeningDuel.Round,
+                    (RpsChoice?)dto.OpeningDuel.OwnChoice, dto.OpeningDuel.OpponentLocked,
+                    (RpsChoice?)dto.OpeningDuel.RevealedZero, (RpsChoice?)dto.OpeningDuel.RevealedOne,
+                    dto.OpeningDuel.WinnerSeat.HasValue ? new PlayerId?(new PlayerId(dto.OpeningDuel.WinnerSeat.Value)) : null));
         }
 
         private static PlayerStateSnapshot ToPlayer(PlayerStateDto dto)
@@ -811,7 +843,7 @@ namespace FYP.UA.Networking
             int viewerSeat)
         {
             if (!Required(dto.MatchId) || dto.Revision < 0 ||
-                dto.TurnNumber < 1 || dto.ActiveSeat < 0 ||
+                dto.TurnNumber < 1 || dto.FirstSeat < 0 || dto.FirstSeat > 1 || dto.ActiveSeat < 0 ||
                 dto.ActiveSeat > 1 || !Enum.IsDefined(typeof(UAPhase),
                     dto.Phase) || !Enum.IsDefined(typeof(AttackStep),
                     dto.AttackStep) || !Enum.IsDefined(typeof(MatchOutcome),
@@ -826,6 +858,7 @@ namespace FYP.UA.Networking
 
             foreach (PlayerStateDto player in dto.Players)
                 ValidatePlayer(player, viewerSeat);
+            ValidateOpeningDuel(dto, viewerSeat);
             ValidateDecision(dto.PendingDecision);
             ValidateAttack(dto.PendingAttack);
             ValidateAttackEndQueue(dto.PendingAttackEnd, dto.Players);
@@ -858,6 +891,36 @@ namespace FYP.UA.Networking
                     !Enum.IsDefined(typeof(RevealAudience), item.Audience))
                     throw new FormatException("Invalid snapshot event.");
             }
+        }
+
+        private static void ValidateOpeningDuel(PlayerSnapshotDto snapshot, int viewerSeat)
+        {
+            OpeningDuelDto duel = snapshot.OpeningDuel;
+            if (duel == null) return;
+            bool validChoice(int? value) => !value.HasValue || ValidEnum<RpsChoice>(value);
+            if (!Enum.IsDefined(typeof(OpeningDuelPhase), duel.Phase) || duel.Round < 1 ||
+                !validChoice(duel.OwnChoice) || !validChoice(duel.RevealedZero) || !validChoice(duel.RevealedOne) ||
+                duel.RevealedZero.HasValue != duel.RevealedOne.HasValue ||
+                duel.WinnerSeat.HasValue && (duel.WinnerSeat < 0 || duel.WinnerSeat > 1))
+                throw new FormatException("Invalid opening duel.");
+            if (duel.Phase == (int)OpeningDuelPhase.Choosing)
+            {
+                if (duel.WinnerSeat.HasValue || duel.OwnChoice.HasValue && duel.OpponentLocked ||
+                    (duel.Round == 1 ? duel.RevealedZero.HasValue : !duel.RevealedZero.HasValue || duel.RevealedZero != duel.RevealedOne))
+                    throw new FormatException("Unresolved opening choices cannot be revealed.");
+            }
+            else
+            {
+                if (!duel.RevealedZero.HasValue || duel.RevealedZero == duel.RevealedOne || !duel.OpponentLocked ||
+                    duel.OwnChoice != (viewerSeat == 0 ? duel.RevealedZero : duel.RevealedOne) ||
+                    duel.WinnerSeat != ((duel.RevealedZero.Value - duel.RevealedOne.Value + 3) % 3 == 1 ? 0 : 1))
+                    throw new FormatException("Resolved opening result is inconsistent.");
+            }
+            if (duel.Phase != (int)OpeningDuelPhase.Complete &&
+                (snapshot.PendingDecision != null || snapshot.PendingEffectSession != null || snapshot.PendingAttack != null ||
+                 snapshot.Phase != (int)UAPhase.Start || snapshot.Outcome != (int)MatchOutcome.InProgress ||
+                 snapshot.Players.Any(player => player.Hand.Count != 0 || player.Life.Count != 0 || player.TurnsStarted != 0)))
+                throw new FormatException("Opening duel must precede hands and turns.");
         }
 
         private static void ValidatePlayer(PlayerStateDto player,

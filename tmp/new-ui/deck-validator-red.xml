@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="26" result="Failed(Child)" total="26" passed="12" failed="14" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.5637526">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1245" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.563753" total="26" passed="12" failed="14" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1272" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="235" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.272423" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34804" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1273" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="235" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.260626" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1274" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="235" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.250950" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1277" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="232" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.238355" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1067" name="UADeckManagerValidationTests" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.210618" total="6" passed="0" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1071" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.174646" total="3" passed="0" failed="3" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1068" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;HUN&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="747389732" result="Failed" start-time="2026-11-06 06:12:42Z" end-time="2026-11-06 06:12:43Z" duration="0.143541" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Deck is invalid: WrongWorkCode.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions (System.String workCode) [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:52
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1069" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;SAO&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1072639789" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.004253" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Deck is invalid: WrongWorkCode.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions (System.String workCode) [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:52
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1070" name="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions(&quot;CGH&quot;)" methodname="LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1540903565" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.002931" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Deck is invalid: WrongWorkCode.
+  Expected: True
+  But was:  False
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.LegalNonEvaDeckValidatesAndSavesUsingOfficialRestrictions (System.String workCode) [0x00024] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:52
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-case id="1073" name="NonEvaDeckAtOfficialLimitIsAllowed" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.NonEvaDeckAtOfficialLimitIsAllowed" methodname="NonEvaDeckAtOfficialLimitIsAllowed" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="358438612" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.003176" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Deck is invalid: WrongWorkCode.
+  Expected: True
+  But was:  False
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.NonEvaDeckAtOfficialLimitIsAllowed () [0x00034] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:76
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1072" name="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" methodname="StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="1403303635" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.003526" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationAndSaveBothRejectOfficialLimitAcrossParallelPrintings () [0x00023] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:63
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1074" name="StandaloneValidationRejectsMixedWorks" fullname="FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationRejectsMixedWorks" methodname="StandaloneValidationRejectsMixedWorks" classname="FYP.UA.EditorTests.UADeckManagerValidationTests" runstate="Runnable" seed="310866873" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001867" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected: False
+  But was:  True
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UADeckManagerValidationTests.StandaloneValidationRejectsMixedWorks () [0x00017] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UADeckManagerValidationTests.cs:84
+]]></stack-trace>
+                </failure>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="2457" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="645" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.231344" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34804" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2458" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="645" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.218650" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2459" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="645" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.201404" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2462" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="584" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.186124" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2463" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="584" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.173978" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1941" name="EvaRedDeckValidationTests" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="20" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.140712" total="20" passed="12" failed="8" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1964" name="BaseDefinitionClassifiesAStarredPrintingTrigger" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.BaseDefinitionClassifiesAStarredPrintingTrigger" methodname="BaseDefinitionClassifiesAStarredPrintingTrigger" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1088394979" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.043390" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1942" name="EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" methodname="EvaRedContainsExactlyFiftyCardsAndFourteenDefinitions" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="726933724" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.024867" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1960" name="FifthColorTriggerIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthColorTriggerIsRejected" methodname="FifthColorTriggerIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1724174725" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001551" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1943" name="FifthCopyAndFifthSpecialAreRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthCopyAndFifthSpecialAreRejected" methodname="FifthCopyAndFifthSpecialAreRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1076660688" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001517" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1961" name="FifthFinalTriggerIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FifthFinalTriggerIsRejected" methodname="FifthFinalTriggerIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1181301529" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001365" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1944" name="FortyNineCardDeckIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.FortyNineCardDeckIsRejected" methodname="FortyNineCardDeckIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="169758706" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.007977" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1959" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.013912" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1957" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;not-a-card-number&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;not-a-card-number&quot;)" methodname="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="130045974" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.010125" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1958" name="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;UA99BT/-1-001C&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard(&quot;UA99BT/-1-001C&quot;)" methodname="MissingWorkCodeIsRejectedEvenWhenCatalogContainsTheCard" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="144327709" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.000817" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1946" name="MixedWorkCodesAreRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.MixedWorkCodesAreRejected" methodname="MixedWorkCodesAreRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="598133345" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001964" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1955" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.014430" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1953" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction(0,False)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction(0,False)" methodname="NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="326345728" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.010416" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected is <FYP.UA.MatchCore.DeckValidationError[1]>, actual is <System.Collections.ObjectModel.ReadOnlyCollection`1[FYP.UA.MatchCore.DeckValidationError]> with 2 elements
+  Values differ at index [0]
+  Expected: RestrictedCardLimitExceeded
+  But was:  WrongWorkCode
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction (System.Int32 cap, System.Boolean valid) [0x00060] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:113
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1954" name="NonEvaCardStillHonorsItsOfficialBanOrRestriction(1,True)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction(1,True)" methodname="NonEvaCardStillHonorsItsOfficialBanOrRestriction" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="356848315" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001387" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: True
+  But was:  False
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaCardStillHonorsItsOfficialBanOrRestriction (System.Int32 cap, System.Boolean valid) [0x00047] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:110
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="1956" name="NonEvaParallelPrintingsShareTheOfficialLimit" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaParallelPrintingsShareTheOfficialLimit" methodname="NonEvaParallelPrintingsShareTheOfficialLimit" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1250576516" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.002133" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected is <FYP.UA.MatchCore.DeckValidationError[1]>, actual is <System.Collections.ObjectModel.ReadOnlyCollection`1[FYP.UA.MatchCore.DeckValidationError]> with 2 elements
+  Values differ at index [0]
+  Expected: RestrictedCardLimitExceeded
+  But was:  WrongWorkCode
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.NonEvaParallelPrintingsShareTheOfficialLimit () [0x0005f] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:127
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1963" name="ParallelPrintingsShareOfficialRestrictionCap" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.ParallelPrintingsShareOfficialRestrictionCap" methodname="ParallelPrintingsShareOfficialRestrictionCap" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="896300686" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.002262" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1962" name="RarityVariantsShareTheFourCopyLimit" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.RarityVariantsShareTheFourCopyLimit" methodname="RarityVariantsShareTheFourCopyLimit" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="2133236546" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001975" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1952" name="SingleNonEvaWorkPassesAllDeckRules" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.012235" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1947" name="SingleNonEvaWorkPassesAllDeckRules(&quot;HUN&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;HUN&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="756565782" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.003650" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: <empty>
+  But was:  < WrongWorkCode >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules (System.String workCode) [0x00022] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:98
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1948" name="SingleNonEvaWorkPassesAllDeckRules(&quot;SAO&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;SAO&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="24174740" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001615" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: <empty>
+  But was:  < WrongWorkCode >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules (System.String workCode) [0x00022] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:98
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1949" name="SingleNonEvaWorkPassesAllDeckRules(&quot;CGH&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;CGH&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1252052324" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.000980" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: <empty>
+  But was:  < WrongWorkCode >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules (System.String workCode) [0x00022] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:98
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1950" name="SingleNonEvaWorkPassesAllDeckRules(&quot;CGD&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;CGD&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="781119056" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001337" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: <empty>
+  But was:  < WrongWorkCode >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules (System.String workCode) [0x00022] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:98
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1951" name="SingleNonEvaWorkPassesAllDeckRules(&quot;KMY&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules(&quot;KMY&quot;)" methodname="SingleNonEvaWorkPassesAllDeckRules" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="1519619529" result="Failed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001014" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: <empty>
+  But was:  < WrongWorkCode >
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.SingleNonEvaWorkPassesAllDeckRules (System.String workCode) [0x00022] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\EvaRedDeckValidationTests.cs:98
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                </test-suite>
+                <test-case id="1945" name="UnknownCardIsRejected" fullname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests.UnknownCardIsRejected" methodname="UnknownCardIsRejected" classname="FYP.UA.MatchCore.Tests.EvaRedDeckValidationTests" runstate="Runnable" seed="55889491" result="Passed" start-time="2026-11-06 06:12:43Z" end-time="2026-11-06 06:12:43Z" duration="0.001584" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

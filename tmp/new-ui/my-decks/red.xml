@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="8" result="Failed(Child)" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.7773289">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1583" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.777329" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1321" name="Assembly-CSharp-Editor.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/Assembly-CSharp-Editor.dll" runstate="Runnable" testcasecount="275" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.565552" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40528" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1322" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="275" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.558256" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1323" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="275" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.551920" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1326" name="EditorTests" fullname="FYP.UA.EditorTests" runstate="Runnable" testcasecount="272" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.544081" total="8" passed="1" failed="7" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1115" name="UAMainMenuSceneBuilderTests" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" testcasecount="6" result="Failed" site="Child" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.423650" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1118" name="MainMenuButtonsUseInjectedNavigationAndQuitDelegates" fullname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.MainMenuButtonsUseInjectedNavigationAndQuitDelegates" methodname="MainMenuButtonsUseInjectedNavigationAndQuitDelegates" classname="FYP.UA.EditorTests.UAMainMenuSceneBuilderTests" runstate="Runnable" seed="206394981" result="Failed" start-time="2026-11-13 02:21:22Z" end-time="2026-11-13 02:21:23Z" duration="0.386261" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Expected string length 11 but was 21. Strings differ at index 3.
+  Expected: "UA My Decks"
+  But was:  "UA Deck Builder Scene"
+  --------------^
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMainMenuSceneBuilderTests.MainMenuButtonsUseInjectedNavigationAndQuitDelegates () [0x0019b] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMainMenuSceneBuilderTests.cs:86
+]]></stack-trace>
+                </failure>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1122" name="UAMyDecksTests" fullname="FYP.UA.EditorTests.UAMyDecksTests" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" testcasecount="7" result="Failed" site="Child" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.100176" total="7" passed="1" failed="6" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="ParameterizedMethod" id="1126" name="CreatingAnExistingNameCannotOverwriteIt" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.055186" total="2" passed="0" failed="2" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1124" name="CreatingAnExistingNameCannotOverwriteIt(&quot;Original&quot;)" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt(&quot;Original&quot;)" methodname="CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1367283305" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.047839" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt (System.String name) [0x00010] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:55
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1125" name="CreatingAnExistingNameCannotOverwriteIt(&quot;original&quot;)" fullname="FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt(&quot;original&quot;)" methodname="CreatingAnExistingNameCannotOverwriteIt" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="15096558" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.004991" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.CreatingAnExistingNameCannotOverwriteIt (System.String name) [0x00010] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:55
+]]></stack-trace>
+                  </failure>
+                </test-case>
+              </test-suite>
+              <test-case id="1129" name="EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" fullname="FYP.UA.EditorTests.UAMyDecksTests.EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" methodname="EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="452770353" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.003412" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.EditingDeletedSourceDoesNotSilentlyCreateAnotherDeck () [0x00000] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:86
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1130" name="ExistingSavesWithoutCoverMetadataRemainReadable" fullname="FYP.UA.EditorTests.UAMyDecksTests.ExistingSavesWithoutCoverMetadataRemainReadable" methodname="ExistingSavesWithoutCoverMetadataRemainReadable" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1751897508" result="Passed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.013891" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1128" name="FailedRenameLeavesTheOriginalAndNoDuplicate" fullname="FYP.UA.EditorTests.UAMyDecksTests.FailedRenameLeavesTheOriginalAndNoDuplicate" methodname="FailedRenameLeavesTheOriginalAndNoDuplicate" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="690808655" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.006290" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.FailedRenameLeavesTheOriginalAndNoDuplicate () [0x00026] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:77
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1127" name="RenameCollisionPreservesBothOriginalDecks" fullname="FYP.UA.EditorTests.UAMyDecksTests.RenameCollisionPreservesBothOriginalDecks" methodname="RenameCollisionPreservesBothOriginalDecks" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="1276554462" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.007852" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.RenameCollisionPreservesBothOriginalDecks () [0x00020] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:65
+]]></stack-trace>
+                </failure>
+              </test-case>
+              <test-case id="1123" name="RenameUpdatesOneDeckAndPreservesTheNewCardList" fullname="FYP.UA.EditorTests.UAMyDecksTests.RenameUpdatesOneDeckAndPreservesTheNewCardList" methodname="RenameUpdatesOneDeckAndPreservesTheNewCardList" classname="FYP.UA.EditorTests.UAMyDecksTests" runstate="Runnable" seed="209406022" result="Failed" start-time="2026-11-13 02:21:23Z" end-time="2026-11-13 02:21:23Z" duration="0.003581" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  Editing needs a collision-safe save operation with an original file identity.
+  Expected: not null
+  But was:  null
+]]></message>
+                  <stack-trace><![CDATA[at FYP.UA.EditorTests.UAMyDecksTests.SaveEdit (System.String original, System.String name, System.String card) [0x00015] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:106
+at FYP.UA.EditorTests.UAMyDecksTests.RenameUpdatesOneDeckAndPreservesTheNewCardList () [0x00010] in C:\Users\Inori\Unity\FYP\Assets\Script\Editor\Tests\UAMyDecksTests.cs:43
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

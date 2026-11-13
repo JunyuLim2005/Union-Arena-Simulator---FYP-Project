@@ -721,6 +721,59 @@ namespace FYP.UA.MatchCore.Tests
                 Is.EqualTo("eva.079.attack-end.return"));
         }
 
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void Eva079BlockingDoesNotOpenAttackEndActivation(int attachmentCount)
+        {
+            MatchState state = CreateAttackState();
+            CardState attacker = AddFront(state.Player(0),
+                Synthetic("079-block-opponent", "attacker", 1000));
+            PlayerMatchState defender = state.Player(1);
+            CardState blocker = AddRaidStackToFront(defender,
+                "079-block-base", "079-blocker", Eva079Promo);
+            for (int index = 0; index < attachmentCount; index++)
+                Attach(blocker, NewCard("079-block-hidden-" + index,
+                    Eva069, defender.Id, CardZone.Outside));
+
+            OpenBlockerSelection(state, attacker, "079-block");
+            Assert.That(Process(state, 1, "079-declare-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted, Is.True);
+
+            CardState remainingBlocker = state.Player(1).FrontLine.Single(
+                card => card.TopInstanceId == blocker.TopInstanceId);
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "079's own-attack effect must not prompt after it blocks.");
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.PendingAttack, Is.Null);
+            Assert.That(remainingBlocker.FaceDownCards, Has.Count.EqualTo(attachmentCount));
+        }
+
+        [Test]
+        public void Eva079DoesNotTriggerAfterAnotherFriendlyCharactersAttack()
+        {
+            MatchState state = CreateAttackState();
+            PlayerMatchState player = state.Player(0);
+            CardState source = AddRaidStackToFront(player,
+                "079-idle-base", "079-idle", Eva079Promo);
+            Attach(source, NewCard("079-idle-hidden", Eva069,
+                player.Id, CardZone.Outside));
+            CardState attacker = AddFront(player,
+                Synthetic("079-other-attacker", "attacker", 1000));
+            CardState blocker = AddFront(state.Player(1),
+                SyntheticOwned("079-other-blocker", "blocker", new PlayerId(1), 6000));
+
+            OpenBlockerSelection(state, attacker, "079-other");
+            Assert.That(Process(state, 1, "079-other-block",
+                new DeclareBlockCommand(blocker.TopInstanceId)).Accepted, Is.True);
+
+            Assert.That(state.PendingEffectSession, Is.Null,
+                "Only the attacking 079 may offer its own attack-end effect.");
+            Assert.That(state.PendingAttackEndQueue, Is.Null);
+            Assert.That(state.Player(0).FrontLine.Single(card =>
+                card.TopInstanceId == source.TopInstanceId).FaceDownCards, Has.Count.EqualTo(1));
+        }
+
         [TestCase(3, true)]
         [TestCase(4, false)]
         public void Eva079TriggerTargetProtectionStartsAtFourUnderCards(
@@ -949,7 +1002,7 @@ namespace FYP.UA.MatchCore.Tests
         }
 
         [Test]
-        public void Eva079IsAttackEndEligibleOnlyWithFaceDownAttachments()
+        public void Eva079AttackEndEligibilityRequiresOwnAttackAndFaceDownAttachments()
         {
             EvaRedRuleRegistry registry = EvaRedRuleRegistry.Create();
             MatchState state = CreateAttackState();
@@ -959,7 +1012,7 @@ namespace FYP.UA.MatchCore.Tests
                 "079-eligibility-base", "079-eligibility-source",
                 Eva079Promo);
             state.PendingAttack = new PendingAttackState(
-                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+                new PlayerId(0), new PlayerId(1), eva079.TopInstanceId);
             state.AttackStep = AttackStep.AttackEnd;
 
             Assert.That(registry.FindAttackEndSources(state,
@@ -972,6 +1025,11 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(registry.FindAttackEndSources(state,
                     state.PendingAttack).Select(item => item.SourceInstanceId),
                 Is.EqualTo(new[] { eva079.TopInstanceId }));
+
+            state.PendingAttack = new PendingAttackState(
+                new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            Assert.That(registry.FindAttackEndSources(state,
+                state.PendingAttack), Is.Empty);
         }
 
         [Test]

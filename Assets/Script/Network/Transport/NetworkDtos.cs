@@ -27,7 +27,9 @@ namespace FYP.UA.Networking
         OrderCards = 20,
         CancelOptionalChoice = 21,
         BeginBlockSelection = 22,
-        SelectPhase = 23
+        SelectPhase = 23,
+        SubmitRpsChoice = 24,
+        ChooseTurnOrder = 25
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -123,6 +125,11 @@ namespace FYP.UA.Networking
         [JsonProperty("targetPhase", Order = 16,
             NullValueHandling = NullValueHandling.Ignore)]
         public int? TargetPhase;
+
+        [JsonProperty("round", Order = 17, NullValueHandling = NullValueHandling.Ignore)]
+        public int? Round;
+        [JsonProperty("rpsChoice", Order = 18, NullValueHandling = NullValueHandling.Ignore)]
+        public int? RpsChoice;
     }
 
     [JsonObject(MemberSerialization.OptIn)]
@@ -204,6 +211,23 @@ namespace FYP.UA.Networking
         [JsonProperty("activatableMainInstanceIds", Order = 18,
             Required = Required.Always)]
         public List<string> ActivatableMainInstanceIds;
+
+        [JsonProperty("firstSeat", Order = 19, Required = Required.Always)]
+        public int FirstSeat;
+        [JsonProperty("openingDuel", Order = 20, NullValueHandling = NullValueHandling.Include)]
+        public OpeningDuelDto OpeningDuel;
+    }
+
+    [JsonObject(MemberSerialization.OptIn)]
+    internal sealed class OpeningDuelDto
+    {
+        [JsonProperty("phase", Required = Required.Always)] public int Phase;
+        [JsonProperty("round", Required = Required.Always)] public int Round;
+        [JsonProperty("ownChoice")] public int? OwnChoice;
+        [JsonProperty("opponentLocked", Required = Required.Always)] public bool OpponentLocked;
+        [JsonProperty("revealedZero")] public int? RevealedZero;
+        [JsonProperty("revealedOne")] public int? RevealedOne;
+        [JsonProperty("winnerSeat")] public int? WinnerSeat;
     }
 
     [JsonObject(MemberSerialization.OptIn)]

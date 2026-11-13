@@ -1,0 +1,1192 @@
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialDirector.cs" b/Assets/Script/Network/Domain/Tutorial/UATutorialDirector.cs
+index a708009f..0a83703e 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialDirector.cs"
++++ b/Assets/Script/Network/Domain/Tutorial/UATutorialDirector.cs
+@@ -38,38 +38,44 @@ namespace FYP.UA.MatchCore
+         {
+             "Required energy\nLook at the number and color at the top left. Misato Katsuragi requires 0 energy, so you can play her without any Energy Line cards. Energy is a requirement and is not spent when playing a card.",
+             "AP cost\nACTION 1 below the energy requirement means playing this card costs 1 AP. You must have enough available AP to pay this cost.",
+             "Card name\nThe name across the top is Misato Katsuragi. Cards with the same name can have different costs and effects. This example is UA44BT/EVA-1-084C.",
+             "Card effect\nThe text below the illustration describes the card's effect. This card's On Play effect draws 1 card, then puts 1 card from your Hand into your Sideline. Read the timing to know when an effect applies.",
+             "Trigger\nThe separate strip near the bottom is the Trigger. This card has a Draw Trigger that draws 1 card when activated during a Life Trigger check. It is separate from the On Play effect. You will practice activating it later."
+         };
+ 
++        private bool systemFailed;
++        private UATutorialLesson selectedLesson;
+         private PlayerSnapshot snapshot;
+         private string firstCharacterId;
+         private string triggerSourceDefinitionId = string.Empty;
+         private int rejects;
+         private string feedback = string.Empty;
+ 
+         public UATutorialDirector() : this(UATutorialStep.CardAnatomy) { }
+ 
+         internal UATutorialDirector(UATutorialStep initialStep)
+         {
+             CurrentStep = initialStep;
+         }
+ 
++        internal void SelectLesson(UATutorialLesson lesson) { selectedLesson = lesson; }
++
+         public UATutorialStep CurrentStep { get; private set; }
+         public int BoardOverviewIndex { get; private set; }
+         public int CardAnatomyIndex { get; private set; }
+         public static string CompletionPendingTitle => Lessons[7].Title;
+ 
+         public UATutorialViewState View
+         {
+             get
+             {
++                if (selectedLesson == UATutorialLesson.Raid || selectedLesson == UATutorialLesson.Challenge)
++                    return AdvancedView();
+                 int lesson = LessonNumber();
+                 UATutorialTargetKind target = TargetKind();
+                 string targetId = string.Empty;
+                 if (snapshot != null)
+                 {
+                     if (target == UATutorialTargetKind.HandCard)
+                         targetId = First069(Local(snapshot).Hand);
+                     else if (target == UATutorialTargetKind.LocalFrontCard ||
+@@ -83,22 +89,22 @@ namespace FYP.UA.MatchCore
+                                     CurrentStep == UATutorialStep.BoardOverview ||
+                                     CurrentStep == UATutorialStep.PhaseOrder;
+                 bool blocked = introduction || rejects >= 3 ||
+                     CurrentStep == UATutorialStep.OpponentFirstTurn ||
+                     CurrentStep == UATutorialStep.ObserveDrawTrigger && !HasPlayerTriggerChoice() ||
+                     CurrentStep == UATutorialStep.DrawTriggerResult ||
+                     CurrentStep == UATutorialStep.Complete ||
+                     CurrentStep == UATutorialStep.Failed || WaitingForSystem();
+-                return new UATutorialViewState(lesson, 8,
++                return new UATutorialViewState(selectedLesson == UATutorialLesson.FullBasics ? lesson : 1, selectedLesson == UATutorialLesson.FullBasics ? 8 : 1,
+                     CurrentStep == UATutorialStep.CardAnatomy ? "Read a Card" :
+                     CurrentStep == UATutorialStep.Complete ? "Tutorial Complete" :
+                     CurrentStep == UATutorialStep.Failed ? "Tutorial cannot continue." : Lessons[lesson - 1].Title,
+-                    CurrentStep == UATutorialStep.Complete ? string.Join("\n", Lessons.Select((item, index) =>
+-                        $"{index + 1}. {item.Title}: {item.Recap}")) :
++                    CurrentStep == UATutorialStep.Complete ? (selectedLesson == UATutorialLesson.FullBasics ? string.Join("\n", Lessons.Select((item, index) =>
++                        $"{index + 1}. {item.Title}: {item.Recap}")) : UATutorialLessons.Get(selectedLesson).Description) :
+                     StepBody(), StepHint(),
+                     target, targetId ?? string.Empty, blocked,
+                     introduction || CurrentStep == UATutorialStep.DrawTriggerResult,
+                     rejects >= 3, false, CurrentStep == UATutorialStep.Complete, feedback,
+                     CurrentStep == UATutorialStep.ObserveDrawTrigger || CurrentStep == UATutorialStep.DrawTriggerResult
+                         ? triggerSourceDefinitionId : string.Empty,
+                     CurrentStep == UATutorialStep.DrawTriggerResult ? UATutorialDeckOrder.Eva074 : string.Empty,
+                     CurrentStep == UATutorialStep.CardAnatomy ? CardAnatomyIndex : -1);
+@@ -134,16 +140,32 @@ namespace FYP.UA.MatchCore
+                 return false;
+             return true;
+         }
+ 
+         public UATutorialCommandDecision EvaluatePlayerCommand(
+             MatchCommand command, PlayerSnapshot currentSnapshot)
+         {
+             Remember(currentSnapshot);
++            if (selectedLesson == UATutorialLesson.Challenge || selectedLesson == UATutorialLesson.Raid)
++            {
++                if (CurrentStep == UATutorialStep.Complete || CurrentStep == UATutorialStep.Failed)
++                    return UATutorialCommandDecision.Deny("Restart this lesson to play again.");
++                if (selectedLesson == UATutorialLesson.Raid)
++                {
++                    var session = snapshot.PendingEffectSession;
++                    bool raidAction = session != null
++                        ? session.Owner == LocalPlayer && command.EffectSessionId == session.Id
++                        : command is RaidCommand raid &&
++                          Local(snapshot).Hand.Cards.Any(card => card.InstanceId == raid.HandInstanceId && card.DefinitionId == UATutorialDeckOrder.Eva080) &&
++                          Local(snapshot).EnergyLine.Cards.Any(card => card.InstanceId == raid.TargetTopInstanceId && card.DefinitionId == UATutorialDeckOrder.Eva069);
++                    if (!raidAction) return UATutorialCommandDecision.Deny("Use Raid on EVA-1-080 and select the Energy Line Rei (069), then resolve the position choice.");
++                }
++                return UATutorialCommandDecision.Allow();
++            }
+             bool allowed = false;
+             bool localTurn = snapshot.ActivePlayer == LocalPlayer;
+             switch (CurrentStep)
+             {
+                 case UATutorialStep.PlayFirstEnergy:
+                 case UATutorialStep.PlaySecondEnergy:
+                     allowed = localTurn && (snapshot.Phase == UAPhase.Move
+                         ? AdvancesTo(command, UAPhase.Main)
+@@ -187,16 +209,29 @@ namespace FYP.UA.MatchCore
+                 ? UATutorialCommandDecision.Allow()
+                 : UATutorialCommandDecision.Deny(WrongAction);
+         }
+ 
+         public void ObserveAcceptedSnapshot(PlayerSnapshot acceptedSnapshot)
+         {
+             Remember(acceptedSnapshot);
+             RetryStep();
++            if (selectedLesson == UATutorialLesson.Challenge)
++            {
++                if (snapshot.Outcome != MatchOutcome.InProgress)
++                    SetStep(snapshot.WinnerPlayer == LocalPlayer ? UATutorialStep.Complete : UATutorialStep.Failed);
++                return;
++            }
++            if (selectedLesson == UATutorialLesson.Raid)
++            {
++                if (Local(snapshot).FrontLine.Cards.Concat(Local(snapshot).EnergyLine.Cards)
++                    .Any(card => card.RaidAbilitiesEnabled && card.RaidLayers.Count > 1) && Stable(snapshot))
++                    SetStep(UATutorialStep.Complete);
++                return;
++            }
+             PlayerStateSnapshot local = Local(snapshot);
+             bool localTurn = snapshot.ActivePlayer == LocalPlayer;
+             switch (CurrentStep)
+             {
+                 case UATutorialStep.PlayFirstEnergy:
+                     if (localTurn && snapshot.Phase == UAPhase.Main &&
+                         local.AvailableActionPoints == 0 && Has(local.EnergyLine, firstCharacterId))
+                         SetStep(UATutorialStep.EndFirstTurn);
+@@ -239,21 +274,24 @@ namespace FYP.UA.MatchCore
+                         SetStep(UATutorialStep.Complete);
+                     break;
+             }
+         }
+ 
+         public void NotifyRejected()
+         {
+             rejects++;
+-            feedback = WrongAction;
++            feedback = selectedLesson == UATutorialLesson.Challenge || selectedLesson == UATutorialLesson.Raid
++                ? "That action is not legal here. Check the phase, AP, required energy and any pending selection before trying again."
++                : WrongAction;
+         }
+ 
+         public void Fail()
+         {
++            systemFailed = true;
+             SetStep(UATutorialStep.Failed);
+         }
+ 
+         public void RetryStep()
+         {
+             rejects = 0;
+             feedback = string.Empty;
+         }
+@@ -394,20 +432,57 @@ namespace FYP.UA.MatchCore
+                 triggerSourceDefinitionId = UATutorialDeckOrder.Eva084;
+             if (firstCharacterId == null)
+                 firstCharacterId = First069(local.FrontLine) ?? First069(local.EnergyLine) ??
+                     First069(local.Outside) ?? First069(local.Hand);
+         }
+ 
+         private void SetStep(UATutorialStep step)
+         {
+-            CurrentStep = step;
++            bool boundary = selectedLesson == UATutorialLesson.CardBasics && step == UATutorialStep.PhaseOrder ||
++                selectedLesson == UATutorialLesson.TurnPhases && step == UATutorialStep.PlayFirstEnergy ||
++                selectedLesson == UATutorialLesson.ApAndEnergy && step == UATutorialStep.EndFirstTurn ||
++                selectedLesson == UATutorialLesson.OpponentTurn && step == UATutorialStep.MoveToFront ||
++                selectedLesson == UATutorialLesson.Movement && step == UATutorialStep.PlaySecondEnergy ||
++                selectedLesson == UATutorialLesson.MainAndAttack && step == UATutorialStep.OpponentDirectAttack ||
++                selectedLesson == UATutorialLesson.Trigger && step == UATutorialStep.OpponentBlockAttack;
++            CurrentStep = boundary ? UATutorialStep.Complete : step;
+             RetryStep();
+         }
+ 
++        private UATutorialViewState AdvancedView()
++        {
++            bool challenge = selectedLesson == UATutorialLesson.Challenge;
++            bool complete = CurrentStep == UATutorialStep.Complete;
++            bool failed = CurrentStep == UATutorialStep.Failed;
++            bool lost = failed && !systemFailed && snapshot?.Outcome != MatchOutcome.InProgress;
++            return new UATutorialViewState(1, 1,
++                complete ? "Lesson Complete" : failed ? (lost ? "Challenge lost" : "Tutorial cannot continue.") : UATutorialLessons.Get(selectedLesson).Title,
++                complete ? (challenge ? "You won the battle through your own legal plays." : "Your Raid stack and position choice have resolved.") :
++                failed ? (lost ? "Your opponent won this battle. Retry to try another plan." : "The tutorial encountered an internal error. Return to lessons and start again.") :
++                challenge ? "Win the match. Your opponent has one Life left. Choose your own legal moves, plays, attacks and blocks." :
++                "Raid EVA-1-080 onto Rei (069) in your Energy Line. Choose whether to stay or move to the Front Line, then finish any choices.",
++                challenge ? "Enter BATTLE, attack with an Active character, choose Life, and resolve the battle. You may also build your field or end your turn." :
++                "Select EVA-1-080 in Hand, choose Raid, then select Energy Line Rei. Your four Energy Line cards provide 6 red energy.",
++                UATutorialTargetKind.None, "", complete || failed || AdvancedWaitingForSystem(), false, lost || rejects >= 3 && !systemFailed, false, complete,
++                feedback, allowFreeInteraction: true);
++        }
++
++        private bool AdvancedWaitingForSystem()
++        {
++            if (snapshot == null) return false;
++            if (snapshot.PendingEffectSession != null)
++                return snapshot.PendingEffectSession.Owner != LocalPlayer;
++            if (snapshot.PendingDecision != null)
++                return snapshot.PendingDecision.Player != LocalPlayer;
++            if (snapshot.AttackStep == AttackStep.AwaitingBlockDecision || snapshot.AttackStep == AttackStep.SelectingBlocker)
++                return snapshot.PendingAttack?.DefendingPlayer != LocalPlayer;
++            return snapshot.ActivePlayer != LocalPlayer;
++        }
++
+         private bool IsLocalBlockDecision() => snapshot?.PendingAttack?.DefendingPlayer == LocalPlayer &&
+             snapshot.AttackStep == AttackStep.AwaitingBlockDecision;
+ 
+         private static bool AdvancesTo(MatchCommand command, UAPhase phase) =>
+             command is AdvancePhaseCommand || command is SelectPhaseCommand select && select.TargetPhase == phase;
+ 
+         private static bool Stable(PlayerSnapshot state) =>
+             state.PendingEffectSession == null && state.PendingTriggerCheck == null &&
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialOpponent.cs" b/Assets/Script/Network/Domain/Tutorial/UATutorialOpponent.cs
+index 214c9f67..19837f55 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialOpponent.cs"
++++ b/Assets/Script/Network/Domain/Tutorial/UATutorialOpponent.cs
+@@ -11,21 +11,24 @@ namespace FYP.UA.MatchCore
+         public MatchCommand NextCommand(MatchState state, UATutorialStep step)
+         {
+             if (state == null)
+                 throw new ArgumentNullException(nameof(state));
+             if (step == UATutorialStep.Complete || step == UATutorialStep.Failed ||
+                 step == UATutorialStep.DrawTriggerResult)
+                 return null;
+ 
++            bool free = step == UATutorialStep.FreeChallenge || step == UATutorialStep.RaidPractice;
++            if (state.Outcome != MatchOutcome.InProgress) return null;
+             EffectSessionState session = state.PendingEffectSession;
+             if (session != null)
+             {
+                 if (session.Owner != Opponent)
+                     return null;
++                if (free) return FreeChoice(state, session);
+                 if (state.AttackStep == AttackStep.SelectingInitialLife)
+                     return SelectLocalLife(state, step, session);
+                 if (session.RuleId == "eva.074.on-play.top")
+                     return new CancelOptionalChoiceCommand(session.Id);
+                 if (session.RuleId == "system.life-card.choose")
+                     return new ChooseCardsCommand(session.Id, session.CandidateTokens.Take(1));
+                 if (session.RuleId == "system.life-card.confirm-sideline" ||
+                     session.RuleId == "system.life-trigger.confirm-activation")
+@@ -44,19 +47,46 @@ namespace FYP.UA.MatchCore
+                 throw new InvalidOperationException("Unexpected tutorial opponent decision.");
+             }
+ 
+             if (state.AttackStep == AttackStep.AwaitingBlockDecision)
+                 return state.PendingAttack.DefendingPlayer == Opponent ? new PassBlockCommand() : null;
+             if (state.AttackStep == AttackStep.SelectingBlocker || state.ActivePlayer != Opponent)
+                 return null;
+ 
++            if (free) return FreeTurn(state);
+             return step == UATutorialStep.OpponentFirstTurn ? FirstTurn(state) : SecondTurn(state, step);
+         }
+ 
++        private static MatchCommand FreeChoice(MatchState state, EffectSessionState session)
++        {
++            if (state.AttackStep == AttackStep.SelectingInitialLife)
++                return new SelectLifeCardsCommand(session.Id, session.CandidateTokens.Take(session.MinimumSelections));
++            if (session.Kind == EffectSessionKind.HandLimit)
++                return new ResolveHandLimitCommand(session.Id, session.CandidateTokens.Take(session.RequiredSelectionCount));
++            if (session.IsOptional) return new CancelOptionalChoiceCommand(session.Id);
++            if (session.ChoiceKind == EffectChoiceKind.Option)
++                return new ChooseOptionCommand(session.Id, session.CandidateTokens.First());
++            if (session.ChoiceKind == EffectChoiceKind.OrderCards)
++                return new OrderCardsCommand(session.Id, session.CandidateTokens);
++            return new ChooseCardsCommand(session.Id, session.CandidateTokens.Take(session.MinimumSelections));
++        }
++
++        private static MatchCommand FreeTurn(MatchState state)
++        {
++            if (state.Phase == UAPhase.Move) return new AdvancePhaseCommand();
++            if (state.Phase == UAPhase.Main) return new SelectPhaseCommand(UAPhase.Attack);
++            if (state.Phase == UAPhase.Attack)
++            {
++                var attacker = state.Player(1).FrontLine.FirstOrDefault(card => card.Orientation == CardOrientation.Active);
++                return attacker == null ? (MatchCommand)new SelectPhaseCommand(UAPhase.End) : new DeclareAttackCommand(attacker.TopInstanceId);
++            }
++            return new AdvancePhaseCommand();
++        }
++
+         private static MatchCommand FirstTurn(MatchState state)
+         {
+             PlayerMatchState opponent = state.Player(1);
+             if (state.Phase == UAPhase.Move)
+                 return new AdvancePhaseCommand();
+             if (state.Phase == UAPhase.Main)
+             {
+                 if (!Has(opponent.FrontLine, UATutorialDeckOrder.Eva074))
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialStep.cs" b/Assets/Script/Network/Domain/Tutorial/UATutorialStep.cs
+index 3dac755b..5879ea95 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Domain\\Tutorial\\UATutorialStep.cs"
++++ b/Assets/Script/Network/Domain/Tutorial/UATutorialStep.cs
+@@ -11,17 +11,19 @@ namespace FYP.UA.MatchCore
+         PlaySecondEnergy,
+         PlayerAttack,
+         OpponentDirectAttack,
+         ObserveDrawTrigger,
+         OpponentBlockAttack,
+         Complete,
+         Failed,
+         DrawTriggerResult,
+-        CardAnatomy
++        CardAnatomy,
++        RaidPractice,
++        FreeChallenge
+     }
+ 
+     public enum UATutorialTargetKind
+     {
+         None,
+         ContinueButton,
+         PhaseBar,
+         HandCard,
+@@ -54,18 +56,20 @@ namespace FYP.UA.MatchCore
+             bool inputBlocked,
+             bool showContinue,
+             bool showRecovery,
+             bool showPause,
+             bool showSummary,
+             string feedback = "",
+             string triggerSourceDefinitionId = "",
+             string drawnDefinitionId = "",
+-            int cardAnatomyPart = -1)
++            int cardAnatomyPart = -1,
++            bool allowFreeInteraction = false)
+         {
++            AllowFreeInteraction = allowFreeInteraction;
+             LessonNumber = lessonNumber;
+             LessonCount = lessonCount;
+             Title = title;
+             Body = body;
+             Hint = hint;
+             TargetKind = targetKind;
+             TargetInstanceId = targetInstanceId;
+             InputBlocked = inputBlocked;
+@@ -74,16 +78,17 @@ namespace FYP.UA.MatchCore
+             ShowPause = showPause;
+             ShowSummary = showSummary;
+             Feedback = feedback ?? string.Empty;
+             TriggerSourceDefinitionId = triggerSourceDefinitionId ?? string.Empty;
+             DrawnDefinitionId = drawnDefinitionId ?? string.Empty;
+             CardAnatomyPart = cardAnatomyPart;
+         }
+ 
++        public bool AllowFreeInteraction { get; }
+         public int LessonNumber { get; }
+         public int LessonCount { get; }
+         public string Title { get; }
+         public string Body { get; }
+         public string Hint { get; }
+         public UATutorialTargetKind TargetKind { get; }
+         public string TargetInstanceId { get; }
+         public bool InputBlocked { get; }
+
+NEW FILE: Assets/Script/Network/Domain/Tutorial/UATutorialLessons.cs
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+
+namespace FYP.UA.MatchCore
+{
+    public enum UATutorialLesson
+    {
+        FullBasics, CardBasics, TurnPhases, ApAndEnergy, OpponentTurn,
+        Movement, MainAndAttack, Trigger, BlockAndBP, Raid, Challenge
+    }
+
+    public sealed class UATutorialLessonInfo
+    {
+        public UATutorialLessonInfo(UATutorialLesson lesson, string title, string description, string group)
+        { Lesson = lesson; Title = title; Description = description; Group = group; }
+        public UATutorialLesson Lesson { get; }
+        public string Title { get; }
+        public string Description { get; }
+        public string Group { get; }
+    }
+
+    public static class UATutorialLessons
+    {
+        public static IReadOnlyList<UATutorialLessonInfo> All { get; } = new ReadOnlyCollection<UATutorialLessonInfo>(new[]
+        {
+            Info(UATutorialLesson.FullBasics, "Full Basics", "Play the complete eight-lesson guided course.", "Course"),
+            Info(UATutorialLesson.CardBasics, "Card Basics", "Read a card and explore the board.", "Basics"),
+            Info(UATutorialLesson.TurnPhases, "Turn Phases", "Learn the order of a turn.", "Basics"),
+            Info(UATutorialLesson.ApAndEnergy, "AP and Energy", "Play a character to your Energy Line.", "Basics"),
+            Info(UATutorialLesson.OpponentTurn, "Opponent Turn", "Observe your opponent prepare their field.", "Basics"),
+            Info(UATutorialLesson.Movement, "Movement", "Move a character to your Front Line.", "Basics"),
+            Info(UATutorialLesson.MainAndAttack, "Main and Attack", "Build energy and deal your first damage.", "Basics"),
+            Info(UATutorialLesson.Trigger, "Trigger", "Reveal Life and activate a Draw Trigger.", "Basics"),
+            Info(UATutorialLesson.BlockAndBP, "Block and BP", "Block an attack and compare BP.", "Basics"),
+            Info(UATutorialLesson.Raid, "Raid", "Raid onto Rei, choose a position, and resolve the stack.", "Advanced"),
+            Info(UATutorialLesson.Challenge, "Victory Challenge", "Choose your own plays and win a real battle.", "Advanced")
+        });
+        private static UATutorialLessonInfo Info(UATutorialLesson lesson, string title, string description, string group) =>
+            new UATutorialLessonInfo(lesson, title, description, group);
+        public static UATutorialLessonInfo Get(UATutorialLesson lesson)
+        {
+            foreach (var info in All) if (info.Lesson == lesson) return info;
+            throw new ArgumentOutOfRangeException(nameof(lesson));
+        }
+    }
+}
+
+NEW FILE: Assets/Script/Network/Domain/Tutorial/UATutorialScenario.cs
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FYP.UA.MatchCore
+{
+    public sealed class UATutorialScenario
+    {
+        private readonly MatchCommandProcessor processor = new MatchCommandProcessor();
+        private readonly UATutorialOpponent opponent = new UATutorialOpponent();
+        private int action;
+        private UATutorialScenario(MatchState state) { State = state; Director = new UATutorialDirector(); }
+        public MatchState State { get; }
+        public UATutorialDirector Director { get; private set; }
+        private PlayerSnapshot Snapshot => PlayerSnapshotBuilder.Build(State, new PlayerId(0));
+
+        public static UATutorialScenario Create(string matchId, EvaRedDeckDefinition deck,
+            UATutorialLesson lesson, int seed = 12012)
+        {
+            UATutorialLessons.Get(lesson);
+            var scenario = new UATutorialScenario(MatchSetupEngine.CreateOrdered(matchId,
+                UATutorialDeckOrder.CreatePlayerZero(deck), UATutorialDeckOrder.CreatePlayerOne(deck), seed));
+            scenario.Prepare(lesson);
+            scenario.Director.SelectLesson(lesson);
+            scenario.Director.ObserveAcceptedSnapshot(scenario.Snapshot);
+            return scenario;
+        }
+
+        private void Prepare(UATutorialLesson lesson)
+        {
+            Submit(0, new DecideMulliganCommand(false));
+            Submit(1, new DecideMulliganCommand(false));
+            Submit(0, new DecideExtraDrawCommand(false));
+            if (lesson == UATutorialLesson.Raid || lesson == UATutorialLesson.Challenge)
+            {
+                PrepareAdvanced(lesson);
+                return;
+            }
+            if (lesson <= UATutorialLesson.CardBasics) return;
+            for (int i = 0; i < 10; i++) Director.TryContinue(Snapshot);
+            if (lesson == UATutorialLesson.TurnPhases) return;
+            Director.TryContinue(Snapshot);
+            if (lesson == UATutorialLesson.ApAndEnergy) return;
+            Submit(0, new AdvancePhaseCommand());
+            Submit(0, new PlayCharacterCommand(Find(State.Player(0).Hand, UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+            Submit(0, new SelectPhaseCommand(UAPhase.End));
+            if (lesson == UATutorialLesson.OpponentTurn) return;
+            RunOpponent();
+            if (lesson == UATutorialLesson.Movement) return;
+            Submit(0, new DecideExtraDrawCommand(false));
+            Submit(0, new MoveCardsCommand(new[] { new MoveSelection(Find(State.Player(0).EnergyLine,
+                UATutorialDeckOrder.Eva069), CardZone.FrontLine) }));
+            if (lesson == UATutorialLesson.MainAndAttack) return;
+            Submit(0, new AdvancePhaseCommand());
+            Submit(0, new PlayCharacterCommand(Find(State.Player(0).Hand, UATutorialDeckOrder.Eva069), CardZone.EnergyLine));
+            Submit(0, new AdvancePhaseCommand());
+            Submit(0, new DeclareAttackCommand(Find(State.Player(0).FrontLine, UATutorialDeckOrder.Eva069)));
+            var selection = Snapshot.PendingEffectSession;
+            Submit(0, new SelectLifeCardsCommand(selection.Id, new[] { selection.Candidates[0].Token }));
+            RunOpponent();
+            Submit(0, new SelectPhaseCommand(UAPhase.End));
+            RunOpponent();
+            if (lesson == UATutorialLesson.Trigger) return;
+            Submit(0, new PassBlockCommand());
+            selection = Snapshot.PendingEffectSession;
+            Submit(0, new ChooseCardsCommand(selection.Id, new[] { selection.Candidates.Single().Token }));
+            selection = Snapshot.PendingEffectSession;
+            Submit(0, new ChooseOptionCommand(selection.Id, selection.Candidates.Single().Token));
+            Director.TryContinue(Snapshot);
+            RunOpponent();
+        }
+
+        private void PrepareAdvanced(UATutorialLesson lesson)
+        {
+            var local = State.Player(0);
+            State.Phase = UAPhase.Main;
+            State.TurnNumber = 5;
+            local.TurnsStarted = 3;
+            local.MaximumActionPoints = local.AvailableActionPoints = 3;
+            if (lesson == UATutorialLesson.Raid)
+            {
+                Place(local, UATutorialDeckOrder.Eva069, CardZone.EnergyLine);
+                Place(local, UATutorialDeckOrder.Eva075, CardZone.EnergyLine);
+                Place(local, UATutorialDeckOrder.Eva075, CardZone.EnergyLine);
+                Place(local, UATutorialDeckOrder.Eva071, CardZone.EnergyLine);
+                Place(local, UATutorialDeckOrder.Eva080, CardZone.Hand);
+                Director =ForStep(UATutorialStep.RaidPractice);
+            }
+            else
+            {
+                Place(local, UATutorialDeckOrder.Eva071, CardZone.FrontLine);
+                Place(local, UATutorialDeckOrder.Eva069, CardZone.FrontLine);
+                Place(local, UATutorialDeckOrder.Eva075, CardZone.EnergyLine);
+                Place(local, UATutorialDeckOrder.Eva075, CardZone.EnergyLine);
+                var enemy = State.Player(1);
+                while (enemy.Life.Count > 1) Transfer(enemy.Life[enemy.Life.Count - 1], enemy.Life, enemy.Deck, CardZone.Deck);
+                // A real non-trigger Life card makes this a short, readable tactical puzzle.
+                var life = enemy.Life[0];
+                var vanilla = enemy.Deck.First(card => card.Definition.CardId == UATutorialDeckOrder.Eva069);
+                Transfer(life, enemy.Life, enemy.Deck, CardZone.Deck);
+                Transfer(vanilla, enemy.Deck, enemy.Life, CardZone.Life);
+                Place(enemy, UATutorialDeckOrder.Eva074, CardZone.FrontLine);
+                enemy.TurnsStarted = 2;
+                Director =ForStep(UATutorialStep.FreeChallenge);
+            }
+        }
+        private static UATutorialDirector ForStep(UATutorialStep step) => new UATutorialDirector(step);
+
+        private static void Place(PlayerMatchState player, string definition, CardZone destination)
+        {
+            var zones = new[] { player.Hand, player.Deck, player.Life };
+            var source = zones.First(zone => zone.Any(card => card.Definition.CardId == definition));
+            var card = source.First(item => item.Definition.CardId == definition);
+            var target = destination == CardZone.Hand ? player.Hand : destination == CardZone.FrontLine ? player.FrontLine : player.EnergyLine;
+            Transfer(card, source, target, destination);
+            card.Slot = destination == CardZone.Hand ? -1 : target.Count - 1;
+        }
+        private static void Transfer(CardState card, List<CardState> source, List<CardState> target, CardZone zone)
+        { source.Remove(card); card.Zone = zone; target.Add(card); }
+        private static string Find(IEnumerable<CardState> cards, string definition) => cards.First(card => card.Definition.CardId == definition).TopInstanceId;
+        private void Submit(int seat, MatchCommand command)
+        {
+            var result = processor.Process(State, new PlayerId(seat), new MatchCommandEnvelope(State.MatchId,
+                "prepare-" + ++action, State.Revision, command));
+            if (!result.Accepted) throw new InvalidOperationException("Tutorial setup rejected " + command.CommandType + ": " + result.Reason);
+            Director.ObserveAcceptedSnapshot(Snapshot);
+        }
+        private void RunOpponent()
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                var command = opponent.NextCommand(State, Director.CurrentStep);
+                if (command == null) return;
+                Submit(1, command);
+            }
+            throw new InvalidOperationException("Tutorial setup opponent did not yield.");
+        }
+    }
+}
+
+
+NEW FILE: Assets/Script/Network/Presentation/Tutorial/UATutorialLessonMenu.cs
+using System;
+using System.Collections.Generic;
+using FYP.UA.MatchCore;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FYP.UA.Presentation
+{
+    public sealed class UATutorialLessonMenu : MonoBehaviour
+    {
+        private readonly Dictionary<UATutorialLesson, Button> entries = new Dictionary<UATutorialLesson, Button>();
+        private readonly Dictionary<UATutorialLesson, TMP_Text> badges = new Dictionary<UATutorialLesson, TMP_Text>();
+        private TMP_Text selectedTitle, description, status;
+        private UATutorialLesson selected = UATutorialLesson.FullBasics;
+        public event Action<UATutorialLesson> LessonRequested;
+        public event Action BackRequested;
+
+        public static UATutorialLessonMenu Create(Transform host)
+        {
+            if (host == null) throw new ArgumentNullException(nameof(host));
+            RectTransform root = Rect("Tutorial Lessons", host, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<Image>().color = UAModernTheme.Background;
+            var menu = root.gameObject.AddComponent<UATutorialLessonMenu>();
+            menu.Build();
+            menu.Show();
+            return menu;
+        }
+
+        public void Show()
+        {
+            gameObject.SetActive(true);
+            foreach (var badge in badges)
+                badge.Value.text = UATutorialProgressStore.IsComplete(badge.Key) ? "COMPLETE" : "";
+            SelectLesson(selected);
+        }
+
+        public void SelectLesson(UATutorialLesson lesson)
+        {
+            UATutorialLessonInfo info = UATutorialLessons.Get(lesson);
+            selected = lesson;
+            selectedTitle.text = info.Title;
+            description.text = info.Description;
+            status.text = UATutorialProgressStore.IsComplete(lesson) ? "Completed • Ready to replay" : "Ready to learn";
+            foreach (var entry in entries)
+            {
+                UAModernTheme.Button(entry.Value);
+                entry.Value.GetComponent<Image>().color = entry.Key == lesson ? UAModernTheme.Border : UAModernTheme.Raised;
+            }
+        }
+
+        private void Build()
+        {
+            Label("Title", transform, "TRAINING / LESSONS", 34, new Vector2(.035f, .88f), new Vector2(.75f, .97f));
+            MakeButton("Back", transform, "Back", new Vector2(.85f, .9f), new Vector2(.965f, .96f), () => BackRequested?.Invoke());
+            Label("Subtitle", transform, "Choose a lesson. Your completed lessons are saved on this device.", 20,
+                new Vector2(.035f, .82f), new Vector2(.96f, .89f), UAModernTheme.SecondaryText);
+            RectTransform listPanel = Rect("Lesson list", transform, new Vector2(.035f, .055f), new Vector2(.52f, .815f));
+            UAModernTheme.Surface(listPanel.gameObject.AddComponent<Image>(), UAModernTheme.Panel);
+            RectTransform viewport = Rect("Viewport", listPanel, Vector2.zero, Vector2.one, new Vector2(12, 10), new Vector2(-12, -10));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = Rect("Content", viewport, new Vector2(0, 1), Vector2.one);
+            content.pivot = new Vector2(.5f, 1);
+            var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 4;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = listPanel.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            string previousGroup = null;
+            foreach (UATutorialLessonInfo info in UATutorialLessons.All)
+            {
+                if (info.Group != previousGroup)
+                {
+                    TMP_Text group = Label("Group " + info.Group, content, info.Group.ToUpperInvariant(), 16, Vector2.zero, Vector2.one, UAModernTheme.SecondaryText);
+                    group.gameObject.AddComponent<LayoutElement>().preferredHeight = 22;
+                    previousGroup = info.Group;
+                }
+                UATutorialLesson lesson = info.Lesson;
+                Button button = MakeButton("Lesson " + lesson, content, "", Vector2.zero, Vector2.one, () => SelectLesson(lesson));
+                button.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
+                Label("Lesson title", button.transform, info.Title, 18, new Vector2(.025f, 0), new Vector2(.78f, 1));
+                TMP_Text badge = Label("Completion", button.transform, "", 13, new Vector2(.79f, 0), new Vector2(.975f, 1), UAModernTheme.Accent);
+                badge.alignment = TextAlignmentOptions.MidlineRight;
+                entries.Add(lesson, button);
+                badges.Add(lesson, badge);
+            }
+            RectTransform detail = Rect("Lesson detail", transform, new Vector2(.54f, .055f), new Vector2(.965f, .815f));
+            UAModernTheme.Surface(detail.gameObject.AddComponent<Image>(), UAModernTheme.Panel);
+            Label("Detail heading", detail, "SELECTED LESSON", 18, new Vector2(.06f, .85f), new Vector2(.94f, .94f), UAModernTheme.SecondaryText);
+            selectedTitle = Label("Selected title", detail, "", 32, new Vector2(.06f, .65f), new Vector2(.94f, .85f));
+            description = Label("Description", detail, "", 22, new Vector2(.06f, .3f), new Vector2(.94f, .64f), UAModernTheme.SecondaryText);
+            description.alignment = TextAlignmentOptions.TopLeft;
+            status = Label("Progress", detail, "", 18, new Vector2(.06f, .2f), new Vector2(.94f, .28f), UAModernTheme.Accent);
+            Button start = MakeButton("Start Lesson", detail, "Start Lesson", new Vector2(.06f, .065f), new Vector2(.94f, .175f), () => LessonRequested?.Invoke(selected));
+            UAModernTheme.Button(start, true);
+        }
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 min, Vector2 max, Vector2 offsetMin = default, Vector2 offsetMax = default)
+        {
+            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+            return rect;
+        }
+
+        private static TMP_Text Label(string name, Transform parent, string text, float size, Vector2 min, Vector2 max, Color? color = null)
+        {
+            var label = Rect(name, parent, min, max).gameObject.AddComponent<TextMeshProUGUI>();
+            label.text = text;
+            if (UAModernTheme.BodyFont != null) label.font = size >= 30 ? UAModernTheme.HeadingFont : UAModernTheme.BodyFont;
+            label.fontSize = size;
+            label.color = color ?? UAModernTheme.PrimaryText;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.raycastTarget = false;
+            label.enableWordWrapping = true;
+            return label;
+        }
+
+        private static Button MakeButton(string name, Transform parent, string caption, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction click)
+        {
+            RectTransform rect = Rect(name, parent, min, max);
+            Image image = rect.gameObject.AddComponent<Image>();
+            Button button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            if (caption.Length > 0)
+            {
+                TMP_Text label = Label("Label", rect, caption, 22, Vector2.zero, Vector2.one);
+                label.alignment = TextAlignmentOptions.Center;
+            }
+            UAModernTheme.Button(button);
+            button.onClick.AddListener(click);
+            return button;
+        }
+    }
+}
+
+NEW FILE: Assets/Script/Network/Presentation/Tutorial/UATutorialProgressStore.cs
+using FYP.UA.MatchCore;
+using UnityEngine;
+
+namespace FYP.UA.Presentation
+{
+    public static class UATutorialProgressStore
+    {
+        internal static string KeyPrefix = "FYP.UA.Tutorial.Completed.";
+        public static bool IsComplete(UATutorialLesson lesson) => PlayerPrefs.GetInt(KeyPrefix + (int)lesson, 0) == 1;
+        public static void MarkComplete(UATutorialLesson lesson)
+        {
+            PlayerPrefs.SetInt(KeyPrefix + (int)lesson, 1);
+            PlayerPrefs.Save();
+        }
+    }
+}
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialMatchHost.cs" b/Assets/Script/Network/Presentation/Tutorial/UATutorialMatchHost.cs
+index be45ae58..e181d440 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialMatchHost.cs"
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialMatchHost.cs
+@@ -25,18 +25,18 @@ public sealed class UATutorialMatchHost : IDisposable
+     private readonly string actionPrefix = "tutorial-" + Guid.NewGuid().ToString("N");
+     private long actionSequence;
+     private bool paused;
+     private bool disposed;
+     private bool submitting;
+ 
+     public UATutorialMatchHost(MatchState state, UABattlePresenter presenter,
+         UAInputCommandAdapter inputAdapter, UAEffectSessionPresenter effectPresenter,
+-        UAInMemoryMatchHost inMemoryHost)
+-        : this(state, new UATutorialDirector(), new UATutorialOpponent(),
++        UAInMemoryMatchHost inMemoryHost, UATutorialDirector lessonDirector = null)
++        : this(state, lessonDirector ?? new UATutorialDirector(), new UATutorialOpponent(),
+             new BattleView(presenter, inputAdapter, effectPresenter, inMemoryHost),
+             sink => inputAdapter.Configure(sink, 0))
+     {
+         CommandRejected += inputAdapter.NotifyCommandRejected;
+         CommandRejected += effectPresenter.NotifyCommandRejected;
+     }
+ 
+     internal UATutorialMatchHost(MatchState state, UATutorialDirector director,
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialOverlayUI.cs" b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs
+index da0f778a..701f60d8 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialOverlayUI.cs"
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialOverlayUI.cs
+@@ -23,16 +23,42 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
+     private string boundAnatomyCard;
+     private UATutorialViewState current;
+     private RectTransform target;
+     private RectTransform secondaryTarget;
+     private Func<float> clock = () => Time.unscaledTime;
+     private float lastValidAction;
+     private bool paused;
+     private bool presentationReady = true;
++    private Button lessonsButton;
++    private Action returnToLessons;
++
++    public void ConfigureLessonNavigation(Action action)
++    {
++        returnToLessons = action;
++        if (action != null && lessonsButton == null)
++        {
++            lessonsButton = Instantiate(exit, exit.transform.parent);
++            lessonsButton.name = "Lessons";
++            lessonsButton.onClick = new Button.ButtonClickedEvent();
++            lessonsButton.onClick.AddListener(() => returnToLessons?.Invoke());
++            SetCaption(lessonsButton, "Lessons");
++            var rect = (RectTransform)lessonsButton.transform;
++            rect.sizeDelta = new Vector2(216, 44);
++            rect.anchoredPosition = new Vector2(-112, -282);
++            var exitRect = (RectTransform)exit.transform;
++            exitRect.sizeDelta = new Vector2(216, 44);
++            exitRect.anchoredPosition = new Vector2(112, -282);
++            TMP_Text caption = exit.GetComponentInChildren<TMP_Text>(true);
++            caption.enableAutoSizing = true;
++            caption.fontSizeMin = 14;
++            caption.fontSizeMax = 22;
++        }
++        if (lessonsButton != null) lessonsButton.gameObject.SetActive(action != null && current != null && IsBlockingModalVisible);
++    }
+ 
+     public event Action ContinueRequested;
+     public event Action ResumeRequested;
+     public event Action RetryRequested;
+     public event Action RestartRequested;
+     public event Action ExitRequested;
+     public event Action PlayAgainRequested;
+     public bool IsPaused => paused;
+@@ -141,29 +167,31 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
+     private void Draw()
+     {
+         if (IsBlockingModalVisible || current.TargetKind == UATutorialTargetKind.EffectCardPanel ||
+             current.TargetKind == UATutorialTargetKind.EffectOptionPanel ||
+             current.TargetKind == UATutorialTargetKind.BlockConfirmationPanel)
+             transform.SetAsLastSibling();
+         progress.text = current.CardAnatomyPart >= 0 ? $"Card basics {current.CardAnatomyPart + 1} / 5" :
+             $"Tutorial {current.LessonNumber} / {current.LessonCount}";
+-        title.text = ColorLineNames(SummaryVisible ? "Tutorial Complete" : current.ShowSummary ?
+-            UATutorialDirector.CompletionPendingTitle : current.Title);
++        title.text = ColorLineNames(SummaryVisible ? current.Title : current.ShowSummary ?
++            (current.LessonCount == 8 ? UATutorialDirector.CompletionPendingTitle : current.Title) : current.Title);
+         body.text = ColorLineNames(paused ? "Tutorial paused." : !presentationReady && current.ShowSummary
+-            ? "Resolving the final battle result… The 2000 BP attacker wins, and your 1000 BP blocker is sidelined."
++            ? (current.LessonCount != 8 ? "Resolving the final action…" :
++                "Resolving the final battle result… The 2000 BP attacker wins, and your 1000 BP blocker is sidelined.")
+             : !presentationReady && (!current.InputBlocked || current.ShowContinue)
+                 ? "Resolving the current action…" : current.Body);
+         continueButton.gameObject.SetActive(!IsBlockingModalVisible && current.ShowContinue && presentationReady);
+         resume.gameObject.SetActive(paused);
+         retry.gameObject.SetActive(!paused && current.ShowRecovery && !Fatal && !current.ShowSummary);
+         restart.gameObject.SetActive(!current.ShowSummary && IsBlockingModalVisible);
+         exit.gameObject.SetActive(IsBlockingModalVisible);
+         SetCaption(exit, SummaryVisible ? "Return to Main Menu" : "Exit to Main Menu");
+         playAgain.gameObject.SetActive(SummaryVisible);
++        if (lessonsButton != null) lessonsButton.gameObject.SetActive(returnToLessons != null && IsBlockingModalVisible);
+         if (anatomyCardImage != null)
+         {
+             bool visible = current.CardAnatomyPart >= 0 && !IsBlockingModalVisible;
+             anatomyCardImage.gameObject.SetActive(visible);
+             if (visible) BindTriggerArt(anatomyCardImage, UATutorialDeckOrder.Eva084, ref boundAnatomyCard);
+         }
+         DrawTriggerCards();
+         Tick();
+@@ -193,16 +221,21 @@ public sealed class UATutorialOverlayUI : MonoBehaviour
+         var resolver = definitionArtResolverProvider as IUACardDefinitionArtResolver;
+         image.GetComponent<CardArtBinder>().Bind(image, resolver?.Resolve(definitionId));
+     }
+ 
+     private void Layout()
+     {
+         bool covered = IsBlockingModalVisible || !presentationReady ||
+             current.InputBlocked && !current.ShowContinue;
++        if (current.AllowFreeInteraction && !covered)
++        {
++            spotlight.RenderOpenBoard(coach);
++            return;
++        }
+         Color? focusColor = current.TargetKind switch
+         {
+             UATutorialTargetKind.FrontAndEnergyLines or UATutorialTargetKind.FrontLine => FrontLineTint,
+             UATutorialTargetKind.EnergyLine => EnergyLineTint,
+             _ => null
+         };
+         spotlight.Render(covered ? null : target, coach, covered ? null : secondaryTarget,
+             focusColor, current.TargetKind == UATutorialTargetKind.FrontAndEnergyLines ? EnergyLineTint : (Color?)null);
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialSpotlight.cs" b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs
+index cddbb567..c9c290c0 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\Tutorial\\UATutorialSpotlight.cs"
++++ b/Assets/Script/Network/Presentation/Tutorial/UATutorialSpotlight.cs
+@@ -109,16 +109,23 @@ public sealed class UATutorialSpotlight : MonoBehaviour
+     {
+         raycastBlocking = blocking;
+         foreach (RectTransform blocker in blockers)
+             blocker.GetComponent<Image>().raycastTarget = blocking;
+         foreach (RectTransform blocker in extraBlockers)
+             blocker.GetComponent<Image>().raycastTarget = blocking;
+     }
+ 
++    public void RenderOpenBoard(RectTransform coach)
++    {
++        Render(null, coach);
++        foreach (RectTransform blocker in blockers) blocker.gameObject.SetActive(false);
++        foreach (RectTransform blocker in extraBlockers) blocker.gameObject.SetActive(false);
++    }
++
+     private Rect TargetRect(RectTransform target, Rect bounds)
+     {
+         target.GetWorldCorners(corners);
+         Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+         Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+         foreach (Vector3 corner in corners)
+         {
+             Vector2 local = transform.InverseTransformPoint(corner);
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\UATutorialBootstrapRuntimeOwner.cs" b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+index b19c4481..3bef002d 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\UATutorialBootstrapRuntimeOwner.cs"
++++ b/Assets/Script/UATutorialBootstrapRuntimeOwner.cs
+@@ -19,16 +19,21 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+ 
+     private Func<EvaRedDeckDefinition> deckFactory;
+     private Func<CardUsageRestrictionPolicy> restrictionsFactory;
+     private Action<string> loadScene = SceneManager.LoadScene;
+     private Action<MatchState> stateSink;
+     private EvaRedDeckDefinition preparedDeck;
+     private CardUsageRestrictionPolicy preparedRestrictions;
+     private MatchState state;
++    private UATutorialDirector lessonDirector;
++    private UATutorialLesson selectedLesson = UATutorialLesson.FullBasics;
++    private UATutorialLessonMenu lessonMenu;
++    private int lastLessonNumber = 1;
++    private bool completionRecorded;
+     private UATutorialMatchHost host;
+     private UABattlePresenter presenter;
+     private UAInputCommandAdapter input;
+     private UATutorialOverlayUI overlay;
+     private UATutorialTargetResolver targetResolver;
+     private bool overlayPaused;
+     private bool subscribed;
+     private bool exiting;
+@@ -40,50 +45,76 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+         if (exiting) return;
+         if (bootstrapUI != null)
+         {
+             bootstrapUI.ShowPreparing();
+             bootstrapUI.BindBack(ExitToMainMenu);
+         }
+         DontDestroyOnLoad(gameObject);
+         Subscribe();
++        Canvas canvas = bootstrapUI != null ? bootstrapUI.GetComponentInParent<Canvas>() : null;
++        if (canvas != null)
++        {
++            lessonMenu = UATutorialLessonMenu.Create(canvas.transform);
++            lessonMenu.LessonRequested += StartLesson;
++            lessonMenu.BackRequested += ExitToMainMenu;
++            lessonMenu.Show();
++        }
++    }
++
++    public void StartLesson(UATutorialLesson lesson)
++    {
++        if (exiting) return;
++        UATutorialLessons.Get(lesson);
++        selectedLesson = lesson;
++        if (lessonMenu != null) lessonMenu.gameObject.SetActive(false);
++        UnbindOverlay();
++        host?.Dispose();
++        host = null;
+         PrepareAndLoad();
+     }
+ 
++    public void ReturnToLessons() => LeaveTutorial("UA Tutorial Bootstrap");
++
+     public void RestartTutorial()
+     {
+         if (exiting) return;
+         UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         PrepareAndLoad();
+     }
+ 
+     public void ExitToMainMenu()
++    {
++        LeaveTutorial(MainMenuSceneName);
++    }
++
++    private void LeaveTutorial(string destination)
+     {
+         if (exiting) return;
+         exiting = true;
+         Unsubscribe();
+         UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         Destroy(gameObject);
+-        loadScene(MainMenuSceneName);
++        loadScene(destination);
+     }
+ 
+     private void Update()
+     {
+         if (host == null || presenter == null || overlay == null) return;
+         if (overlayPaused != overlay.IsPaused)
+         {
+             overlayPaused = overlay.IsPaused;
+             host.SetPaused(overlayPaused);
+         }
+         RenderView(host.CurrentView);
+-        host.Tick(presenter.AllowsTutorialInteraction && !overlay.IsBlockingModalVisible);
++        host.Tick(presenter.IsTutorialPresentationReady && !overlay.IsBlockingModalVisible);
+     }
+ 
+     private void PrepareAndLoad()
+     {
+         state = null;
+         presenter = null;
+         try
+         {
+@@ -95,48 +126,35 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+                 : preparedDeck ?? EvaRedDeckLoader.Load(evaRedDeckJson, cardDatabase);
+             if (deck == null || restrictions == null)
+                 throw new InvalidOperationException("Tutorial resources are missing.");
+             DeckValidationResult validation = DeckValidator.Validate(
+                 deck.CardIds, deck.Catalog, restrictions);
+             if (!validation.IsValid)
+                 throw new InvalidOperationException("The EVA tutorial deck is invalid.");
+ 
+-            EvaRedDeckDefinition playerZero = UATutorialDeckOrder.CreatePlayerZero(deck);
+-            EvaRedDeckDefinition playerOne = UATutorialDeckOrder.CreatePlayerOne(deck);
+-            state = MatchSetupEngine.CreateOrdered(
+-                "tutorial-" + Guid.NewGuid().ToString("N"), playerZero,
+-                playerOne, TutorialSeed);
+-            Submit(new PlayerId(0), new DecideMulliganCommand(false), 1);
+-            Submit(new PlayerId(1), new DecideMulliganCommand(false), 2);
+-            Submit(new PlayerId(0), new DecideExtraDrawCommand(false), 3);
++            UATutorialScenario scenario = UATutorialScenario.Create(
++                "tutorial-" + Guid.NewGuid().ToString("N"), deck, selectedLesson, TutorialSeed);
++            state = scenario.State;
++            lessonDirector = scenario.Director;
++            lastLessonNumber = lessonDirector.View.LessonNumber;
++            completionRecorded = false;
+             preparedDeck = deck;
+             preparedRestrictions = restrictions;
+             stateSink?.Invoke(state);
+             loadScene(BattleSceneName);
+         }
+         catch (Exception error)
+         {
+             state = null;
+             Debug.LogWarning("Tutorial could not be prepared: " + error.Message);
+             bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
+         }
+     }
+ 
+-    private void Submit(PlayerId player, MatchCommand command, int sequence)
+-    {
+-        var envelope = new MatchCommandEnvelope(state.MatchId,
+-            "tutorial-setup-" + sequence, state.Revision, command);
+-        CommandResult result = new MatchCommandProcessor().Process(state,
+-            player, envelope);
+-        if (!result.Accepted)
+-            throw new InvalidOperationException(
+-                "Tutorial setup command was rejected: " + result.Reason);
+-    }
+-
+     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+     {
+         if (scene.name != BattleSceneName || state == null || exiting) return;
+         UnbindOverlay();
+         host?.Dispose();
+         host = null;
+         presenter = FindFirstObjectByType<UABattlePresenter>();
+         input = FindFirstObjectByType<UAInputCommandAdapter>();
+@@ -150,25 +168,26 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+         {
+             bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
+             return;
+         }
+         overlay = overlays[0];
+         targetResolver = resolvers[0];
+         overlay.gameObject.SetActive(true);
+         targetResolver.BindContinueButton(overlay.ContinueButtonRect);
+-        host = new UATutorialMatchHost(state, presenter, input, effects, inMemory);
++        host = new UATutorialMatchHost(state, presenter, input, effects, inMemory, lessonDirector);
+         host.ViewChanged += RenderView;
+         host.FeedbackRequested += overlay.ShowFeedback;
+         overlay.ContinueRequested += host.ContinueLesson;
+         overlay.ResumeRequested += ResumeTutorial;
+-        overlay.RetryRequested += host.RetryCurrentStep;
++        overlay.RetryRequested += RetryTutorialStep;
+         overlay.RestartRequested += RestartTutorial;
+         overlay.ExitRequested += ExitToMainMenu;
+         overlay.PlayAgainRequested += RestartTutorial;
++        overlay.ConfigureLessonNavigation(ReturnToLessons);
+         input.CardDragStarted += HandleCardDragStarted;
+         input.CardDragEnded += HandleCardDragEnded;
+         RenderView(host.CurrentView);
+     }
+ 
+     private void HandleCardDragStarted(string presentationKey)
+     {
+         overlay?.SetTargetDragActive(host != null &&
+@@ -180,18 +199,42 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+ 
+     private void RenderView(UATutorialViewState view)
+     {
+         if (view.TargetKind == UATutorialTargetKind.EffectOptionPanel)
+         {
+             UAOptionSelectionModalUI options = FindFirstObjectByType<UAOptionSelectionModalUI>();
+             options?.SetTutorialActivationRequired(true);
+         }
+-        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction || presenter.IsReadOnlyInspectionMode);
++        bool ready = view.ShowSummary ? presenter.IsTutorialPresentationReady :
++            presenter.AllowsTutorialInteraction || presenter.IsReadOnlyInspectionMode;
++        overlay.SetPresentationReady(ready);
+         overlay.Render(view, targetResolver.Resolve(view, presenter), targetResolver.ResolveSecondary(view));
++        if (selectedLesson == UATutorialLesson.FullBasics)
++        {
++            for (int completed = lastLessonNumber; completed < view.LessonNumber && completed <= 8; completed++)
++                UATutorialProgressStore.MarkComplete((UATutorialLesson)completed);
++            lastLessonNumber = view.LessonNumber;
++        }
++        if (view.ShowSummary && ready && !completionRecorded)
++        {
++            if (selectedLesson == UATutorialLesson.FullBasics)
++                UATutorialProgressStore.MarkComplete(UATutorialLesson.BlockAndBP);
++            UATutorialProgressStore.MarkComplete(selectedLesson);
++            completionRecorded = true;
++        }
++        if (host.LastSnapshot.Outcome != MatchOutcome.InProgress)
++            FindFirstObjectByType<UAMatchResultDialog>(FindObjectsInactive.Include)?.HideForLifecycle();
++    }
++
++    private void RetryTutorialStep()
++    {
++        if (host == null) return;
++        if (host.LastSnapshot.Outcome != MatchOutcome.InProgress) RestartTutorial();
++        else host.RetryCurrentStep();
+     }
+ 
+     private void ResumeTutorial()
+     {
+         overlayPaused = false;
+         host?.SetPaused(false);
+     }
+ 
+@@ -206,22 +249,23 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+         }
+         if (overlay != null)
+         {
+             if (host != null)
+             {
+                 host.ViewChanged -= RenderView;
+                 host.FeedbackRequested -= overlay.ShowFeedback;
+                 overlay.ContinueRequested -= host.ContinueLesson;
+-                overlay.RetryRequested -= host.RetryCurrentStep;
++                overlay.RetryRequested -= RetryTutorialStep;
+             }
+             overlay.ResumeRequested -= ResumeTutorial;
+             overlay.RestartRequested -= RestartTutorial;
+             overlay.ExitRequested -= ExitToMainMenu;
+             overlay.PlayAgainRequested -= RestartTutorial;
++            overlay.ConfigureLessonNavigation(null);
+         }
+         overlay = null;
+         targetResolver = null;
+         overlayPaused = false;
+     }
+ 
+     private void Subscribe()
+     {
+@@ -234,16 +278,23 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
+     {
+         if (!subscribed) return;
+         SceneManager.sceneLoaded -= HandleSceneLoaded;
+         subscribed = false;
+     }
+ 
+     private void OnDestroy()
+     {
++        if (lessonMenu != null)
++        {
++            lessonMenu.LessonRequested -= StartLesson;
++            lessonMenu.BackRequested -= ExitToMainMenu;
++            if (Application.isPlaying) Destroy(lessonMenu.gameObject);
++            else DestroyImmediate(lessonMenu.gameObject);
++        }
+         Unsubscribe();
+         UnbindOverlay();
+         host?.Dispose();
+         host = null;
+     }
+ 
+     private void ConfigureForTests(Func<EvaRedDeckDefinition> deck,
+         Func<CardUsageRestrictionPolicy> restrictions, Action<string> sceneLoader,
+
+diff --git "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\UABattlePresenter.cs" b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+index 6e48ed30..e2d1d3b9 100644
+--- "a/C:\\Users\\Inori\\Unity\\FYP\\tmp\\new-ui\\tutorial-expansion-baseline\\Assets\\Script\\Network\\Presentation\\UABattlePresenter.cs"
++++ b/Assets/Script/Network/Presentation/UABattlePresenter.cs
+@@ -151,16 +151,20 @@ public sealed class UABattlePresenter : MonoBehaviour
+         !recoveryInProgress && !animationInteractionDeferred &&
+         !IsReadOnlyInspectionMode &&
+         (latestAcceptedSnapshot == null ||
+          latestAcceptedSnapshot.Outcome == MatchOutcome.InProgress);
+ 
+     public bool AllowsTutorialInteraction => AllowsInteraction &&
+         !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
+ 
++    public bool IsTutorialPresentationReady => isActiveAndEnabled &&
++        !recoveryInProgress && !animationInteractionDeferred &&
++        !HasDeferredAnimations() && (combatAnimation == null || !combatAnimation.IsPlaying);
++
+     public bool TryGetCardRect(string presentationKey, out RectTransform rect)
+     {
+         rect = null;
+         if (string.IsNullOrWhiteSpace(presentationKey) ||
+             !visuals.TryGetValue(presentationKey, out GameObject visual) ||
+             visual == null)
+             return false;
+         rect = visual.transform as RectTransform;

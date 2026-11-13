@@ -102,6 +102,15 @@ public class UAPhaseSectionUI : MonoBehaviour, IUAPhaseSelectionLifecycle
             return;
         }
         RefreshMenu();
+        bool hasAvailablePhase = false;
+        foreach (Button button in phaseButtons.Values)
+            hasAvailablePhase |= button.interactable;
+        if (!hasAvailablePhase)
+        {
+            UABattleManager manager = FindFirstObjectByType<UABattleManager>();
+            if (manager != null && manager.IsAuthoritativePresentation)
+                manager.InputCommandAdapter.ReportUnavailableAction(FYP.UA.MatchCore.RejectReason.WrongPhase);
+        }
         RectTransform source = (RectTransform)nextPhaseButton.transform;
         RectTransform menu = (RectTransform)phaseMenu.transform;
         menu.pivot = new Vector2(1f, 0.5f);

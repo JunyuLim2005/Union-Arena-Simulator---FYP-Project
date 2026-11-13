@@ -16,7 +16,9 @@ namespace FYP.UA.MatchCore
         Complete,
         Failed,
         DrawTriggerResult,
-        CardAnatomy
+        CardAnatomy,
+        RaidPractice,
+        FreeChallenge
     }
 
     public enum UATutorialTargetKind
@@ -59,8 +61,10 @@ namespace FYP.UA.MatchCore
             string feedback = "",
             string triggerSourceDefinitionId = "",
             string drawnDefinitionId = "",
-            int cardAnatomyPart = -1)
+            int cardAnatomyPart = -1,
+            bool allowFreeInteraction = false)
         {
+            AllowFreeInteraction = allowFreeInteraction;
             LessonNumber = lessonNumber;
             LessonCount = lessonCount;
             Title = title;
@@ -79,6 +83,7 @@ namespace FYP.UA.MatchCore
             CardAnatomyPart = cardAnatomyPart;
         }
 
+        public bool AllowFreeInteraction { get; }
         public int LessonNumber { get; }
         public int LessonCount { get; }
         public string Title { get; }

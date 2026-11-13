@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.5577198">
+  <test-suite type="TestSuite" id="2265" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1140" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.557720" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2257" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1083" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.529755" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="2640" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2258" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1083" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.516294" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2259" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1083" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.503245" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2260" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1083" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.492148" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2261" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1083" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.480635" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1179" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="373" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.463202" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1242" name="OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks" methodname="OpponentTriggerThenLocalAttackEndAcceptsRealPointerClicks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1347827930" result="Passed" start-time="2026-11-07 11:27:46Z" end-time="2026-11-07 11:27:48Z" duration="1.412299" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+[UACombatAnimation] Revision 2: step AttackEnd -> AttackEnd, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step AttackEnd -> AttackEnd, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 5: step AttackEnd -> AttackEnd, cues=
+[UACombatAnimation] Revision 5: prepared cues=0.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

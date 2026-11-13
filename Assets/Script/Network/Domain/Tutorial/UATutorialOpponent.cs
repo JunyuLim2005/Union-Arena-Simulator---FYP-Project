@@ -16,11 +16,14 @@ namespace FYP.UA.MatchCore
                 step == UATutorialStep.DrawTriggerResult)
                 return null;
 
+            bool free = step == UATutorialStep.FreeChallenge || step == UATutorialStep.RaidPractice;
+            if (state.Outcome != MatchOutcome.InProgress) return null;
             EffectSessionState session = state.PendingEffectSession;
             if (session != null)
             {
                 if (session.Owner != Opponent)
                     return null;
+                if (free) return FreeChoice(state, session);
                 if (state.AttackStep == AttackStep.SelectingInitialLife)
                     return SelectLocalLife(state, step, session);
                 if (session.RuleId == "eva.074.on-play.top")
@@ -49,7 +52,34 @@ namespace FYP.UA.MatchCore
             if (state.AttackStep == AttackStep.SelectingBlocker || state.ActivePlayer != Opponent)
                 return null;
 
+            if (free) return FreeTurn(state);
             return step == UATutorialStep.OpponentFirstTurn ? FirstTurn(state) : SecondTurn(state, step);
+        }
+
+        private static MatchCommand FreeChoice(MatchState state, EffectSessionState session)
+        {
+            if (state.AttackStep == AttackStep.SelectingInitialLife)
+                return new SelectLifeCardsCommand(session.Id, session.CandidateTokens.Take(session.MinimumSelections));
+            if (session.Kind == EffectSessionKind.HandLimit)
+                return new ResolveHandLimitCommand(session.Id, session.CandidateTokens.Take(session.RequiredSelectionCount));
+            if (session.IsOptional) return new CancelOptionalChoiceCommand(session.Id);
+            if (session.ChoiceKind == EffectChoiceKind.Option)
+                return new ChooseOptionCommand(session.Id, session.CandidateTokens.First());
+            if (session.ChoiceKind == EffectChoiceKind.OrderCards)
+                return new OrderCardsCommand(session.Id, session.CandidateTokens);
+            return new ChooseCardsCommand(session.Id, session.CandidateTokens.Take(session.MinimumSelections));
+        }
+
+        private static MatchCommand FreeTurn(MatchState state)
+        {
+            if (state.Phase == UAPhase.Move) return new AdvancePhaseCommand();
+            if (state.Phase == UAPhase.Main) return new SelectPhaseCommand(UAPhase.Attack);
+            if (state.Phase == UAPhase.Attack)
+            {
+                var attacker = state.Player(1).FrontLine.FirstOrDefault(card => card.Orientation == CardOrientation.Active);
+                return attacker == null ? (MatchCommand)new SelectPhaseCommand(UAPhase.End) : new DeclareAttackCommand(attacker.TopInstanceId);
+            }
+            return new AdvancePhaseCommand();
         }
 
         private static MatchCommand FirstTurn(MatchState state)

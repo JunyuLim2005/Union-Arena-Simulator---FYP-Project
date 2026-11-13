@@ -1,0 +1,30 @@
+{
+  "run_id": "20261107T201418438Z-EditMode",
+  "started_utc": "2026-11-07T20:14:18.4742454Z",
+  "platform": "EditMode",
+  "project": "C:\\Users\\Inori\\Unity\\FYP",
+  "unity": "D:\\Unity\\6000.3.9f1\\Editor\\Unity.exe",
+  "filter": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase;FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically;FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove;FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder;FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed",
+  "graphics": false,
+  "arguments": [
+    "-batchmode",
+    "-projectPath",
+    "C:\\Users\\Inori\\Unity\\FYP",
+    "-runTests",
+    "-testPlatform",
+    "EditMode",
+    "-testResults",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\results.xml",
+    "-logFile",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201418438Z-EditMode\\Editor.log",
+    "-nographics",
+    "-testFilter",
+    "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase;FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically;FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove;FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder;FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed"
+  ],
+  "git_commit": "f9575602d8dca28e3f6d7252c44dd1cba2406c64",
+  "working_tree_dirty": true,
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "architecture": true,
+  "manifest_sha256": "BE139D59C871D12F2FC8306291563EABEB18AA0BBB1AB6B433E802BC969E1AC3",
+  "font_fingerprint_policy": "The two dynamic TMP font assets exclude generated glyph/kerning/atlas caches from authored-source hashes; full before/after cache hashes are separately retained. Source TTFs and authored font configuration remain hashed."
+}

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Failed(Child)" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.6611464">
+  <test-suite type="TestSuite" id="2269" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1144" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.661146" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2261" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1087" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.596703" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="28240" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2262" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1087" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.579189" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2263" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1087" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.559438" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2264" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1087" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.537016" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2265" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1087" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.524807" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1153" name="ReportInterfaceCasesTests" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" testcasecount="10" result="Failed" site="Child" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.502059" total="1" passed="0" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1160" name="FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" methodname="FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="361329860" result="Failed" start-time="2026-11-07 18:44:54Z" end-time="2026-11-07 18:44:58Z" duration="3.470455" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  The position label must stay inside its selectable card so a viewport mask cannot clip it.
+  Expected: greater than or equal to -140.100006f
+  But was:  -168.0f
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.ReportInterfaceCasesTests+<FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy>d__11.MoveNext () [0x001e6] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\ReportInterfaceCasesTests.cs:273
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@0b7a23ab2e1d\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:44
+]]></stack-trace>
+                  </failure>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

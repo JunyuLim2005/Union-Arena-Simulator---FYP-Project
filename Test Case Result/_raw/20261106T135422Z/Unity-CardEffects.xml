@@ -1,0 +1,585 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="88" result="Passed" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 13:56:18Z" end-time="2026-11-06 13:56:21Z" duration="2.4105003">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1269" result="Passed" start-time="2026-11-06 13:56:18Z" end-time="2026-11-06 13:56:21Z" duration="2.410500" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2487" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="650" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:21Z" duration="2.109473" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37776" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2488" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="650" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:21Z" duration="2.045408" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2489" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="650" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:21Z" duration="1.987322" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2492" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="589" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:21Z" duration="1.925924" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2493" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="589" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:21Z" duration="1.898475" total="88" passed="88" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1988" name="EvaRules069To085Tests" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:20Z" duration="0.715564" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1993" name="CharacterWithoutEva071RuleDoesNotNullifyImpact" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.CharacterWithoutEva071RuleDoesNotNullifyImpact" methodname="CharacterWithoutEva071RuleDoesNotNullifyImpact" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="114717903" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:19Z" duration="0.336626" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1991" name="Eva069CannotPayItsRestCostWhileAlreadyRested" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva069CannotPayItsRestCostWhileAlreadyRested" methodname="Eva069CannotPayItsRestCostWhileAlreadyRested" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="408575592" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:19Z" duration="0.011168" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1990" name="Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" methodname="Eva069GeneratesOneRedEnergyOnceThenRetiresAtEndOfMain" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="215370390" result="Passed" start-time="2026-11-06 13:56:19Z" end-time="2026-11-06 13:56:20Z" duration="0.021885" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1994" name="Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" methodname="Eva071AddsRedEnergyUntilNextOwnTurnWhenTwoOutsideReiCostsDiffer" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1153373953" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.012007" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1992" name="Eva071NullifiesImpactFromTheCharacterItBattles" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071NullifiesImpactFromTheCharacterItBattles" methodname="Eva071NullifiesImpactFromTheCharacterItBattles" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="355581321" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.013225" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1995" name="Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" methodname="Eva071RequiresTwoDistinctPrintedEnergyValuesInOutside" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="341212153" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.003975" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1996" name="Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" methodname="Eva074CostsZeroEnergyWhenOwnFieldIsEmpty" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="396511957" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.016155" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1997" name="Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" methodname="Eva074KeepsPrintedEnergyRequirementWhenOwnFieldIsNotEmpty" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1621437624" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.002886" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2001" name="Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" methodname="Eva074OnPlayCanInspectTopCardAndSendItOutsideWithOpaqueChoice" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="180887863" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.015695" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2002" name="Eva074OnPlayMayLeaveInspectedCardOnTop" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva074OnPlayMayLeaveInspectedCardOnTop" methodname="Eva074OnPlayMayLeaveInspectedCardOnTop" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1680022097" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.006971" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2005" name="Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" methodname="Eva075ColorTriggerOnlyOffersPrintedBp2500OrLessEnemyFrontTarget" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="32273858" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.019672" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2006" name="Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" methodname="Eva075OnPlayMaySwapWithOwnCharacterInTheOtherLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1155512554" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.013439" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2004" name="Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" methodname="Eva075OutsideActivationRejectsBeforeMutationWithoutTwoDiscards" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="203446694" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.007348" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2003" name="Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" methodname="Eva075OutsideActivationUsesOpaqueDiscardAndPlaysRestedForOneAp" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1468973607" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.013580" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2012" name="Eva080ActivationRequiresSourceInFrontLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080ActivationRequiresSourceInFrontLine" methodname="Eva080ActivationRequiresSourceInFrontLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="445749789" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.002343" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2011" name="Eva080DiscountWaitsForNextMatchingHandCharacterPerFaqQ1746" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080DiscountWaitsForNextMatchingHandCharacterPerFaqQ1746" methodname="Eva080DiscountWaitsForNextMatchingHandCharacterPerFaqQ1746" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="583787207" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.012741" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2010" name="Eva080FrontActivationRetiresSelfDrawsTwoAndMayRetireEnemyFront" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080FrontActivationRetiresSelfDrawsTwoAndMayRetireEnemyFront" methodname="Eva080FrontActivationRetiresSelfDrawsTwoAndMayRetireEnemyFront" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1892575270" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.007406" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2007" name="Eva080RaidsNamedReiActiveIntoFrontLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080RaidsNamedReiActiveIntoFrontLine" methodname="Eva080RaidsNamedReiActiveIntoFrontLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1539488061" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.006214" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2009" name="Eva080RaidTriggerOffersOpaqueHandOrEligibleRaidChoice" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080RaidTriggerOffersOpaqueHandOrEligibleRaidChoice" methodname="Eva080RaidTriggerOffersOpaqueHandOrEligibleRaidChoice" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="505511259" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.016144" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2008" name="Eva080RejectsRaidAgainstCharacterWithoutPrintedReiName" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva080RejectsRaidAgainstCharacterWithoutPrintedReiName" methodname="Eva080RejectsRaidAgainstCharacterWithoutPrintedReiName" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1181586862" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.003119" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2015" name="Eva084DrawsThenDiscardsThroughOpaqueSession" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva084DrawsThenDiscardsThroughOpaqueSession" methodname="Eva084DrawsThenDiscardsThroughOpaqueSession" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1118901639" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.005168" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2016" name="Eva084WithNoDeckAndNoRemainingHandFinishesWithoutDeadSession" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva084WithNoDeckAndNoRemainingHandFinishesWithoutDeadSession" methodname="Eva084WithNoDeckAndNoRemainingHandFinishesWithoutDeadSession" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="205125308" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.003809" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2020" name="Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" methodname="Eva085BuffChoiceExcludesSelfAndExpiresAtEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="796166743" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.010187" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2022" name="Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" methodname="Eva085MoveChoiceMovesSelectedCharacterToTheOtherOpenLine" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1695942960" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.007064" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2023" name="Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" methodname="Eva085MoveIntoFullLineUsesOpaqueRemovalChoicePerFaqQ1748" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="28959562" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.009586" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2000" name="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.022281" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1998" name="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44BT/EVA-1-074U&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44BT/EVA-1-074U&quot;)" methodname="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1913329919" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.010354" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1999" name="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44ST/EVA-1-102R&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn(&quot;UA44ST/EVA-1-102R&quot;)" methodname="EvaActiveTriggerUsesOpaqueFriendlyTargetAndExpiresEndOfTurn" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1168802190" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.004178" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2019" name="EvaDrawTriggersDrawExactlyOneCard" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaDrawTriggersDrawExactlyOneCard" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.010428" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2017" name="EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-084C&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-084C&quot;)" methodname="EvaDrawTriggersDrawExactlyOneCard" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1060325029" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.004452" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2018" name="EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-085R&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.EvaDrawTriggersDrawExactlyOneCard(&quot;UA44BT/EVA-1-085R&quot;)" methodname="EvaDrawTriggersDrawExactlyOneCard" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="830792212" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.002962" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2013" name="MultipleEva080DiscountsStackOnAndExpireWithNextMatchingUse" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.MultipleEva080DiscountsStackOnAndExpireWithNextMatchingUse" methodname="MultipleEva080DiscountsStackOnAndExpireWithNextMatchingUse" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1774296009" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.008025" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1989" name="RegistryStillMapsAllSevenExactTaskEightCardIds" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.RegistryStillMapsAllSevenExactTaskEightCardIds" methodname="RegistryStillMapsAllSevenExactTaskEightCardIds" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="41202616" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.003638" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2021" name="StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" methodname="StarredEva085UsesBaseWhenPlayedRuleWithoutChangingPrintedId" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="1877971262" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.004339" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2014" name="TimedCardRuleEffectsRequireUniqueIdsAndDefinedExpiry" fullname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests.TimedCardRuleEffectsRequireUniqueIdsAndDefinedExpiry" methodname="TimedCardRuleEffectsRequireUniqueIdsAndDefinedExpiry" classname="FYP.UA.MatchCore.Tests.EvaRules069To085Tests" runstate="Runnable" seed="978261459" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.006030" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2024" name="EvaRules093To100Tests" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" testcasecount="18" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.687539" total="18" passed="18" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2030" name="Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" methodname="Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1256205571" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.029793" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2027" name="Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" methodname="Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1585957491" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.314847" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2029" name="Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" methodname="Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1174553123" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.017355" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2031" name="Eva093GetTriggerMovesTheExactCardToHand" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093GetTriggerMovesTheExactCardToHand" methodname="Eva093GetTriggerMovesTheExactCardToHand" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="43005670" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.015914" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2026" name="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" methodname="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="487714361" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.032028" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2028" name="Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" methodname="Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="621052952" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.012706" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2039" name="Eva094AttachedCardSurvivesCloneAndLeavesWithItsHost" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094AttachedCardSurvivesCloneAndLeavesWithItsHost" methodname="Eva094AttachedCardSurvivesCloneAndLeavesWithItsHost" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="67186645" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.034046" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2034" name="Eva094MayBeUsedWithEitherPrintedFieldCondition" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094MayBeUsedWithEitherPrintedFieldCondition" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.039426" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2032" name="Eva094MayBeUsedWithEitherPrintedFieldCondition(&quot;碇 シンジ&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094MayBeUsedWithEitherPrintedFieldCondition(&quot;碇 シンジ&quot;)" methodname="Eva094MayBeUsedWithEitherPrintedFieldCondition" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1373025650" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.024746" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2033" name="Eva094MayBeUsedWithEitherPrintedFieldCondition(&quot;pilot 初号機&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094MayBeUsedWithEitherPrintedFieldCondition(&quot;pilot 初号機&quot;)" methodname="Eva094MayBeUsedWithEitherPrintedFieldCondition" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1798186664" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.006577" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2037" name="Eva094MayChooseNoReiAndEndsWithoutShinjiChoice" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094MayChooseNoReiAndEndsWithoutShinjiChoice" methodname="Eva094MayChooseNoReiAndEndsWithoutShinjiChoice" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1259276234" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.017080" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2035" name="Eva094RejectsWithoutShinjiOrUnit01AndRollsBackCosts" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094RejectsWithoutShinjiOrUnit01AndRollsBackCosts" methodname="Eva094RejectsWithoutShinjiOrUnit01AndRollsBackCosts" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="115857320" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.021586" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2036" name="Eva094RetiresBp5000ThenOptionallyAttachesOutsideReiFaceDown" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094RetiresBp5000ThenOptionallyAttachesOutsideReiFaceDown" methodname="Eva094RetiresBp5000ThenOptionallyAttachesOutsideReiFaceDown" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1970771459" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.044732" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2038" name="Eva094SpecialCanRetireAnyBpFromAFullEnemyFrontLine" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva094SpecialCanRetireAnyBpFromAFullEnemyFrontLine" methodname="Eva094SpecialCanRetireAnyBpFromAFullEnemyFrontLine" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1303435019" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.017388" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2041" name="Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" methodname="Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="809102425" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.006474" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2042" name="Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" methodname="Eva100FinalRestoresLifeOnlyWhenLifeIsZeroAtResolution" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1037135548" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.016585" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2040" name="Eva100PaysOneThenImmediatelyActivatesTwoAp" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva100PaysOneThenImmediatelyActivatesTwoAp" methodname="Eva100PaysOneThenImmediatelyActivatesTwoAp" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1226041676" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.010042" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2043" name="MultipleEva100FinalsOnlyFirstRestoresLife" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.MultipleEva100FinalsOnlyFirstRestoresLife" methodname="MultipleEva100FinalsOnlyFirstRestoresLife" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1347366373" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.012358" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2025" name="RegistryRetainsTheThreeExactTaskNineCardIds" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.RegistryRetainsTheThreeExactTaskNineCardIds" methodname="RegistryRetainsTheThreeExactTaskNineCardIds" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="12098040" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:20Z" duration="0.002850" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2044" name="EvaRulesStarterAndPromoTests" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="37" result="Passed" start-time="2026-11-06 13:56:20Z" end-time="2026-11-06 13:56:21Z" duration="0.338407" total="37" passed="37" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2058" name="Eva070PromoOutsidesAtMostOneThenOrdersAllRemainingTopCards" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva070PromoOutsidesAtMostOneThenOrdersAllRemainingTopCards" methodname="Eva070PromoOutsidesAtMostOneThenOrdersAllRemainingTopCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="91675552" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.018544" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2061" name="Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.015253" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2059" name="Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId(&quot;UAPR/EVA-1-070U&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId(&quot;UAPR/EVA-1-070U&quot;)" methodname="Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="408004130" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.003845" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2060" name="Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId(&quot;UA44BT/EVA-1-070U&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId(&quot;UA44BT/EVA-1-070U&quot;)" methodname="Eva070ReprintsOpenSameOnPlaySessionAndKeepPrintedCardId" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1907648294" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005224" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2077" name="Eva079AttackEndReturnsUpToTwoOwnerVisibleCardsAndReactivatesOnlyForTwo" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079AttackEndReturnsUpToTwoOwnerVisibleCardsAndReactivatesOnlyForTwo" methodname="Eva079AttackEndReturnsUpToTwoOwnerVisibleCardsAndReactivatesOnlyForTwo" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="577964657" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.049537" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2082" name="Eva079IsAttackEndEligibleOnlyWithFaceDownAttachments" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079IsAttackEndEligibleOnlyWithFaceDownAttachments" methodname="Eva079IsAttackEndEligibleOnlyWithFaceDownAttachments" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="78058742" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.004728" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2073" name="Eva079OneUnderCardRemovesZeroCardBpAndImpactBonuses" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079OneUnderCardRemovesZeroCardBpAndImpactBonuses" methodname="Eva079OneUnderCardRemovesZeroCardBpAndImpactBonuses" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1562223541" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.011085" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2078" name="Eva079OwnerCanReorderOnlyTheUnreturnedFaceDownCards" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079OwnerCanReorderOnlyTheUnreturnedFaceDownCards" methodname="Eva079OwnerCanReorderOnlyTheUnreturnedFaceDownCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="291120058" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.014530" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2079" name="Eva079PublicRevealContainsOnlyTheReturnedCards" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079PublicRevealContainsOnlyTheReturnedCards" methodname="Eva079PublicRevealContainsOnlyTheReturnedCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1948565013" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.008441" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2071" name="Eva079RaidAttachesAtMostOneRedReiPerRequiredEnergy" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079RaidAttachesAtMostOneRedReiPerRequiredEnergy" methodname="Eva079RaidAttachesAtMostOneRedReiPerRequiredEnergy" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1849240573" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.012652" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2080" name="Eva079RaidStackAndAttachmentsLeaveToOwnerOutsideTogether" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079RaidStackAndAttachmentsLeaveToOwnerOutsideTogether" methodname="Eva079RaidStackAndAttachmentsLeaveToOwnerOutsideTogether" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="190734816" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005634" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2076" name="Eva079TriggerTargetProtectionStartsAtFourUnderCards" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079TriggerTargetProtectionStartsAtFourUnderCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.020575" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2074" name="Eva079TriggerTargetProtectionStartsAtFourUnderCards(3,True)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079TriggerTargetProtectionStartsAtFourUnderCards(3,True)" methodname="Eva079TriggerTargetProtectionStartsAtFourUnderCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1912325997" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.012767" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2075" name="Eva079TriggerTargetProtectionStartsAtFourUnderCards(4,False)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079TriggerTargetProtectionStartsAtFourUnderCards(4,False)" methodname="Eva079TriggerTargetProtectionStartsAtFourUnderCards" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="2137550432" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.003876" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2072" name="Eva079WithNoUnderCardsGetsOwnTurnBpAndImpactThreeOnly" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva079WithNoUnderCardsGetsOwnTurnBpAndImpactThreeOnly" methodname="Eva079WithNoUnderCardsGetsOwnTurnBpAndImpactThreeOnly" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="33858180" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.010093" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2057" name="Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" methodname="Eva102CanKeepNoneAndActiveTriggerUsesPrintedBehavior" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1564472334" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005791" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2056" name="Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" methodname="Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1566580048" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.009295" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2066" name="Eva105DecliningDiscardDoesNotOfferOutsideDeployment" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105DecliningDiscardDoesNotOfferOutsideDeployment" methodname="Eva105DecliningDiscardDoesNotOfferOutsideDeployment" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="627152708" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005829" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2067" name="Eva105DeploymentInvokesThePlayedReisPrintedOnPlayAbility" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105DeploymentInvokesThePlayedReisPrintedOnPlayAbility" methodname="Eva105DeploymentInvokesThePlayedReisPrintedOnPlayAbility" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1778541173" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.010379" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2064" name="Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn" methodname="Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1517066325" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.009405" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2069" name="Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish" methodname="Eva105SidelinedByImpactWaitsForDamageAndTriggersToFinish" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="86449965" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.007432" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2068" name="Eva105SidelinedDuringAnotherEffectWaitsUntilThatEffectCompletes" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105SidelinedDuringAnotherEffectWaitsUntilThatEffectCompletes" methodname="Eva105SidelinedDuringAnotherEffectWaitsUntilThatEffectCompletes" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="80221025" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005899" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2065" name="Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested" methodname="Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="179691976" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.007543" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2055" name="FutureMixedProbeKeepsOrdinaryOnPlayedWhileGatingRaidOnlyBp" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.FutureMixedProbeKeepsOrdinaryOnPlayedWhileGatingRaidOnlyBp" methodname="FutureMixedProbeKeepsOrdinaryOnPlayedWhileGatingRaidOnlyBp" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1688399452" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.003629" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2084" name="InvalidAttackEndResidueRejectsWithoutStatePollution" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.InvalidAttackEndResidueRejectsWithoutStatePollution" methodname="InvalidAttackEndResidueRejectsWithoutStatePollution" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1673209510" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.003855" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2062" name="NormallyPlayedRaidCardsDoNotEnablePostRaidAbilities" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.NormallyPlayedRaidCardsDoNotEnablePostRaidAbilities" methodname="NormallyPlayedRaidCardsDoNotEnablePostRaidAbilities" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="30002819" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005242" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2083" name="PendingAttackEndQueueMustMatchTheEndedPendingAttack" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.PendingAttackEndQueueMustMatchTheEndedPendingAttack" methodname="PendingAttackEndQueueMustMatchTheEndedPendingAttack" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="458106518" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.009975" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2081" name="QueuedSidelinedEffectMustReferenceARealPhysicalCard" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.QueuedSidelinedEffectMustReferenceARealPhysicalCard" methodname="QueuedSidelinedEffectMustReferenceARealPhysicalCard" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="93903088" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.003050" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2063" name="RaidStateAuthorizesQueuedEva105SidelinedEffectAtEventTime" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RaidStateAuthorizesQueuedEva105SidelinedEffectAtEventTime" methodname="RaidStateAuthorizesQueuedEva105SidelinedEffectAtEventTime" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="420883426" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.005355" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2045" name="RegistryCoversEveryExactEvaRedDeckCardId" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryCoversEveryExactEvaRedDeckCardId" methodname="RegistryCoversEveryExactEvaRedDeckCardId" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="238308925" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.002602" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2053" name="RegistryPreservesActionPointNumberInCanonicalFallback" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryPreservesActionPointNumberInCanonicalFallback" methodname="RegistryPreservesActionPointNumberInCanonicalFallback" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="638562828" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.001306" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2054" name="RegistryRejectsCanonicalRuleCollisionWithBothCardIds" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsCanonicalRuleCollisionWithBothCardIds" methodname="RegistryRejectsCanonicalRuleCollisionWithBothCardIds" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1003551753" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.002679" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2052" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.014924" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2047" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError(null)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError(null)" methodname="RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="507860217" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.002107" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2048" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;&quot;)" methodname="RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="969943546" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.001837" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2049" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;   &quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;   &quot;)" methodname="RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="507410239" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.001656" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2050" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;EVA-1-070U&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;EVA-1-070U&quot;)" methodname="RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="121140182" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.000921" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2051" name="RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;UA44BT/EVA-1-070U/extra&quot;)" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryRejectsMalformedLookupWithoutLeakingFormatError(&quot;UA44BT/EVA-1-070U/extra&quot;)" methodname="RegistryRejectsMalformedLookupWithoutLeakingFormatError" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="462032790" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.000704" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2046" name="RegistryUsesExactRuleThenCanonicalReprintFallback" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.RegistryUsesExactRuleThenCanonicalReprintFallback" methodname="RegistryUsesExactRuleThenCanonicalReprintFallback" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="1016772399" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.002482" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2070" name="SidelinedEffectCompletesBeforeEva079AttackEndEffect" fullname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests.SidelinedEffectCompletesBeforeEva079AttackEndEffect" methodname="SidelinedEffectCompletesBeforeEva079AttackEndEffect" classname="FYP.UA.MatchCore.Tests.EvaRulesStarterAndPromoTests" runstate="Runnable" seed="655499005" result="Passed" start-time="2026-11-06 13:56:21Z" end-time="2026-11-06 13:56:21Z" duration="0.006596" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

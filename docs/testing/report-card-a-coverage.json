@@ -1,0 +1,295 @@
+[
+  {
+    "case_id": "UA_EFFECT_069_01",
+    "checks": [
+      "Valid Front-Line and Energy-Line activation rests the source and grants one red generated Energy",
+      "Calculated total and red supply include the bonus only while the source is in Energy Line"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_069_02",
+    "checks": [
+      "Second activation is rejected with OncePerTurnUsed",
+      "Reactivating the character does not reset frequency",
+      "Rejection preserves canonical match state"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_069_03",
+    "checks": [
+      "Rested source rejects in Main",
+      "Move, Attack and End phase activation rejects",
+      "Every rejection preserves canonical match state"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_069_04",
+    "checks": [
+      "Activated character remains on field before Main ends",
+      "Main-to-Attack progression sidelines the activated source",
+      "An unactivated copy remains on field without modifiers"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_084_01",
+    "checks": [
+      "Play draws exactly one top card before discard selection",
+      "Player may discard the drawn card or a preexisting hand card",
+      "Exactly selected card enters Sideline; remaining hand and deck order are correct",
+      "Resolution finishes after discard"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_084_02",
+    "checks": [
+      "Candidates are exactly resolving player's post-draw hand",
+      "Enemy hand, own field and own deck identities reject",
+      "Zero, two and cancelled selections reject without state changes",
+      "Pending selection blocks phase advance and persists until a valid mandatory discard"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_084_03",
+    "checks": [
+      "Draw Trigger draws exactly one card and preserves remaining deck order",
+      "Trigger card enters Sideline",
+      "No When Played discard session or field deployment occurs"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_074_01",
+    "checks": [
+      "Empty field permits the printed two-red-Energy hand character to be played without energy",
+      "Any own Front-Line character, Energy-Line character or Energy-Line Field prevents reduction",
+      "Printed requirement remains unchanged",
+      "Rejected plays preserve canonical state"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_074_02",
+    "checks": [
+      "Inspection offers exactly top card privately to controller",
+      "Keeping the card leaves full deck order unchanged",
+      "Sidelining the top card preserves remaining deck order",
+      "No card is placed into Removal Area and choice finishes"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_074_03",
+    "checks": [
+      "Friendly Front-Line and Energy-Line targets become Active",
+      "Actual BP increases by 3000",
+      "Real phase progression removes BP modifier at end of triggering turn"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_074_04",
+    "checks": [
+      "Opponent, hand, Sideline and non-character Field targets are excluded",
+      "Illegal target attempts reject atomically",
+      "No legal friendly field character completes without a dead target session"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_071_01",
+    "checks": [
+      "Impact attacker battling Rei deals no Impact life damage",
+      "Rei is sidelined from battle while defending Life remains unchanged",
+      "Same attacker in a later battle against ordinary character reveals Impact damage Life, proving suppression did not persist"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_071_02",
+    "checks": [
+      "Two red Rei Sideline cards with distinct printed energy permit activation",
+      "Calculated red and total Energy increase by one",
+      "Bonus persists through own turn end and opponent turn",
+      "Actual own next-turn start removes bonus",
+      "New own Main permits activation again"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_071_03",
+    "checks": [
+      "Zero or one qualifying Sideline card rejects",
+      "Same Required Energy, wrong colour, wrong name and wrong-zone second cards reject",
+      "All failures preserve canonical state and generated Energy"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_071_04",
+    "checks": [
+      "Valid own Main activation succeeds",
+      "Same-turn second activation rejects as OncePerTurnUsed",
+      "Move, Attack and nonactive player's activation attempts reject atomically",
+      "Frequency reset after next own start is checked by case 071_02"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_075_01",
+    "checks": [
+      "Activation with sufficient Required Energy deploys from Sideline to either legal line",
+      "Exactly two selected hand cards enter Sideline",
+      "Exactly one AP is paid even though printed normal-play AP is two",
+      "Character enters Rested and is removed from Sideline",
+      "Required Energy supply is not spent"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_075_02",
+    "checks": [
+      "Insufficient AP, Energy or hand cards reject before mutation",
+      "Front Line, Energy Line, hand and Removal Area sources reject",
+      "One-discard and duplicate-discard choices reject with no AP payment or card movement",
+      "Canonical match state stays unchanged on every rejection"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_075_03",
+    "checks": [
+      "Sideline deployment opens the subsequent optional swap",
+      "Choosing another-line friendly character exchanges their lines",
+      "Zero-target decline leaves original lines unchanged",
+      "Rested deployment orientation is preserved after either branch"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_075_04",
+    "checks": [
+      "Opponent on the otherwise eligible opposite Energy Line is excluded independently of line eligibility",
+      "Separate own same-line, Sideline and non-character Field targets are excluded",
+      "Forged target attempts reject atomically",
+      "Legal other-line character can then resolve the same pending swap"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_075_05",
+    "checks": [
+      "Color Trigger sidelines selected opposing Front-Line character at and below 2500 BP",
+      "Above-limit, Energy-Line, hand and friendly Front-Line targets are excluded",
+      "All ineligible target commands reject unchanged",
+      "Unselected enemy Front-Line and Energy-Line cards remain"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_085_01",
+    "checks": [
+      "Another friendly Front-Line or Energy-Line character gains actual 1000 BP",
+      "Source receives no bonus and target does not move",
+      "Real turn-end progression expires the modifier and restores actual BP"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_085_02",
+    "checks": [
+      "Selected friendly character moves from either line to the other",
+      "Rested orientation is preserved and movement grants no BP bonus",
+      "Full destination waits for mandatory removal choice",
+      "Empty or moving-card replacement choice rejects unchanged",
+      "Valid destination replacement goes to Removal Area and line remains at capacity four",
+      "Opponent, hand and non-character Field movement targets reject"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_085_03",
+    "checks": [
+      "Invalid branch rejects unchanged",
+      "Only chosen buff or move branch opens and resolves",
+      "Both branches permit zero-target selection",
+      "Buff branch excludes and rejects source",
+      "Enemy targets reject",
+      "Actual BP and final zones prove unchosen branch did not run"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_085_04",
+    "checks": [
+      "Draw Trigger draws exactly one card without opening When Played options",
+      "Remaining deck order and trigger Sideline placement are correct",
+      "No field deployment or pending effect session remains"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_080_01",
+    "checks": [
+      "Legal named Rei base on Energy Line raids and moves Active to Front Line",
+      "Already-Front Rei base raids and remains Active in Front Line",
+      "Raid stack contains base plus top and enables Raid abilities",
+      "One AP is paid and source leaves hand",
+      "Wrong base, insufficient AP, insufficient Energy and invalid replacement target reject unchanged",
+      "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_080_02",
+    "checks": [
+      "Activation sidelines raided source as cost before enemy target choice",
+      "Zero or one enemy Front-Line target may be selected",
+      "Two-target selection rejects unchanged",
+      "Only chosen enemy is sidelined and others remain",
+      "Next-use discount is established with EndOfTurn expiry"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_080_03",
+    "checks": [
+      "Energy-Line, Move-phase and Attack-phase activation reject unchanged",
+      "Enemy Front-Line candidate set excludes own Front-Line, enemy Energy-Line and enemy Sideline cards",
+      "Ineligible target selection rejects atomically before legal resolution"
+    ],
+    "limitations": []
+  },
+  {
+    "case_id": "UA_EFFECT_080_04",
+    "checks": [
+      "Ordinary nonmatching hand character pays normal AP and does not consume discount",
+      "Next Shinji or Unit-One-named hand character plays with one less total Required Energy and one less AP",
+      "Printed total four with red colour metadata one can use supply total three containing one red and two blue after the discount",
+      "All-blue supply control fails the retained red colour condition without consuming the discount",
+      "Use consumes discount and another matching character cannot reuse it",
+      "Real turn-end progression expires unused discount",
+      "Separate post-expiry total-Energy and AP boundaries reject for the expected resource reason while the other printed resources are sufficient"
+    ],
+    "limitations": [],
+    "assumptions": [
+      "The supported fourteen-card oracle uses X赤1 Required Energy. Reduction changes the authoritative printed total and retains colour metadata; these tests do not independently audit multicolour or synthetic red2 reduction rulings. Local Q1746 establishes discount consumption timing, not synthetic colour-count reduction semantics."
+    ]
+  },
+  {
+    "case_id": "UA_EFFECT_080_05",
+    "checks": [
+      "External sidelining and activation-cost sidelining each draw exactly two top cards and preserve third card",
+      "Separate Raid Trigger can add to hand or Raid Active staying in Energy Line or moving to Front Line",
+      "Raid Trigger spends no normal AP",
+      "Insufficient Energy and wrong base do not offer Raid and forged Raid rejects unchanged",
+      "Each trigger branch clears revealed Life and pending session"
+    ],
+    "limitations": []
+  }
+]

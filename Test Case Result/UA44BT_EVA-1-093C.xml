@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<test-run id="derived-093" name="UA44BT/EVA-1-093C" result="Passed" total="15" testcasecount="15" passed="15" failed="0" skipped="0" inconclusive="0" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.14713">
+  <properties>
+    <property name="CardId" value="UA44BT/EVA-1-093C" />
+    <property name="RunId" value="20261106T142626Z" />
+    <property name="DerivedFrom" value="C:\Users\Inori\Unity\FYP\Test Case Result\_raw\20261106T142626Z\Unity-CardEffects.xml" />
+    <property name="Scope" value="Filtered evidence from one Unity batch; shared cases may appear in several card files." />
+  </properties>
+  <test-suite type="TestSuite" name="UA44BT/EVA-1-093C" result="Passed">
+    <test-case id="2030" name="Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" methodname="Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1522187719" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:16Z" duration="0.009497" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2027" name="Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" methodname="Eva093AllowsChoosingNoneAndRequiresCompleteOrdering" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="801095485" result="Passed" start-time="2026-11-06 14:27:16Z" end-time="2026-11-06 14:27:17Z" duration="0.054482" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2029" name="Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" methodname="Eva093CancellingOptionalAddContinuesToMandatoryBottomOrder" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1769650932" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.007996" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2031" name="Eva093GetTriggerMovesTheExactCardToHand" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093GetTriggerMovesTheExactCardToHand" methodname="Eva093GetTriggerMovesTheExactCardToHand" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1394992770" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.006555" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2026" name="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" methodname="Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1270411626" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.016664" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2028" name="Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" fullname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests.Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" methodname="Eva093ZeroEligibleCandidatesStillOrdersAllLookedCards" classname="FYP.UA.MatchCore.Tests.EvaRules093To100Tests" runstate="Runnable" seed="1782484560" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.002547" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2315" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(0,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(0,False)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="933600008" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.005336" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2316" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(1,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(1,False)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="883931023" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.006463" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2317" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(1,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(1,True)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="400356935" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.005411" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2318" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(2,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(2,False)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="115887403" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.003902" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2319" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(2,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(2,True)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="117804676" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.007833" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2320" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(3,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(3,False)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="2113799678" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004983" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2321" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(3,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(3,True)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="1992671642" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004690" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2322" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(4,False)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(4,False)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="415968416" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.004615" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+    <test-case id="2323" name="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(4,True)" fullname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount(4,True)" methodname="Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount" classname="FYP.UA.MatchCore.Tests.ReportCardEffectCoverageTests" runstate="Runnable" seed="861048443" result="Passed" start-time="2026-11-06 14:27:17Z" end-time="2026-11-06 14:27:17Z" duration="0.006156" asserts="0">
+      <properties>
+        <property name="retryIteration" value="0" />
+        <property name="repeatIteration" value="0" />
+      </properties>
+    </test-case>
+  </test-suite>
+</test-run>

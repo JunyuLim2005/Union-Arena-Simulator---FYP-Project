@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="17" result="Passed" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.4109116">
+  <test-suite type="TestSuite" id="2255" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1131" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.410912" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2247" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.386816" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="14648" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2248" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.378794" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2249" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.354660" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2250" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.338355" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2251" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1074" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.323448" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1179" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="373" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.294208" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1462" name="EveryOptionSessionUsesOptionModalWithoutLegacyCandidates" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EveryOptionSessionUsesOptionModalWithoutLegacyCandidates" methodname="EveryOptionSessionUsesOptionModalWithoutLegacyCandidates" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1727498859" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.054837" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1461" name="NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.012983" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1459" name="NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce(&quot;stay&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce(&quot;stay&quot;)" methodname="NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="836213680" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.005951" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1460" name="NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce(&quot;move&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce(&quot;move&quot;)" methodname="NormalRaidPositionPanelOffersBothLinesAndSubmitsOnce" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1062534482" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000710" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1452" name="RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.035185" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1450" name="RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(False)" methodname="RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1656421129" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.030485" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1451" name="RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(True)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks(True)" methodname="RaidWizardChangedSessionOrCandidatesRestartsAndRejectsOldCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="885452605" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.001080" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1455" name="RaidWizardClearOrResetInvalidatesCallbacks" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardClearOrResetInvalidatesCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.004431" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1453" name="RaidWizardClearOrResetInvalidatesCallbacks(False)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardClearOrResetInvalidatesCallbacks(False)" methodname="RaidWizardClearOrResetInvalidatesCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="749754589" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.001557" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1454" name="RaidWizardClearOrResetInvalidatesCallbacks(True)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardClearOrResetInvalidatesCallbacks(True)" methodname="RaidWizardClearOrResetInvalidatesCallbacks" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1678937659" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000595" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1569" name="RaidWizardIgnoresMalformedAndAmbiguousServerCandidates" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardIgnoresMalformedAndAmbiguousServerCandidates" methodname="RaidWizardIgnoresMalformedAndAmbiguousServerCandidates" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="143378263" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.001790" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1449" name="RaidWizardKeepsMoveCandidatesGroupedBySelectedBody" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardKeepsMoveCandidatesGroupedBySelectedBody" methodname="RaidWizardKeepsMoveCandidatesGroupedBySelectedBody" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2009407452" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.005290" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1502" name="RaidWizardNeverExposesOrderAnimationVisuals" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardNeverExposesOrderAnimationVisuals" methodname="RaidWizardNeverExposesOrderAnimationVisuals" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1526450374" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.001274" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1578" name="RaidWizardOmitsBodiesMissingFromPublicSnapshot" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardOmitsBodiesMissingFromPublicSnapshot" methodname="RaidWizardOmitsBodiesMissingFromPublicSnapshot" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1979459617" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.001001" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1571" name="RaidWizardRejectsMoveCandidateForFrontLineBody" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardRejectsMoveCandidateForFrontLineBody" methodname="RaidWizardRejectsMoveCandidateForFrontLineBody" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1387491080" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000875" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1570" name="RaidWizardRequiresStayMovePairForEnergyBody" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardRequiresStayMovePairForEnergyBody" methodname="RaidWizardRequiresStayMovePairForEnergyBody" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1010572507" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000668" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1444" name="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.010319" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1440" name="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(False,False,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(False,False,0)" methodname="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1017899750" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.004516" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1441" name="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,False,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,False,0)" methodname="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1271035734" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000901" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1442" name="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,True,3)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,True,3)" methodname="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="85970619" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.000613" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1443" name="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,True,4)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps(True,True,4)" methodname="RaidWizardSubmitsOnlyTheServerCandidateChosenByItsSteps" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1806506058" result="Passed" start-time="2026-11-07 03:51:50Z" end-time="2026-11-07 03:51:50Z" duration="0.002009" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

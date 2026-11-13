@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.7881246">
+  <test-suite type="TestSuite" id="2269" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1144" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.788125" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2261" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.748374" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34992" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2262" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.729096" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2263" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.711276" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2264" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.695482" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2265" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1087" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.678830" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1075" name="NetworkDtoRoundTripTests" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" testcasecount="62" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:43Z" duration="0.305752" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1131" name="SelectionFieldLineLabelsRoundTrip" fullname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests.SelectionFieldLineLabelsRoundTrip" methodname="SelectionFieldLineLabelsRoundTrip" classname="FYP.UA.Networking.Tests.NetworkDtoRoundTripTests" runstate="Runnable" seed="1668328724" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:43Z" duration="0.175310" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1153" name="ReportInterfaceCasesTests" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.149008" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1160" name="FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" fullname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests.FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" methodname="FieldSelectionLineLabelsStayVisibleAndSelectTheCorrectCopy" classname="FYP.UA.Networking.Tests.ReportInterfaceCasesTests" runstate="Runnable" seed="108576561" result="Passed" start-time="2026-11-07 18:46:43Z" end-time="2026-11-07 18:46:45Z" duration="2.142060" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UAEffectRuleDatabase] Loaded rules for 7 cards.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+Failed to load card art 'images/UA44BT_EVA-1-003U': The active catalog has no sprite address 'images/UA44BT_EVA-1-003U'.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1183" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="373" result="Passed" start-time="2026-11-07 18:46:45Z" end-time="2026-11-07 18:46:45Z" duration="0.142160" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1481" name="AuthoritativeCardOptionsShowExactFieldLineLabels" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.AuthoritativeCardOptionsShowExactFieldLineLabels" methodname="AuthoritativeCardOptionsShowExactFieldLineLabels" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="395577537" result="Passed" start-time="2026-11-07 18:46:45Z" end-time="2026-11-07 18:46:45Z" duration="0.024568" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

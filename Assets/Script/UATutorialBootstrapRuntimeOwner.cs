@@ -24,6 +24,11 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
     private EvaRedDeckDefinition preparedDeck;
     private CardUsageRestrictionPolicy preparedRestrictions;
     private MatchState state;
+    private UATutorialDirector lessonDirector;
+    private UATutorialLesson selectedLesson = UATutorialLesson.FullBasics;
+    private UATutorialLessonMenu lessonMenu;
+    private int lastLessonNumber = 1;
+    private bool completionRecorded;
     private UATutorialMatchHost host;
     private UABattlePresenter presenter;
     private UAInputCommandAdapter input;
@@ -45,8 +50,29 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         }
         DontDestroyOnLoad(gameObject);
         Subscribe();
+        Canvas canvas = bootstrapUI != null ? bootstrapUI.GetComponentInParent<Canvas>() : null;
+        if (canvas != null)
+        {
+            lessonMenu = UATutorialLessonMenu.Create(canvas.transform);
+            lessonMenu.LessonRequested += StartLesson;
+            lessonMenu.BackRequested += ExitToMainMenu;
+            lessonMenu.Show();
+        }
+    }
+
+    public void StartLesson(UATutorialLesson lesson)
+    {
+        if (exiting) return;
+        UATutorialLessons.Get(lesson);
+        selectedLesson = lesson;
+        if (lessonMenu != null) lessonMenu.gameObject.SetActive(false);
+        UnbindOverlay();
+        host?.Dispose();
+        host = null;
         PrepareAndLoad();
     }
+
+    public void ReturnToLessons() => LeaveTutorial("UA Tutorial Bootstrap");
 
     public void RestartTutorial()
     {
@@ -59,6 +85,11 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
 
     public void ExitToMainMenu()
     {
+        LeaveTutorial(MainMenuSceneName);
+    }
+
+    private void LeaveTutorial(string destination)
+    {
         if (exiting) return;
         exiting = true;
         Unsubscribe();
@@ -66,7 +97,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         host?.Dispose();
         host = null;
         Destroy(gameObject);
-        loadScene(MainMenuSceneName);
+        loadScene(destination);
     }
 
     private void Update()
@@ -78,7 +109,7 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             host.SetPaused(overlayPaused);
         }
         RenderView(host.CurrentView);
-        host.Tick(presenter.AllowsTutorialInteraction && !overlay.IsBlockingModalVisible);
+        host.Tick(presenter.IsTutorialPresentationReady && !overlay.IsBlockingModalVisible);
     }
 
     private void PrepareAndLoad()
@@ -100,14 +131,12 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             if (!validation.IsValid)
                 throw new InvalidOperationException("The EVA tutorial deck is invalid.");
 
-            EvaRedDeckDefinition playerZero = UATutorialDeckOrder.CreatePlayerZero(deck);
-            EvaRedDeckDefinition playerOne = UATutorialDeckOrder.CreatePlayerOne(deck);
-            state = MatchSetupEngine.CreateOrdered(
-                "tutorial-" + Guid.NewGuid().ToString("N"), playerZero,
-                playerOne, TutorialSeed);
-            Submit(new PlayerId(0), new DecideMulliganCommand(false), 1);
-            Submit(new PlayerId(1), new DecideMulliganCommand(false), 2);
-            Submit(new PlayerId(0), new DecideExtraDrawCommand(false), 3);
+            UATutorialScenario scenario = UATutorialScenario.Create(
+                "tutorial-" + Guid.NewGuid().ToString("N"), deck, selectedLesson, TutorialSeed);
+            state = scenario.State;
+            lessonDirector = scenario.Director;
+            lastLessonNumber = lessonDirector.View.LessonNumber;
+            completionRecorded = false;
             preparedDeck = deck;
             preparedRestrictions = restrictions;
             stateSink?.Invoke(state);
@@ -119,17 +148,6 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             Debug.LogWarning("Tutorial could not be prepared: " + error.Message);
             bootstrapUI?.ShowFailure(UATutorialBootstrapUI.FailureMessage);
         }
-    }
-
-    private void Submit(PlayerId player, MatchCommand command, int sequence)
-    {
-        var envelope = new MatchCommandEnvelope(state.MatchId,
-            "tutorial-setup-" + sequence, state.Revision, command);
-        CommandResult result = new MatchCommandProcessor().Process(state,
-            player, envelope);
-        if (!result.Accepted)
-            throw new InvalidOperationException(
-                "Tutorial setup command was rejected: " + result.Reason);
     }
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -155,15 +173,16 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
         targetResolver = resolvers[0];
         overlay.gameObject.SetActive(true);
         targetResolver.BindContinueButton(overlay.ContinueButtonRect);
-        host = new UATutorialMatchHost(state, presenter, input, effects, inMemory);
+        host = new UATutorialMatchHost(state, presenter, input, effects, inMemory, lessonDirector);
         host.ViewChanged += RenderView;
         host.FeedbackRequested += overlay.ShowFeedback;
         overlay.ContinueRequested += host.ContinueLesson;
         overlay.ResumeRequested += ResumeTutorial;
-        overlay.RetryRequested += host.RetryCurrentStep;
+        overlay.RetryRequested += RetryTutorialStep;
         overlay.RestartRequested += RestartTutorial;
         overlay.ExitRequested += ExitToMainMenu;
         overlay.PlayAgainRequested += RestartTutorial;
+        overlay.ConfigureLessonNavigation(ReturnToLessons);
         input.CardDragStarted += HandleCardDragStarted;
         input.CardDragEnded += HandleCardDragEnded;
         RenderView(host.CurrentView);
@@ -185,8 +204,33 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
             UAOptionSelectionModalUI options = FindFirstObjectByType<UAOptionSelectionModalUI>();
             options?.SetTutorialActivationRequired(true);
         }
-        overlay.SetPresentationReady(presenter.AllowsTutorialInteraction || presenter.IsReadOnlyInspectionMode);
+        bool ready = view.ShowSummary ? presenter.IsTutorialPresentationReady :
+            presenter.AllowsTutorialInteraction || presenter.IsReadOnlyInspectionMode;
+        overlay.SetPresentationReady(ready);
         overlay.Render(view, targetResolver.Resolve(view, presenter), targetResolver.ResolveSecondary(view));
+        if (selectedLesson == UATutorialLesson.FullBasics &&
+            lessonDirector != null && lessonDirector.CurrentStep != UATutorialStep.Failed)
+        {
+            for (int completed = lastLessonNumber; completed < view.LessonNumber && completed <= 8; completed++)
+                UATutorialProgressStore.MarkComplete((UATutorialLesson)completed);
+            lastLessonNumber = view.LessonNumber;
+        }
+        if (view.ShowSummary && ready && !completionRecorded)
+        {
+            if (selectedLesson == UATutorialLesson.FullBasics)
+                UATutorialProgressStore.MarkComplete(UATutorialLesson.BlockAndBP);
+            UATutorialProgressStore.MarkComplete(selectedLesson);
+            completionRecorded = true;
+        }
+        if (host.LastSnapshot.Outcome != MatchOutcome.InProgress)
+            FindFirstObjectByType<UAMatchResultDialog>(FindObjectsInactive.Include)?.HideForLifecycle();
+    }
+
+    private void RetryTutorialStep()
+    {
+        if (host == null) return;
+        if (host.LastSnapshot.Outcome != MatchOutcome.InProgress) RestartTutorial();
+        else host.RetryCurrentStep();
     }
 
     private void ResumeTutorial()
@@ -211,12 +255,13 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
                 host.ViewChanged -= RenderView;
                 host.FeedbackRequested -= overlay.ShowFeedback;
                 overlay.ContinueRequested -= host.ContinueLesson;
-                overlay.RetryRequested -= host.RetryCurrentStep;
+                overlay.RetryRequested -= RetryTutorialStep;
             }
             overlay.ResumeRequested -= ResumeTutorial;
             overlay.RestartRequested -= RestartTutorial;
             overlay.ExitRequested -= ExitToMainMenu;
             overlay.PlayAgainRequested -= RestartTutorial;
+            overlay.ConfigureLessonNavigation(null);
         }
         overlay = null;
         targetResolver = null;
@@ -239,6 +284,13 @@ public sealed class UATutorialBootstrapRuntimeOwner : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (lessonMenu != null)
+        {
+            lessonMenu.LessonRequested -= StartLesson;
+            lessonMenu.BackRequested -= ExitToMainMenu;
+            if (Application.isPlaying) Destroy(lessonMenu.gameObject);
+            else DestroyImmediate(lessonMenu.gameObject);
+        }
         Unsubscribe();
         UnbindOverlay();
         host?.Dispose();

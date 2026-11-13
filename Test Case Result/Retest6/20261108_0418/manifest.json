@@ -1,0 +1,2043 @@
+{
+  "report_source": "C:\\Users\\Inori\\.codex\\visualizations\\2026\\11\\06\\01a1af32-eb7b-7cc2-9583-d105a04b805c\\report_review\\fullreport_repair_input.json",
+  "report_modified": false,
+  "inventory": {
+    "EFFECT": 61,
+    "FUNC": 10,
+    "NET": 6,
+    "NFR": 4,
+    "MATCH": 2
+  },
+  "cases": [
+    {
+      "case_id": "UA_EFFECT_069_01",
+      "name": "Activate Additional Energy Generation",
+      "expected": "Valid activation rests the character and grants additional red Energy generation. Energy calculation reflects the bonus where applicable.",
+      "report_expected": "Valid activation rests the character and grants additional red Energy generation. Energy calculation reflects the bonus where applicable.",
+      "checks": [
+        "Valid Front-Line and Energy-Line activation rests the source and grants one red generated Energy",
+        "Calculated total and red supply include the bonus only while the source is in Energy Line"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.AdditionalRedEnergyRestsSourceAndCountsOnlyInEnergyLine",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_069_02",
+      "name": "Enforce Once-Per-Turn Restriction",
+      "expected": "A second activation in the same turn is rejected, including after the character becomes Active again.",
+      "report_expected": "A second activation in the same turn is rejected, including after the character becomes Active again.",
+      "checks": [
+        "Second activation is rejected with OncePerTurnUsed",
+        "Reactivating the character does not reset frequency",
+        "Rejection preserves canonical match state"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.OncePerTurnSurvivesReactivation",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_069_03",
+      "name": "Reject Invalid Activation",
+      "expected": "Activation during an invalid phase or while the character is Rested is rejected without changing the match state.",
+      "report_expected": "Activation during an invalid phase or while the character is Rested is rejected without changing the match state.",
+      "checks": [
+        "Rested source rejects in Main",
+        "Move, Attack and End phase activation rejects",
+        "Every rejection preserves canonical match state"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.InvalidActivationIsAtomic",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_069_04",
+      "name": "Resolve Main-Phase-End Sideline Effect",
+      "expected": "After activation, the character is sidelined at the end of the Main Phase. A character that did not activate the ability is unaffected.",
+      "report_expected": "After activation, the character is sidelined at the end of the Main Phase. A character that did not activate the ability is unaffected.",
+      "checks": [
+        "Activated character remains on field before Main ends",
+        "Main-to-Attack progression sidelines the activated source",
+        "An unactivated copy remains on field without modifiers"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.OnlyActivatedCharacterIsSidelinedExactlyWhenMainEnds",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_070_01",
+      "name": "Inspect Cards and Select Sideline Placement",
+      "expected": "The player views the top three cards and can place zero or one into the Sideline. Selecting more than one is prevented.",
+      "report_expected": "The player views the top three cards and can place zero or one into the Removal Area. Selecting more than one is prevented.",
+      "checks": [
+        "Top-three candidate identities and boundary below inspected pool",
+        "Zero or one card to Sideline; two selections reject with canonical rollback"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva070PromoOutsidesAtMostOneThenOrdersAllRemainingTopCards",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.TopThreeOptionalSidelineAndInvalidSelectionsAreAtomic",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Printed Japanese 場外 means Sideline, a different zone from Removal Area. Report wording is retained in report_expected; the test oracle uses Sideline.",
+        "Report Removal Area is corrected to printed Sideline (Outside); Removed remains empty."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_070_02",
+      "name": "Resolve Remaining Card Order",
+      "expected": "Inspected cards not placed into the Sideline return to the top of the deck in the selected order, without duplication or loss.",
+      "report_expected": "Cards not removed return to the top of the deck in the selected order, without duplication or loss.",
+      "checks": [
+        "Chosen reverse order of all remaining inspected cards on deck top",
+        "Uninspected lower deck unchanged",
+        "Incomplete and duplicate ordering reject atomically",
+        "Exact resulting deck/Sideline partition proves no duplication or loss"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.TopThreeOptionalSidelineAndInvalidSelectionsAreAtomic",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Printed Japanese 場外 means Sideline, a different zone from Removal Area. Report wording is retained in report_expected; the test oracle uses Sideline.",
+        "Report removed cards means sidelined cards for this printed card."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_070_03",
+      "name": "Handle Limited Deck Size and Private Choices",
+      "expected": "A deck containing fewer than three cards is handled using the available cards. Unrevealed inspected identities are not exposed to the opponent.",
+      "report_expected": "A deck containing fewer than three cards is handled using the available cards. Unrevealed inspected identities are not exposed to the opponent.",
+      "checks": [
+        "Deck sizes0,1,2 and optional Sideline branches",
+        "Exact card conservation",
+        "Owner effect view available; opponent session absent",
+        "SnapshotPrivacyScanner clean for both viewers"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva070ReportCase03ShortDeckAndPrivateInspection",
+          "instances": 5,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Printed Japanese 場外 means Sideline, a different zone from Removal Area. Report wording is retained in report_expected; the test oracle uses Sideline."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_070_04",
+      "name": "Resolve Draw Trigger",
+      "expected": "The Draw Trigger draws one card without executing the top-three-card inspection effect.",
+      "report_expected": "The Draw Trigger draws one card without executing the top-three-card inspection effect.",
+      "checks": [
+        "Draw Trigger draws exact top card and leaves next card",
+        "Trigger goes to Sideline, never field",
+        "No When Played inspection session"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva070ReportCase04DrawTriggerDrawsOneWithoutOnPlay",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_071_01",
+      "name": "Resolve Nullify Impact",
+      "expected": "The character battling this character loses Impact for that battle. The suppression does not incorrectly persist into later battles.",
+      "report_expected": "The character battling this character loses Impact for that battle. The suppression does not incorrectly persist into later battles.",
+      "checks": [
+        "Impact attacker battling Rei deals no Impact life damage",
+        "Rei is sidelined from battle while defending Life remains unchanged",
+        "Same attacker in a later battle against ordinary character reveals Impact damage Life, proving suppression did not persist"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.NullifyImpactAffectsOnlyTheBattleAgainstRei",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_071_02",
+      "name": "Apply Conditional Energy Generation",
+      "expected": "With the required red Rei Ayanami cards of different Required Energy values in the Sideline, activation grants additional red Energy generation until the start of the player's next turn.",
+      "report_expected": "With the required red Rei Ayanami cards of different Required Energy values in the Sideline, activation grants additional red Energy generation until the start of the player's next turn.",
+      "checks": [
+        "Two red Rei Sideline cards with distinct printed energy permit activation",
+        "Calculated red and total Energy increase by one",
+        "Bonus persists through own turn end and opponent turn",
+        "Actual own next-turn start removes bonus",
+        "New own Main permits activation again"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ConditionalEnergyPersistsThroughOpponentTurnAndExpiresAtOwnStart",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_071_03",
+      "name": "Reject Unmet Activation Conditions",
+      "expected": "Activation is rejected when the Sideline cards do not meet the required number, colour, name, or different-Energy conditions.",
+      "report_expected": "Activation is rejected when the Sideline cards do not meet the required number, colour, name, or different-Energy conditions.",
+      "checks": [
+        "Zero or one qualifying Sideline card rejects",
+        "Same Required Energy, wrong colour, wrong name and wrong-zone second cards reject",
+        "All failures preserve canonical state and generated Energy"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ConditionalEnergyRejectsEveryUnmetSidelineCondition",
+          "instances": 6,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_071_04",
+      "name": "Enforce Activation Timing and Frequency",
+      "expected": "Activation is permitted only during the appropriate Main Phase and no more than once per turn.",
+      "report_expected": "Activation is permitted only during the appropriate Main Phase and no more than once per turn.",
+      "checks": [
+        "Valid own Main activation succeeds",
+        "Same-turn second activation rejects as OncePerTurnUsed",
+        "Move, Attack and nonactive player's activation attempts reject atomically",
+        "Frequency reset after next own start is checked by case 071_02"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ConditionalEnergyRequiresOwnMainAndOncePerTurn",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_074_01",
+      "name": "Apply Conditional Energy Reduction",
+      "expected": "While this card is in hand, its Required Energy is reduced by two red Energy when the player's field is empty. The reduction does not apply when the field contains a card.",
+      "report_expected": "While this card is in hand, its Required Energy is reduced by two red Energy when the player's field is empty. The reduction does not apply when the field contains a card.",
+      "checks": [
+        "Empty field permits the printed two-red-Energy hand character to be played without energy",
+        "Any own Front-Line character, Energy-Line character or Energy-Line Field prevents reduction",
+        "Printed requirement remains unchanged",
+        "Rejected plays preserve canonical state"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ConditionalReductionRequiresAnEmptyField",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_074_02",
+      "name": "Resolve Top-Deck Inspection",
+      "expected": "The player views the top card and can either leave it on top or place it into the Sideline. The selected operation preserves the remaining deck order.",
+      "report_expected": "The player views the top card and can either leave it on top or place it into the Sideline. The selected operation preserves the remaining deck order.",
+      "checks": [
+        "Inspection offers exactly top card privately to controller",
+        "Keeping the card leaves full deck order unchanged",
+        "Sidelining the top card preserves remaining deck order",
+        "No card is placed into Removal Area and choice finishes"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.InspectTopCardCanKeepOrSidelineWithoutReorderingTheRest",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_074_03",
+      "name": "Resolve Active Trigger",
+      "expected": "The selected friendly field character becomes Active and gains 3000 BP until the end of the turn. The bonus expires at the correct time.",
+      "report_expected": "The selected friendly field character becomes Active and gains 3000 BP until the end of the turn. The bonus expires at the correct time.",
+      "checks": [
+        "Friendly Front-Line and Energy-Line targets become Active",
+        "Actual BP increases by 3000",
+        "Real phase progression removes BP modifier at end of triggering turn"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ActiveTriggerReadiesFriendlyCharacterAndActualBpExpiresAtTurnEnd",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_074_04",
+      "name": "Validate Active Trigger Targets",
+      "expected": "Opponent characters and characters outside the player's field cannot be selected. A situation with no legal target resolves according to the applicable rules.",
+      "report_expected": "Opponent characters and characters outside the player's field cannot be selected. A situation with no legal target resolves according to the applicable rules.",
+      "checks": [
+        "Opponent, hand, Sideline and non-character Field targets are excluded",
+        "Illegal target attempts reject atomically",
+        "No legal friendly field character completes without a dead target session"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ActiveTriggerRejectsNonFriendlyFieldCharactersAndHandlesNoTargets",
+          "instances": 5,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_075_01",
+      "name": "Deploy from Sideline with Required Costs",
+      "expected": "With sufficient Required Energy, two hand cards are placed into the Sideline and one AP is paid. This character enters the field from the Sideline in Rested state.",
+      "report_expected": "With sufficient Required Energy, two hand cards are placed into the Sideline and one AP is paid. This character enters the field from the Sideline in Rested state.",
+      "checks": [
+        "Activation with sufficient Required Energy deploys from Sideline to either legal line",
+        "Exactly two selected hand cards enter Sideline",
+        "Exactly one AP is paid even though printed normal-play AP is two",
+        "Character enters Rested and is removed from Sideline",
+        "Required Energy supply is not spent"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.SidelineDeploymentPaysTwoHandCardsAndOneApAndEntersRested",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_075_02",
+      "name": "Reject Invalid Sideline Activation",
+      "expected": "Insufficient AP, Energy, hand cards, or an invalid source zone causes rejection without partial payment or state changes.",
+      "report_expected": "Insufficient AP, Energy, hand cards, or an invalid source zone causes rejection without partial payment or state changes.",
+      "checks": [
+        "Insufficient AP, Energy or hand cards reject before mutation",
+        "Front Line, Energy Line, hand and Removal Area sources reject",
+        "One-discard and duplicate-discard choices reject with no AP payment or card movement",
+        "Canonical match state stays unchanged on every rejection"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.InvalidSidelineActivationNeverPartiallyPays",
+          "instances": 9,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_075_03",
+      "name": "Resolve Optional Line Swap",
+      "expected": "After deployment, the player can swap this character with a friendly character on the other line or decline the swap.",
+      "report_expected": "After deployment, the player can swap this character with a friendly character on the other line or decline the swap.",
+      "checks": [
+        "Sideline deployment opens the subsequent optional swap",
+        "Choosing another-line friendly character exchanges their lines",
+        "Zero-target decline leaves original lines unchanged",
+        "Rested deployment orientation is preserved after either branch"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DeploymentOpensOptionalOtherLineSwap",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_075_04",
+      "name": "Reject Invalid Swap Targets",
+      "expected": "Opponent characters, same-line characters, and other ineligible cards cannot be selected for the swap.",
+      "report_expected": "Opponent characters, same-line characters, and other ineligible cards cannot be selected for the swap.",
+      "checks": [
+        "Opponent on the otherwise eligible opposite Energy Line is excluded independently of line eligibility",
+        "Separate own same-line, Sideline and non-character Field targets are excluded",
+        "Forged target attempts reject atomically",
+        "Legal other-line character can then resolve the same pending swap"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.SwapCandidatesExcludeAllIneligibleCards",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_075_05",
+      "name": "Resolve Color Trigger",
+      "expected": "A selected opponent Front Line character with 2500 BP or less is sidelined. Characters above the limit or outside the permitted zone cannot be selected.",
+      "report_expected": "A selected opponent Front Line character with 2500 BP or less is sidelined. Characters above the limit or outside the permitted zone cannot be selected.",
+      "checks": [
+        "Color Trigger sidelines selected opposing Front-Line character at and below 2500 BP",
+        "Above-limit, Energy-Line, hand and friendly Front-Line targets are excluded",
+        "All ineligible target commands reject unchanged",
+        "Unselected enemy Front-Line and Energy-Line cards remain"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ColorTriggerRetiresOnlyEligibleEnemyFrontCharacter",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_01",
+      "name": "Perform Raid on Shinji Ikari",
+      "expected": "Raid accepts a legal Shinji Ikari base, enforces costs, activates the resulting character, and handles the optional move. Invalid bases are rejected.",
+      "report_expected": "Raid accepts a legal Shinji Ikari base, enforces costs, activates the resulting character, and handles the optional move. Invalid bases are rejected.",
+      "checks": [
+        "Legal Shinji base from Front or Energy Line",
+        "Exact AP cost, Active state and Raid stack",
+        "Wrong base, insufficient AP/Energy and illegal movement replacement rejected with rollback",
+        "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+          "instances": 4,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ShinjiRaidRejectsInvalidInputsAtomically",
+          "instances": 4,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_02",
+      "name": "Attach Rei Cards When Played",
+      "expected": "Eligible red Rei Ayanami cards from the Sideline are placed face down underneath. At most one of each Required Energy value is selected, and selecting fewer cards is permitted.",
+      "report_expected": "Eligible red Rei Ayanami cards from the Sideline are placed face down underneath. At most one of each Required Energy value is selected, and selecting fewer cards is permitted.",
+      "checks": [
+        "Red Rei from Sideline attached face down",
+        "Same Required Energy duplicate pair rejected atomically",
+        "Distinct Energy values accepted",
+        "Zero and one selections allowed",
+        "Wrong name, colour, type and source zone rejected",
+        "Both snapshots satisfy privacy scanner"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva079RaidAttachesAtMostOneRedReiPerRequiredEnergy",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.AttachReiAllowsFewerAndExcludesWrongNameColourTypeAndZone",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_03",
+      "name": "Apply Zero-Attachment Bonuses",
+      "expected": "With zero face-down cards underneath, the character gains 5000 BP and Impact (3) during its controller's turn. The bonuses do not apply outside those conditions.",
+      "report_expected": "With zero face-down cards underneath, the character gains 5000 BP and Impact (3) during its controller's turn. The bonuses do not apply outside those conditions.",
+      "checks": [
+        "Exact5000 BP bonus and Impact3 with zero undercards on controller turn",
+        "No bonus on opponent turn",
+        "One undercard disables both bonuses on either turn"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.ZeroAttachmentBpAndImpactRequireControllersTurn",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_04",
+      "name": "Apply Trigger-Target Protection",
+      "expected": "With at least four face-down cards underneath, the character cannot be chosen by opponent Trigger abilities. Protection does not incorrectly apply below four or to unrelated effects.",
+      "report_expected": "With at least four face-down cards underneath, the character cannot be chosen by opponent Trigger abilities. Protection does not incorrectly apply below four or to unrelated effects.",
+      "checks": [
+        "Opponent Special Trigger includes target at3 attachments and excludes at4",
+        "Own Trigger selection predicate remains eligible",
+        "Normal opposing Event can select and sideline four-attachment target"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva079TriggerTargetProtectionStartsAtFourUnderCards",
+          "instances": 2,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.FourAttachmentsProtectOnlyFromOpponentTriggers",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_05",
+      "name": "Resolve Attack-End Card Retrieval",
+      "expected": "At attack end, the player can reveal and retrieve up to two underlying cards. The character becomes Active only when two cards are added to hand.",
+      "report_expected": "At attack end, the player can reveal and retrieve up to two underlying cards. The character becomes Active only when two cards are added to hand.",
+      "checks": [
+        "Attack-end production sequence",
+        "Retrieve0,1,2 underlying cards to hand",
+        "Public reveal includes selected definitions only",
+        "Remaining card order and conservation",
+        "Reactivates only when exactly2 retrieved"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.AttackEndRetrievalRevealsSelectedAndActivatesOnlyForTwo",
+          "instances": 3,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_06",
+      "name": "Recalculate Abilities and Attachment Visibility",
+      "expected": "Ability conditions update after the underlying card count changes. Unrevealed underlying identities remain restricted to authorised views.",
+      "report_expected": "Ability conditions update after the underlying card count changes. Unrevealed underlying identities remain restricted to authorised views.",
+      "checks": [
+        "Owner snapshot sees undercard identities; opponent sees neither physical instance IDs nor definitions",
+        "Both-viewer privacy scanning",
+        "4-to3 count change removes protection",
+        "Removal of final undercard activates BP/Impact conditions",
+        "Production attack-end reveal contains only retrieved cards, scoped AllPlayers/CurrentRevision"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva079PublicRevealContainsOnlyTheReturnedCards",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.AttachmentCountUpdatesProtectionAndBothSnapshotsProtectUnrevealedIdentities",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_079_07",
+      "name": "Resolve Raid Trigger Choices",
+      "expected": "Adding the card to hand and performing legal Raid resolve correctly. Raid cannot bypass its applicable requirements.",
+      "report_expected": "Adding the card to hand and performing legal Raid resolve correctly. Raid cannot bypass its applicable requirements.",
+      "checks": [
+        "Add-to-hand, Raid-stay and Raid-move trigger branches",
+        "Exact stack, destination and Active result",
+        "Wrong base/Energy cannot be bypassed by forged trigger token",
+        "No normal AP spent"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva079ReportCase07RaidTriggerBranchesAndEligibility",
+          "instances": 5,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_080_01",
+      "name": "Perform Raid on Rei Ayanami",
+      "expected": "Raid uses a legal Rei Ayanami base, pays the applicable costs, activates the resulting character, and permits a legal optional Front Line move.",
+      "report_expected": "Raid uses a legal Rei Ayanami base, pays the applicable costs, activates the resulting character, and permits a legal optional Front Line move.",
+      "checks": [
+        "Legal named Rei base on Energy Line raids and moves Active to Front Line",
+        "Already-Front Rei base raids and remains Active in Front Line",
+        "Raid stack contains base plus top and enables Raid abilities",
+        "One AP is paid and source leaves hand",
+        "Wrong base, insufficient AP, insufficient Energy and invalid replacement target reject unchanged",
+        "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.RaidRequiresNamedBaseAndCostsAndAllowsLegalFrontMove",
+          "instances": 6,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_080_02",
+      "name": "Resolve Front-Line Activated Ability",
+      "expected": "The source character is sidelined as the activation cost. Up to one opponent Front Line character is sidelined, and the next-card cost reduction is established.",
+      "report_expected": "The source character is sidelined as the activation cost. Up to one opponent Front Line character is sidelined, and the next-card cost reduction is established.",
+      "checks": [
+        "Activation sidelines raided source as cost before enemy target choice",
+        "Zero or one enemy Front-Line target may be selected",
+        "Two-target selection rejects unchanged",
+        "Only chosen enemy is sidelined and others remain",
+        "Next-use discount is established with EndOfTurn expiry"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.ActivationPaysSourceSidelineAndMayRetireOneEnemyFront",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_080_03",
+      "name": "Reject Invalid Activated Ability",
+      "expected": "Activation from an invalid line or phase is rejected. Ineligible target selections are not accepted.",
+      "report_expected": "Activation from an invalid line or phase is rejected. Ineligible target selections are not accepted.",
+      "checks": [
+        "Energy-Line, Move-phase and Attack-phase activation reject unchanged",
+        "Enemy Front-Line candidate set excludes own Front-Line, enemy Energy-Line and enemy Sideline cards",
+        "Ineligible target selection rejects atomically before legal resolution"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.InvalidActivationAndEnemyTargetSelectionAreAtomic",
+          "instances": 6,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_080_04",
+      "name": "Apply Next-Card Cost Reduction",
+      "expected": "The next eligible card used from hand receives a reduction of one red Required Energy and one AP. Ineligible cards do not consume the reduction; it expires after use or turn end.",
+      "report_expected": "The next eligible card used from hand receives a reduction of one red Required Energy and one AP. Ineligible cards do not consume the reduction; it expires after use or turn end.",
+      "checks": [
+        "Ordinary nonmatching hand character pays normal AP and does not consume discount",
+        "Next Shinji or Unit-One-named hand character plays with one less total Required Energy and one less AP",
+        "Printed total four with red colour metadata one can use supply total three containing one red and two blue after the discount",
+        "All-blue supply control fails the retained red colour condition without consuming the discount",
+        "Use consumes discount and another matching character cannot reuse it",
+        "Real turn-end progression expires unused discount",
+        "Separate post-expiry total-Energy and AP boundaries reject for the expected resource reason while the other printed resources are sufficient"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.NextEligibleHandUseDiscountsRedEnergyAndApOnceOrExpiresAtTurnEnd",
+          "instances": 3,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DiscountPreservesRequiredRedColourWhileReducingPrintedTotal",
+          "instances": 2,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.UnusedDiscountExpiryRestoresEachCostIndependently",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "The supported fourteen-card oracle uses X赤1 Required Energy. Reduction changes the authoritative printed total and retains colour metadata; these tests do not independently audit multicolour or synthetic red2 reduction rulings. Local Q1746 establishes discount consumption timing, not synthetic colour-count reduction semantics."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_080_05",
+      "name": "Resolve Sideline Effect and Raid Trigger",
+      "expected": "Being sidelined, including as its activation cost, draws two cards. In the separate Raid Trigger scenario, the hand and legal Raid choices resolve correctly.",
+      "report_expected": "Being sidelined, including as its activation cost, draws two cards. In the separate Raid Trigger scenario, the hand and legal Raid choices resolve correctly.",
+      "checks": [
+        "External sidelining and activation-cost sidelining each draw exactly two top cards and preserve third card",
+        "Separate Raid Trigger can add to hand or Raid Active staying in Energy Line or moving to Front Line",
+        "Raid Trigger spends no normal AP",
+        "Insufficient Energy and wrong base do not offer Raid and forged Raid rejects unchanged",
+        "Each trigger branch clears revealed Life and pending session"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.SidelineDrawsTwoAndSeparateRaidTriggerResolvesEachBranch",
+          "instances": 7,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_084_01",
+      "name": "Resolve Draw-and-Discard Effect",
+      "expected": "Playing the character draws one card, then places one selected hand card into the Sideline in the correct order.",
+      "report_expected": "Playing the character draws one card, then places one selected hand card into the Sideline in the correct order.",
+      "checks": [
+        "Play draws exactly one top card before discard selection",
+        "Player may discard the drawn card or a preexisting hand card",
+        "Exactly selected card enters Sideline; remaining hand and deck order are correct",
+        "Resolution finishes after discard"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DrawPrecedesDiscardAndEitherNewOrOldHandCardCanBeChosen",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_084_02",
+      "name": "Validate Discard Selection",
+      "expected": "Only a card from the resolving player's hand can be selected. The required selection must be completed before resolution finishes.",
+      "report_expected": "Only a card from the resolving player's hand can be selected. The required selection must be completed before resolution finishes.",
+      "checks": [
+        "Candidates are exactly resolving player's post-draw hand",
+        "Enemy hand, own field and own deck identities reject",
+        "Zero, two and cancelled selections reject without state changes",
+        "Pending selection blocks phase advance and persists until a valid mandatory discard"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DiscardMustChooseExactlyOneResolvingPlayersHandCard",
+          "instances": 6,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_084_03",
+      "name": "Resolve Draw Trigger",
+      "expected": "The Draw Trigger draws one card without executing the character's When Played effect.",
+      "report_expected": "The Draw Trigger draws one card without executing the character's When Played effect.",
+      "checks": [
+        "Draw Trigger draws exactly one card and preserves remaining deck order",
+        "Trigger card enters Sideline",
+        "No When Played discard session or field deployment occurs"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DrawTriggerDoesNotInvokeDiscard",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_085_01",
+      "name": "Resolve BP Increase Option",
+      "expected": "Another selected friendly field character gains 1000 BP until the end of the turn. The bonus expires correctly.",
+      "report_expected": "Another selected friendly field character gains 1000 BP until the end of the turn. The bonus expires correctly.",
+      "checks": [
+        "Another friendly Front-Line or Energy-Line character gains actual 1000 BP",
+        "Source receives no bonus and target does not move",
+        "Real turn-end progression expires the modifier and restores actual BP"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.BuffAddsOneThousandActualBpUntilTurnEnd",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_085_02",
+      "name": "Resolve Line Movement Option",
+      "expected": "A selected friendly character moves to the other line when legal. Applicable destination capacity and movement restrictions are enforced.",
+      "report_expected": "A selected friendly character moves to the other line when legal. Applicable destination capacity and movement restrictions are enforced.",
+      "checks": [
+        "Selected friendly character moves from either line to the other",
+        "Rested orientation is preserved and movement grants no BP bonus",
+        "Full destination waits for mandatory removal choice",
+        "Empty or moving-card replacement choice rejects unchanged",
+        "Valid destination replacement goes to Removal Area and line remains at capacity four",
+        "Opponent, hand and non-character Field movement targets reject"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.MoveUsesOtherLineAndFullDestinationRequiresLegalRemoval",
+          "instances": 3,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.MovementRejectsCharactersOutsideFriendlyFieldAndNonCharacters",
+          "instances": 3,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_085_03",
+      "name": "Validate Branch and Optional Selection",
+      "expected": "Only the selected branch resolves. Zero-target selections are supported where permitted, and the BP-increase branch cannot select the source character.",
+      "report_expected": "Only the selected branch resolves. Zero-target selections are supported where permitted, and the BP-increase branch cannot select the source character.",
+      "checks": [
+        "Invalid branch rejects unchanged",
+        "Only chosen buff or move branch opens and resolves",
+        "Both branches permit zero-target selection",
+        "Buff branch excludes and rejects source",
+        "Enemy targets reject",
+        "Actual BP and final zones prove unchosen branch did not run"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.OnlySelectedBranchResolvesAndOptionalZeroTargetsAreSupported",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_085_04",
+      "name": "Resolve Draw Trigger",
+      "expected": "The Draw Trigger draws one card without opening the When Played effect options.",
+      "report_expected": "The Draw Trigger draws one card without opening the When Played effect options.",
+      "checks": [
+        "Draw Trigger draws exactly one card without opening When Played options",
+        "Remaining deck order and trigger Sideline placement are correct",
+        "No field deployment or pending effect session remains"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCases069To085Tests.DrawTriggerDoesNotOpenEitherOnPlayOption",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_093_01",
+      "name": "Search and Reveal an Eligible Character",
+      "expected": "The player views the top five cards and can reveal and add up to one Character with the required name to hand.",
+      "report_expected": "The player views the top five cards and can reveal and add up to one Character with the required name to hand.",
+      "checks": [
+        "Owner sees all top-five inspected identities",
+        "Only Character with required Unit00/Unit01 name eligible",
+        "At most one eligible card moves to hand",
+        "Private inspection hidden from opponent",
+        "Public CardsRevealed event required for selected character"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093SearchesOnlyEligibleTopFiveThenBottomsRemainderInChosenOrder",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchMakesTheSelectedCharacterPubliclyRevealed",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [
+        "Public reveal assertion is expected to expose missing production behavior: Eva093Rule currently does not record a public reveal."
+      ],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_093_02",
+      "name": "Validate Search Selection and Bottom Order",
+      "expected": "Ineligible cards cannot be selected. Selecting no card is permitted, and all remaining cards are placed at the bottom in the chosen order.",
+      "report_expected": "Ineligible cards cannot be selected. Selecting no card is permitted, and all remaining cards are placed at the bottom in the chosen order.",
+      "checks": [
+        "Named Event/Field, wrong-name Character and sixth deck card excluded",
+        "Forged and excess selections reject atomically",
+        "Zero selection allowed",
+        "Incomplete order rejects atomically",
+        "Exact chosen bottom order beneath uninspected sixth card"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093AllowsChoosingNoneAndRequiresCompleteOrdering",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SearchRejectsWrongTypeNameAndExcessSelectionsAndBottomsBelowUntouchedDeck",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_093_03",
+      "name": "Handle Limited Search Pool",
+      "expected": "When fewer than five cards remain, the available cards form the search pool without duplication or loss.",
+      "report_expected": "When fewer than five cards remain, the available cards form the search pool without duplication or loss.",
+      "checks": [
+        "Deck sizes0 through4, optional take/no-take branches",
+        "Available pool candidate validation",
+        "Exact bottom order and card conservation without duplicates"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva093ReportCase03ShortSearchPoolPreservesOrderAndCount",
+          "instances": 9,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_093_04",
+      "name": "Activate an Energy-Line Card",
+      "expected": "A legal card on the player's Energy Line becomes Active. Target, phase, and once-per-turn restrictions are enforced.",
+      "report_expected": "A legal card on the player's Energy Line becomes Active. Target, phase, and once-per-turn restrictions are enforced.",
+      "checks": [
+        "Only own Energy Line target candidates",
+        "Own Front Line, opponent Energy Line and hand cards rejected atomically",
+        "Move/Attack/End phase activation rejected atomically",
+        "Second activation rejected in same turn",
+        "Actual turn ends expire once-per-turn marker and allow new activation"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093ActivateMainActivesOneEnergyCardOnlyOncePerTurn",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.FieldActivationRejectsWrongPhaseWithoutMutation",
+          "instances": 3,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.FieldActivationExcludesOtherZonesAndResetsAfterTurnEnd",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_093_05",
+      "name": "Resolve Get Trigger",
+      "expected": "The Get Trigger adds this card to hand without executing its When Played search effect.",
+      "report_expected": "The Get Trigger adds this card to hand without executing its When Played search effect.",
+      "checks": [
+        "Exact Get Trigger card added to hand",
+        "Revealed Life cleared",
+        "No When Played search session"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva093GetTriggerMovesTheExactCardToHand",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_094_01",
+      "name": "Validate Event Activation Requirement",
+      "expected": "The Event can be used only when the player's field contains a character meeting its name condition. Otherwise, the action is rejected without state changes.",
+      "report_expected": "The Event can be used only when the player's field contains a character meeting its name condition. Otherwise, the action is rejected without state changes.",
+      "checks": [
+        "Own field Shinji or name containing Unit01 permits Event",
+        "Absent qualifying character rejects with full rollback and no AP/card payment",
+        "Matching hand/Sideline/opponent/Field-type card does not satisfy prerequisite"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva094MayBeUsedWithEitherPrintedFieldCondition",
+          "instances": 2,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva094RejectsWithoutShinjiOrUnit01AndRollsBackCosts",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.EventNamePrerequisiteRequiresOwnFieldCharacter",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_094_02",
+      "name": "Resolve Event Sideline Target",
+      "expected": "A selected opponent Front Line character with 5000 BP or less is sidelined. Characters above the limit or outside the permitted zone cannot be selected.",
+      "report_expected": "A selected opponent Front Line character with 5000 BP or less is sidelined. Characters above the limit or outside the permitted zone cannot be selected.",
+      "checks": [
+        "Opponent Front Line5000 BP accepted and sidelined",
+        "5001 BP, opponent Energy Line, friendly Front Line and opponent hand excluded",
+        "Invalid selections reject atomically"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.EventRetiresAtMost5000BpOnlyFromOpponentFrontLine",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_094_03",
+      "name": "Resolve Optional Rei Attachment",
+      "expected": "Up to one Rei Ayanami from the player's Sideline can be placed face down under an eligible friendly Shinji Ikari with no face-down cards underneath. Invalid selections are rejected.",
+      "report_expected": "Up to one Rei Ayanami from the player's Sideline can be placed face down under an eligible friendly Shinji Ikari with no face-down cards underneath. Invalid selections are rejected.",
+      "checks": [
+        "Eligible Rei from own Sideline attached face down to empty-under-card friendly Shinji",
+        "Optional no-Rei selection supported",
+        "Wrong-name and foreign Rei rejected atomically",
+        "Occupied, wrong-name and foreign hosts rejected atomically",
+        "Empty mandatory host selection rejected without revision/state changes",
+        "Both-viewer snapshot privacy scanning"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva094RetiresBp5000ThenOptionallyAttachesOutsideReiFaceDown",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva094MayChooseNoReiAndEndsWithoutShinjiChoice",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.AttachmentChoicesRejectForeignReiAndOccupiedOrWrongNamedHosts",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_094_04",
+      "name": "Resolve Special Trigger",
+      "expected": "A legal opponent Front Line character is sidelined. The normal Event's 5000 BP limit and activation prerequisite are not incorrectly applied to the Trigger.",
+      "report_expected": "A legal opponent Front Line character is sidelined. The normal Event's 5000 BP limit and activation prerequisite are not incorrectly applied to the Trigger.",
+      "checks": [
+        "Special Trigger sidelines12000 BP opponent Front Line character",
+        "No matching Event prerequisite on controller field",
+        "Opposing Energy Line and friendly Front Line excluded and rejected atomically",
+        "Full four-character enemy Front Line works"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva094SpecialCanRetireAnyBpFromAFullEnemyFrontLine",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.SpecialTriggerIgnoresNormalPrerequisiteAndBpLimitButRejectsWrongZones",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_100_01",
+      "name": "Activate Up to Two AP",
+      "expected": "After paying the Event cost, the player recovers up to two AP without exceeding the maximum AP.",
+      "report_expected": "Adding 2 AP to the player.",
+      "checks": [
+        "Initial AP1/2/3 produce2/3/3 after Event cost and recovery",
+        "AP never exceeds maximum3",
+        "Event goes to Sideline and no pending selection"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva100PaysOneThenImmediatelyActivatesTwoAp",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.Eva100AutomaticRecoveryNeverExceedsMaximumActionPoints",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.EventRestoresTwoApAfterPayingOneAndCapsAtMaximum",
+          "instances": 3,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Current AP model automatically restores numeric AP after payment, capped at MaximumActionPoints; it does not provide an AP-card selection interface.",
+        "Report adding2 AP means restore2 after paying Event AP cost, capped at maximum; net AP change depends on initial AP."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_100_02",
+      "name": "Resolve Final Trigger at Zero Life",
+      "expected": "With zero Life and an available deck card, the top card is placed into Life. Victory determination waits until the applicable Trigger resolution finishes.",
+      "report_expected": "With zero Life and an available deck card, the top card is placed into Life. Victory determination waits until the applicable Trigger resolution finishes.",
+      "checks": [
+        "At zero Life and available deck card, exact top card becomes Life",
+        "Victory remains InProgress during pending activation and after recovery",
+        "Trigger queue/session finishes",
+        "Normal Event AP recovery not executed"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.FinalAtZeroLifeRestoresTopCardBeforeVictoryIsDetermined",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_100_03",
+      "name": "Resolve Final Trigger with Remaining Life",
+      "expected": "When Life is not zero, the Final Trigger does not add Life. It does not execute the normal Event's AP activation effect.",
+      "report_expected": "When Life is not zero, the Final Trigger does not add Life. It does not execute the normal Event's AP activation effect.",
+      "checks": [
+        "Existing Life retained; deck top unchanged",
+        "No Life added",
+        "Available AP remains0",
+        "Trigger leaves Revealed Life for Sideline with no Event effect session"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.FinalWithRemainingLifeDoesNotAddLifeOrExecuteEventApRecovery",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_102_01",
+      "name": "Resolve Top-Two Card Distribution",
+      "expected": "The player views the top two cards and can retain zero, one, or two on top in the selected order. All remaining viewed cards enter the Sideline.",
+      "report_expected": "The player views the top two cards and can retain zero, one, or two on top in the selected order. All remaining viewed cards enter the Sideline.",
+      "checks": [
+        "Top-two inspection",
+        "Retain0,1,2 with selected top ordering",
+        "Every unretained inspected card enters Sideline",
+        "Third deck card stays beneath retained cards"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva102KeepsAnyNumberOfTopTwoInChosenOrderAndOutsidesRest",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.TopTwoDistributionRetainsZeroOneOrTwo",
+          "instances": 3,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_102_02",
+      "name": "Handle Limited Deck Size",
+      "expected": "A deck containing fewer than two cards is handled without invalid selections, duplication, or card loss.",
+      "report_expected": "A deck containing fewer than two cards is handled without invalid selections, duplication, or card loss.",
+      "checks": [
+        "Deck sizes0 and1 with retain/discard branches",
+        "Exact hand/deck/Sideline partition and card conservation",
+        "Choice maximum bounded by available deck"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva102ReportCase02ShortDeckPreservesEveryCard",
+          "instances": 3,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_102_03",
+      "name": "Resolve Active Trigger and Target Validation",
+      "expected": "A legal friendly character becomes Active and gains 3000 BP until turn end. Illegal targets cannot be selected, and the bonus expires correctly.",
+      "report_expected": "A legal friendly character becomes Active and gains 3000 BP until turn end. Illegal targets cannot be selected, and the bonus expires correctly.",
+      "checks": [
+        "Friendly Front and Energy Line character activated",
+        "Field card, opponent character and hand card excluded and forged selections rejected atomically",
+        "Exact3000 BP gain",
+        "Production turn end removes BP modifier"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesEventsTests.ActiveTriggerValidatesFriendlyCharacterAndExpiresAtTurnEnd",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_01",
+      "name": "Perform Raid on Rei Ayanami",
+      "expected": "Raid uses a legal Rei Ayanami base and pays the applicable costs. The resulting character becomes Active and can move to the Front Line when legal.",
+      "report_expected": "Raid uses a legal Rei Ayanami base and pays the applicable costs. The resulting character becomes Active and can move to the Front Line when legal.",
+      "checks": [
+        "Legal Rei base from Front or Energy Line",
+        "AP consumption exact; Raid stack has base plus raid card",
+        "Result Active and Raid abilities enabled",
+        "Energy base moves to Front Line",
+        "Production input drop onto an Energy-Line base must support remaining in Energy Line instead of forcing optional Front-Line movement; dedicated PlayMode assertion records actual behavior."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.PrintedRaidPaysApActivatesAndUsesLegalBase",
+          "instances": 4,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_02",
+      "name": "Reject Invalid Raid",
+      "expected": "An invalid base or insufficient resources prevents Raid. An illegal optional move is not accepted.",
+      "report_expected": "An invalid base or insufficient resources prevents Raid. An illegal optional move is not accepted.",
+      "checks": [
+        "Wrong-name base, insufficient AP or Energy rejected",
+        "Illegal optional move replacement rejected",
+        "Full canonical rollback, hand retention and original base stack"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva105ReportCase02InvalidRaidRejectsWithoutStateChanges",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_03",
+      "name": "Resolve Double Block",
+      "expected": "The character becomes Active after its first block of the turn. A subsequent block does not repeat the refresh, and the restriction resets for a new turn.",
+      "report_expected": "The character becomes Active after its first block of the turn. A subsequent block does not repeat the refresh, and the restriction resets for a new turn.",
+      "checks": [
+        "First block refreshes Active",
+        "Second block remains Rested",
+        "Production turn end clears usage; first block in later turn refreshes again"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva105HasRaidTriggerAndDoubleBlocksExactlyTwicePerTurn",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_04",
+      "name": "Resolve When-Sidelined Recovery",
+      "expected": "Being sidelined draws two cards. After optionally placing one hand card into the Sideline, the player can deploy up to one eligible red Rei Ayanami from the Sideline in Rested state.",
+      "report_expected": "Being sidelined draws two cards. After optionally removing one hand card, the player can deploy up to one eligible red Rei Ayanami from the Removal Area in Rested state.",
+      "checks": [
+        "Battle sidelines raid character and draws exact two cards",
+        "One hand card discarded to Sideline",
+        "Eligible low-cost red Rei recovered from Sideline and deployed Rested"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva105WhenSidelinedDrawsTwoThenMayDiscardAndPlayLowCostRedReiRested",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Printed Japanese 場外 means Sideline, a different zone from Removal Area. Report wording is retained in report_expected; the test oracle uses Sideline.",
+        "Report hand removal and recovery from Removal Area corrected to discard to Sideline and recovery from Sideline, per printed card."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_05",
+      "name": "Validate Optional Discard and Recovery",
+      "expected": "Declining the optional hand-card discard prevents conditional deployment. Declining deployment is permitted, and ineligible recovery targets cannot be selected.",
+      "report_expected": "Declining hand-card removal prevents the conditional deployment. Declining deployment is permitted, and ineligible recovery targets cannot be selected.",
+      "checks": [
+        "Declining discard leaves eligible recovery target in Sideline and opens no deployment",
+        "Declining deployment permitted",
+        "Wrong name, Required Energy above1, missing red requirement and Removed-zone candidates excluded",
+        "Forged ineligible selections reject atomically",
+        "Successful optional recovery to Energy Line Rested"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.Eva105DecliningDiscardDoesNotOfferOutsideDeployment",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesPromoAndEventsTests.RecoveryMayBeDeclinedAndIneligibleSidelineCardsCannotBeSelected",
+          "instances": 2,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [
+        "Printed Japanese 場外 means Sideline, a different zone from Removal Area. Report wording is retained in report_expected; the test oracle uses Sideline.",
+        "All references to removal/recovery in this report case use the printed Sideline zones."
+      ],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_EFFECT_105_06",
+      "name": "Resolve Raid Trigger Choices",
+      "expected": "The player can add this card to hand or perform Raid when legal. The Raid option cannot bypass resource or base requirements.",
+      "report_expected": "The player can add this card to hand or perform Raid when legal. The Raid option cannot bypass resource or base requirements.",
+      "checks": [
+        "Add-to-hand, Raid-stay and Raid-move trigger branches",
+        "Rested base becomes Active; two-layer Raid stack",
+        "Normal AP not required or spent",
+        "Wrong base/insufficient Energy removes Raid candidates; forged Raid rejected atomically"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCardCasesLimitedPoolTests.Eva105ReportCase06RaidTriggerBranchesAndEligibility",
+          "instances": 5,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_FUNC_001",
+      "name": "Search Cards by Name",
+      "expected": "Entering a supported card name displays matching cards. An unmatched search produces an empty result without an application error.",
+      "report_expected": "Entering a supported card name displays matching cards. An unmatched search produces an empty result without an application error.",
+      "checks": [
+        "Editor: production IsCardMatchFilters matches supported names, case-insensitive names, and an unmatched name.",
+        "PlayMode: production ApplyFilters and UACardUI.SetupCard instantiate the actual matching card identities; case/whitespace normalization and unmatched search clear the displayed list after deferred destruction."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.EditorTests.ReportApplicationCasesTests.NameSearchMatchesSupportedNamesAndUnmatchedSearchIsEmpty",
+          "instances": 3,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.NameSearchActuallyRebuildsTheDisplayedCardListIncludingEmptyResults",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Deterministic three-card catalog fixture; does not validate remote artwork or every catalog name."
+      ]
+    },
+    {
+      "case_id": "UA_FUNC_002",
+      "name": "Apply Combined Card Filters",
+      "expected": "Displayed cards satisfy all selected filter conditions. Clearing the filters restores the applicable card list.",
+      "report_expected": "Displayed cards satisfy all selected filter conditions. Clearing the filters restores the applicable card list.",
+      "checks": [
+        "Editor and PlayMode: name, type, color, Energy, AP, Trigger, series and trait filters are combined; one near-miss card for each condition is excluded.",
+        "PlayMode: actual instantiated result-card identities contain only the complete match; clearing all filter controls and search restores all nine fixture cards."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.EditorTests.ReportApplicationCasesTests.CombinedFiltersRequireEveryConditionAndClearingRestoresList",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.CombinedFiltersActuallyDisplayOnlyMatchesAndClearRestoresCards",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Exercises the production filter execution with deterministic controls and cards; dropdown pointer navigation is not separately timed."
+      ]
+    },
+    {
+      "case_id": "UA_FUNC_003",
+      "name": "Create and Save a Valid Deck",
+      "expected": "Cards can be added and removed. A valid deck can be saved and subsequently loaded with the same card identities and quantities.",
+      "report_expected": "Cards can be added and removed. A valid deck can be saved and subsequently loaded with the same card identities and quantities.",
+      "checks": [
+        "Production UADeckBuilderUI add/remove operations construct a valid 50-card deck with duplicate quantities and a parallel printing.",
+        "Production save and load UI handlers persist through UADeckManager and a real JSON file; exact printing identities, quantities and ordering survive reload."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.EditorTests.ReportApplicationCasesTests.AddRemoveSaveAndLoadPreservePrintingIdentitiesAndQuantities",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Editor component test with isolated temporary save folder; does not open an operating-system file dialog."
+      ]
+    },
+    {
+      "case_id": "UA_FUNC_004",
+      "name": "Reject Invalid Deck Construction",
+      "expected": "Decks violating size, copy, work-code, Trigger, or configured restriction limits are rejected with appropriate feedback.",
+      "report_expected": "Decks violating size, copy, work-code, Trigger, or configured restriction limits are rejected with appropriate feedback.",
+      "checks": [
+        "Production save rejects 49- and 51-card decks, five copies, mixed work codes, five Special triggers, five Color triggers, five Final triggers, and two copies of the officially restricted CGH-1-083 card (cap one).",
+        "Each rejected save preserves the working list, creates no saved file, and shows an active production Deck not saved dialog containing the applicable readable rule."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.EditorTests.ReportApplicationCasesTests.InvalidDeckSaveIsRejectedWithVisibleRuleAndNoFile",
+          "instances": 8,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Editor component-level feedback visibility (active UI and text); rendered performance is measured separately in UA_NFR_001."
+      ]
+    },
+    {
+      "case_id": "UA_FUNC_005",
+      "name": "Edit and Delete a Saved Deck",
+      "expected": "Saved changes are retained when the deck is reloaded. A deleted deck is removed from the available saved-deck list.",
+      "report_expected": "Saved changes are retained when the deck is reloaded. A deleted deck is removed from the available saved-deck list.",
+      "checks": [
+        "Production UI edit/remove/add and save handlers persist edited identities and quantities through a subsequent load.",
+        "Production delete handler removes the real saved file and the name from both manager enumeration and the saved-deck dropdown."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.EditorTests.ReportApplicationCasesTests.EditingSavedDeckPersistsAndDeletingRemovesAvailableName",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Isolated Editor component save folder; filesystem failure paths are outside this report case."
+      ]
+    },
+    {
+      "case_id": "UA_FUNC_006",
+      "name": "Initialise a Match",
+      "expected": "Both players receive the required initial zones and resources. Opening-hand and Mulligan processing preserve card counts and follow the defined setup rules.",
+      "report_expected": "Both players receive the required initial zones and resources. Opening-hand and Mulligan processing preserve card counts and follow the defined setup rules.",
+      "checks": [
+        "Both players receive seven opening cards from fifty-card decks with initial field zones empty",
+        "Mulligans resolve in player order before seven Life cards are dealt",
+        "Keep/redraw combinations preserve every unique physical card ID and deck counts",
+        "Replacement hands exclude rejected hand cards and do not mutate the other player's hand",
+        "First player skips first normal draw, begins with one AP, and official per-player AP curve grows and caps at three"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.SetupAndOrderedMulligansPreserveAllFiftyPhysicalCards",
+          "instances": 4,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.SetupResourceCurveCapsAtThreeAp",
+          "instances": 8,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_FUNC_007",
+      "name": "Process Phase Progression",
+      "expected": "Phases advance according to the implemented match flow. Unresolved mandatory decisions prevent inappropriate progression.",
+      "report_expected": "Phases advance according to the implemented match flow. Unresolved mandatory decisions prevent inappropriate progression.",
+      "checks": [
+        "Extra-draw decision blocks phase advance until answered",
+        "Accepting extra draw costs one AP and draws exactly one; declining spends nothing",
+        "Flow proceeds Move, Main, Attack, End and then opponent Draw with normal draw and two AP",
+        "Mandatory hand-limit choice prevents turn pass until exact discard completes",
+        "Mandatory When Played effect selection prevents Main exit until resolved"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.OfficialPhaseFlowWaitsForExtraDrawDecisionAndStartsOpponentsTurn",
+          "instances": 2,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.MandatoryHandLimitChoiceBlocksTurnPassUntilExactDiscard",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.MandatoryCardEffectChoiceBlocksPhaseUntilResolved",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_FUNC_008",
+      "name": "Validate AP and Energy Requirements",
+      "expected": "Legal actions apply the correct AP cost and Energy conditions. Insufficient resources cause rejection without partial payment or card movement.",
+      "report_expected": "Legal actions apply the correct AP cost and Energy conditions. Insufficient resources cause rejection without partial payment or card movement.",
+      "checks": [
+        "Legal Front-Line and Energy-Line character plays pay printed two AP",
+        "Required Energy is checked as a total and colour condition and is not consumed or rested",
+        "Insufficient AP, insufficient total Energy and wrong Energy colour reject atomically",
+        "Rejected action leaves authoritative state, source hand and field unchanged"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.LegalPlayPaysPrintedApAndChecksEnergyWithoutConsumingIt",
+          "instances": 2,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.InsufficientResourcesRejectBeforeAnyPaymentOrCardMovement",
+          "instances": 4,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_FUNC_009",
+      "name": "Reject Invalid Gameplay Commands",
+      "expected": "Wrong-player, wrong-phase, duplicate, outdated, and invalid-target commands are rejected without modifying the authoritative match state.",
+      "report_expected": "Wrong-player, wrong-phase, duplicate, outdated, and invalid-target commands are rejected without modifying the authoritative match state.",
+      "checks": [
+        "Wrong-player, wrong-phase, duplicate, stale-revision and invalid-target commands return the expected rejection",
+        "Every rejected command emits no events and leaves the complete canonical authoritative state byte-equivalent"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.InvalidGameplayCommandLeavesAuthoritativeStateByteEquivalent",
+          "instances": 5,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_FUNC_010",
+      "name": "Resolve Combat and Match Conclusion",
+      "expected": "Attack, block, BP comparison, damage, and applicable Triggers resolve in the required order. A confirmed victory produces a consistent result and prevents further gameplay actions.",
+      "report_expected": "Attack, block, BP comparison, damage, and applicable Triggers resolve in the required order. A confirmed victory produces a consistent result and prevents further gameplay actions.",
+      "checks": [
+        "Attack rests source and reserves/reveals damage Life before defender's trigger decisions",
+        "BP comparison sidelines equal-BP blocker while lower-BP attacker leaves both characters in play",
+        "Damage keyword selects its full damage count and Life remains pending until confirmation",
+        "Multiple Life cards reveal together; defender chooses next trigger; target trigger completes before next panel",
+        "Zero-Life victory waits until all revealed Life confirmations complete",
+        "Confirmed outcome and winner agree, pending combat state clears, and subsequent gameplay commands reject without mutation"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.MatchCore.Tests.ReportCoreFunctionalCasesTests.VictoryWaitsForLastLifeConfirmationThenRejectsFurtherGameplay",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.EqualBpSendsBlockerOutsideAndNeverSendsAttackerOutside",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.LowerBpAttackerDoesNotSidelineEitherCharacter",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.AttackResolutionTests.DamageKeywordReplacesDirectOneDamageAndAttackerSelectsAllLifeCards",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.MultipleLifeCardsRevealTogetherAndDefenderChoosesNextCard",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.SelectingOneImmediateTriggerReopensSelectionForTheOther",
+          "instances": 1,
+          "platform": "EditMode"
+        },
+        {
+          "method": "FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TargetTriggerFinishesBeforeNextTriggerPanelOpens",
+          "instances": 1,
+          "platform": "EditMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_MATCH_001",
+      "name": "Complete a Host–Client Match",
+      "expected": "Both players prepare valid decks, connect, complete setup, perform gameplay actions, and reach the same confirmed result without a blocking error or unresolved mandatory decision.",
+      "report_expected": "Both players prepare valid decks, connect, complete setup, perform gameplay actions, and reach the same confirmed result without a blocking error or unresolved mandatory decision.",
+      "checks": [
+        "Production valid 50-card decks initialise both participants",
+        "Actual NGO loopback carries every scripted gameplay command",
+        "Each accepted action synchronises both recipient public states and passes privacy scanning",
+        "The continuous scenario reaches confirmed victory with no mandatory choice left",
+        "Further gameplay after victory is rejected"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.ParticipantAHostsCompleteProductionDeckMatch",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_MATCH_002",
+      "name": "Complete a Match with Reversed Network Roles",
+      "expected": "After participants exchange Host and Client roles, both retain correct controls, player-specific views, and public-state synchronisation throughout the predefined match scenario.",
+      "report_expected": "After participants exchange Host and Client roles, both retain correct controls, player-specific views, and public-state synchronisation throughout the predefined match scenario.",
+      "checks": [
+        "Repeat the predefined production-deck scenario after exchanging participant Host/Client roles",
+        "Seat-authenticated commands, recipient privacy and public state are checked throughout"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.ParticipantBHostsAfterRolesAreReversed",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_001",
+      "name": "Establish Host and Client Connection",
+      "expected": "The Host starts a session, and one Client connects using valid connection settings. Each participant receives the correct player assignment.",
+      "report_expected": "The Host starts a session, and one Client connects using valid connection settings. Each participant receives the correct player assignment.",
+      "checks": [
+        "Actual production NGO Host and Client connect over loopback",
+        "Host has two connected peers and each recipient receives its own hand identities",
+        "Opponent hands remain redacted"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.ProductionNgoConnectsAndAssignsBothPlayerViews",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_002",
+      "name": "Handle an Unsuccessful Connection",
+      "expected": "Invalid or unavailable connection settings do not start a match. The application provides failure feedback and permits another connection attempt.",
+      "report_expected": "Invalid or unavailable connection settings do not start a match. The application provides failure feedback and permits another connection attempt.",
+      "checks": [
+        "Invalid connection settings are rejected before a match begins",
+        "The same client subsequently connects using valid settings",
+        "Production Bootstrap UI displays invalid-IP/port feedback",
+        "An actual unavailable loopback endpoint produces disconnect feedback and must reenable settings and retry controls"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry",
+          "instances": 1,
+          "platform": "PlayMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_003",
+      "name": "Synchronise Public Match State",
+      "expected": "After each accepted command, both participants display matching public state values for the same revision, including phase, resources, visible zones, and outcome.",
+      "report_expected": "After each accepted command, both participants display matching public state values for the same revision, including phase, resources, visible zones, and outcome.",
+      "checks": [
+        "After each accepted setup command both received snapshots have the authoritative revision",
+        "Public phase, resources, visible zone identities, counts and outcome agree"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.AcceptedSetupCommandsSynchronisePublicStateWithoutPrivatePayloads",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_004",
+      "name": "Enforce Host Authority",
+      "expected": "Client requests are validated by the Host. Requests attempting unauthorised player actions or invalid state changes are rejected.",
+      "report_expected": "Client requests are validated by the Host. Requests attempting unauthorised player actions or invalid state changes are rejected.",
+      "checks": [
+        "Host authenticates actual client messages",
+        "Wrong-seat and stale client actions are rejected with unchanged authoritative state"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.HostRejectsWrongSeatAndStaleClientRequestsAtomically",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_005",
+      "name": "Protect Private Gameplay Information",
+      "expected": "Player-specific payloads exclude unauthorized opponent card identities and deck order while retaining permitted information and correct zone counts.",
+      "report_expected": "Player-specific payloads exclude unauthorized opponent card identities and deck order while retaining permitted information and correct zone counts.",
+      "checks": [
+        "Actual received production NGO payloads omit raw opponent hand/deck/Life instance IDs",
+        "SnapshotPrivacyScanner checks complete player-specific projections and private choices"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.AcceptedSetupCommandsSynchronisePublicStateWithoutPrivatePayloads",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NET_006",
+      "name": "Handle Client Disconnection",
+      "expected": "Disconnection produces clear feedback and prevents the disconnected player from continuing to affect the match. Any supported recovery restores the correct player-specific state.",
+      "report_expected": "Disconnection produces clear feedback and prevents the disconnected player from continuing to affect the match. Any supported recovery restores the correct player-specific state.",
+      "checks": [
+        "Actual NGO client disconnection pauses authoritative commands",
+        "Connection status reports interruption",
+        "Automatic reconnection restores the same revision and correctly redacted snapshot"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.DisconnectionPausesCommandsAndRestoresPrivateState",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    },
+    {
+      "case_id": "UA_NFR_001",
+      "name": "Measure Local UI Responsiveness",
+      "expected": "At least 95% of the recorded normal local UI interactions provide visible feedback within one second under the specified test conditions.",
+      "report_expected": "At least 95% of the recorded normal local UI interactions provide visible feedback within one second under the specified test conditions.",
+      "checks": [
+        "Twenty individual normal local UI interactions alternate production confirmation Minimize and Restore buttons.",
+        "Each Stopwatch begins immediately before Button.onClick and ends after readback observes a changed automatically rendered UI frame (960 by 540 isolated camera RenderTexture).",
+        "Requires at least 19 of 20 interactions to render feedback within 1000 ms; stores each action, duration and rendered-change flag plus environment information in tmp/report-ui-response-times.json and NUnit output."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LocalButtonFeedbackIsRenderedWithinOneSecondForAtLeast95Percent",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Explicitly ignored with a Null graphics device; a -nographics result is not performance evidence.",
+        "Measures button-event dispatch to rendered feedback for confirmation controls, including next-frame and readback cost; excludes physical mouse input, display scanout, remote content and network delays.",
+        "Editor graphics fixture measurements apply only to the recorded environment and this interaction sample, not a Windows standalone compatibility claim."
+      ]
+    },
+    {
+      "case_id": "UA_NFR_002",
+      "name": "Display Essential Match Information",
+      "expected": "AP, generated Energy, Life count, current phase, and active-player information remain accessible on the main gameplay screen without opening a secondary menu.",
+      "report_expected": "AP, generated Energy, Life count, current phase, and active-player information remain accessible on the main gameplay screen without opening a secondary menu.",
+      "checks": [
+        "Production battle scene and presenter display AP, local/opponent generated Energy, both Life counts, phase and active-player information from authoritative snapshots for either local seat.",
+        "Tests Main, Attack/Battle and End phases plus Your turn/Opponent's turn; required labels must be active, nontransparent, attached to an enabled Canvas and overlap the gameplay viewport without opening a menu."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.MainGameplayScreenShowsResourcesLifePhaseAndActivePlayerForEitherSeat",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Checks production HUD geometry, visibility state and text; does not establish human readability or pixel-perfect layout at all resolutions."
+      ]
+    },
+    {
+      "case_id": "UA_NFR_003",
+      "name": "Indicate Legal Selections and Rejections",
+      "expected": "Valid targets display the appropriate selection feedback. Invalid targets do not appear valid, and rejected actions produce understandable feedback.",
+      "report_expected": "Valid targets display the appropriate selection feedback. Invalid targets do not appear valid, and rejected actions produce understandable feedback.",
+      "checks": [
+        "Production battle scene presents an enabled actionable outline for a permitted local hand card, none for a non-permitted hand card, and clears legality feedback at phase end.",
+        "Production gameplay rejection entry point for InsufficientActionPoints must result in active readable on-screen text explaining insufficient AP; a stored enum or Console message does not satisfy the assertion."
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot",
+          "instances": 1,
+          "platform": "PlayMode"
+        },
+        {
+          "method": "FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback",
+          "instances": 1,
+          "platform": "PlayMode"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": [
+        "Selection tests use authoritative availability snapshots to isolate presentation, rather than re-testing domain legality.",
+        "The rejection-feedback check can expose an existing implementation gap: its outcome must be read from the execution results, not assumed to pass."
+      ]
+    },
+    {
+      "case_id": "UA_NFR_004",
+      "name": "Run on the Target Windows Platform",
+      "expected": "The standalone application launches and completes the predefined playable-match scenario on a qualifying 64-bit Windows 11 computer without a blocking application error.",
+      "report_expected": "The standalone application launches and completes the predefined playable-match scenario on a qualifying 64-bit Windows 11 computer without a blocking application error.",
+      "checks": [
+        "Execute in actual Windows64 standalone test player, not Editor",
+        "Verify Windows 11 build and 64-bit process",
+        "Load production deck/data and complete the same playable network scenario without blocking error"
+      ],
+      "required": [
+        {
+          "method": "FYP.UA.Networking.Tests.ReportNetworkCasesTests.Windows64StandaloneCompletesPlayableMatch",
+          "instances": 1,
+          "platform": "StandaloneWindows64"
+        }
+      ],
+      "limitations": [],
+      "oracle_notes": [],
+      "scope_notes": []
+    }
+  ]
+}

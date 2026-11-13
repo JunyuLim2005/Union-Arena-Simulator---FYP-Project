@@ -1,0 +1,1 @@
+Diagnostic export only. Superseded after fixing NUnit child-summary handling, parameterized attribute counting, and separating scope notes from unmet clauses. Use the completed Report83 run linked by REPORT_83_RESULTS.md.

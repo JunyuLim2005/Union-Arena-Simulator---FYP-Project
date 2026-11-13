@@ -1,0 +1,664 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="95" result="Passed" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.7465999">
+  <test-suite type="TestSuite" id="2259" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1134" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.746600" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2251" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1077" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.704609" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="34392" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2252" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1077" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.684290" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2253" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1077" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.663454" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2254" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1077" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.639732" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2255" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1077" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:36Z" duration="2.617763" total="95" passed="95" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2067" name="UAOnlineSessionTests" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" testcasecount="49" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:35Z" duration="1.678508" total="49" passed="49" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2095" name="ClientDisconnectReconnectsSessionThenReattachesNgo" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ClientDisconnectReconnectsSessionThenReattachesNgo" methodname="ClientDisconnectReconnectsSessionThenReattachesNgo" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="2007892365" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.056423" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2083" name="ConcurrentLeaveCallsReturnTheSamePendingTask" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ConcurrentLeaveCallsReturnTheSamePendingTask" methodname="ConcurrentLeaveCallsReturnTheSamePendingTask" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1374364825" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.012661" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2070" name="CreateAttachesHostWithoutCallingLanStart" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.CreateAttachesHostWithoutCallingLanStart" methodname="CreateAttachesHostWithoutCallingLanStart" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1802086373" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.009777" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2102" name="DestroyedOwnerRetainsFailedLeaveForExplicitRetry" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.DestroyedOwnerRetainsFailedLeaveForExplicitRetry" methodname="DestroyedOwnerRetainsFailedLeaveForExplicitRetry" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="534920818" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.023835" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA online leave failed on destroy: UAOnlineException
+]]></output>
+                </test-case>
+                <test-case id="2104" name="DisplayNameCanChangeOnlyWhileBrowsing" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.DisplayNameCanChangeOnlyWhileBrowsing" methodname="DisplayNameCanChangeOnlyWhileBrowsing" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="2016931286" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.005492" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2105" name="DisposeDuringPendingCreateCleansMembership" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.DisposeDuringPendingCreateCleansMembership" methodname="DisposeDuringPendingCreateCleansMembership" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="22603892" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.004998" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2103" name="EmptyReplacementOwnerCannotErasePendingCleanup" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.EmptyReplacementOwnerCannotErasePendingCleanup" methodname="EmptyReplacementOwnerCannotErasePendingCleanup" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="729333544" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.007331" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[UA online leave failed on destroy: UAOnlineException
+]]></output>
+                </test-case>
+                <test-case id="2081" name="EntryErrorSurvivesCleanupFailureAndLeavesRetryableState" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.EntryErrorSurvivesCleanupFailureAndLeavesRetryableState" methodname="EntryErrorSurvivesCleanupFailureAndLeavesRetryableState" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="191599664" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.011307" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2078" name="FailedLeaveKeepsMembershipBlockedUntilRetrySucceeds" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.FailedLeaveKeepsMembershipBlockedUntilRetrySucceeds" methodname="FailedLeaveKeepsMembershipBlockedUntilRetrySucceeds" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="348511467" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006140" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2100" name="HostLossCleansUpAndReturnsToBrowsingWithoutMigration" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.HostLossCleansUpAndReturnsToBrowsingWithoutMigration" methodname="HostLossCleansUpAndReturnsToBrowsingWithoutMigration" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1572187738" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.008164" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2092" name="HostPhaseUpdatesStatusAndLockButClientDoesNot" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.HostPhaseUpdatesStatusAndLockButClientDoesNot" methodname="HostPhaseUpdatesStatusAndLockButClientDoesNot" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="326451288" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.011584" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2089" name="HostPhaseWritesSerializeAndLeaveWaitsForTheirDrain" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.HostPhaseWritesSerializeAndLeaveWaitsForTheirDrain" methodname="HostPhaseWritesSerializeAndLeaveWaitsForTheirDrain" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1431372120" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.004526" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2086" name="IgnoredEntryCancellationKeepsOwnershipWithoutExtendingMembershipDeadline" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.IgnoredEntryCancellationKeepsOwnershipWithoutExtendingMembershipDeadline" methodname="IgnoredEntryCancellationKeepsOwnershipWithoutExtendingMembershipDeadline" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1407539827" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.040451" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2087" name="IgnoredLeaveCancellationReturnsAtDeadlineAndRetryOwnsOriginalTask" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.IgnoredLeaveCancellationReturnsAtDeadlineAndRetryOwnsOriginalTask" methodname="IgnoredLeaveCancellationReturnsAtDeadlineAndRetryOwnsOriginalTask" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1674427418" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.036687" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2088" name="IgnoredPhaseCancellationReportsDeadlineAndBlocksCleanupUntilDrained" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.IgnoredPhaseCancellationReportsDeadlineAndBlocksCleanupUntilDrained" methodname="IgnoredPhaseCancellationReportsDeadlineAndBlocksCleanupUntilDrained" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1598472390" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.069678" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2068" name="InitializeAndRefreshExposeOnlyCompatibleJoinableRooms" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.InitializeAndRefreshExposeOnlyCompatibleJoinableRooms" methodname="InitializeAndRefreshExposeOnlyCompatibleJoinableRooms" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="611055624" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006226" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2097" name="InRoomObserverCannotRestartSynchronousReconnect" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.InRoomObserverCannotRestartSynchronousReconnect" methodname="InRoomObserverCannotRestartSynchronousReconnect" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="422790078" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006224" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2075" name="JoiningSecondSeatAcceptsTwoOfTwoMembership" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoiningSecondSeatAcceptsTwoOfTwoMembership" methodname="JoiningSecondSeatAcceptsTwoOfTwoMembership" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="335604968" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.005755" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2076" name="JoinRequiresJoinableListedRoomBeforeSdkCall" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoinRequiresJoinableListedRoomBeforeSdkCall" methodname="JoinRequiresJoinableListedRoomBeforeSdkCall" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="364500286" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006507" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2071" name="JoinRevalidatesAndCleansPartialMembershipOnAttachFailure" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoinRevalidatesAndCleansPartialMembershipOnAttachFailure" methodname="JoinRevalidatesAndCleansPartialMembershipOnAttachFailure" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="647863408" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.009327" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2074" name="JoinRevalidatesMembershipBeforeAttach" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoinRevalidatesMembershipBeforeAttach" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.016487" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2072" name="JoinRevalidatesMembershipBeforeAttach(Closing,1,&quot;1&quot;,RoomClosed)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoinRevalidatesMembershipBeforeAttach(Closing,1,&quot;1&quot;,RoomClosed)" methodname="JoinRevalidatesMembershipBeforeAttach" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="867419069" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.007514" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2073" name="JoinRevalidatesMembershipBeforeAttach(WaitingForPlayer,1,&quot;2&quot;,IncompatibleVersion)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.JoinRevalidatesMembershipBeforeAttach(WaitingForPlayer,1,&quot;2&quot;,IncompatibleVersion)" methodname="JoinRevalidatesMembershipBeforeAttach" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1448245350" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.003567" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2085" name="LeaveDeadlineIncludesWaitingForPendingCreate" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.LeaveDeadlineIncludesWaitingForPendingCreate" methodname="LeaveDeadlineIncludesWaitingForPendingCreate" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="420612850" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.043702" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2084" name="LeavingStateObserverFailureDoesNotStrandCleanup" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.LeavingStateObserverFailureDoesNotStrandCleanup" methodname="LeavingStateObserverFailureDoesNotStrandCleanup" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1804444147" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006533" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2077" name="MembershipOperationsSerializeAndLeaveIsIdempotent" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.MembershipOperationsSerializeAndLeaveIsIdempotent" methodname="MembershipOperationsSerializeAndLeaveIsIdempotent" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="823738642" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.005994" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2101" name="OnlineOwnerWaitsForLeaveBeforeDisposalAndSceneLoad" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.OnlineOwnerWaitsForLeaveBeforeDisposalAndSceneLoad" methodname="OnlineOwnerWaitsForLeaveBeforeDisposalAndSceneLoad" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="161117380" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.014429" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2090" name="PhaseErrorObserverFailureDoesNotBlockLaterUpdatesOrLeave" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PhaseErrorObserverFailureDoesNotBlockLaterUpdatesOrLeave" methodname="PhaseErrorObserverFailureDoesNotBlockLaterUpdatesOrLeave" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="256089471" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.009855" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2118" name="PlatformErrorsRaiseStableEnglishMessages" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:34Z" duration="0.059824" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2106" name="PlatformErrorsRaiseStableEnglishMessages(InitializationFailed,&quot;Unable to initialize online services&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(InitializationFailed,&quot;Unable to initialize online services&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="648727526" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006059" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2107" name="PlatformErrorsRaiseStableEnglishMessages(SignInFailed,&quot;Anonymous sign-in failed&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(SignInFailed,&quot;Anonymous sign-in failed&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="2096587293" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.003551" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2108" name="PlatformErrorsRaiseStableEnglishMessages(QueryFailed,&quot;Unable to retrieve the room list&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(QueryFailed,&quot;Unable to retrieve the room list&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="463463223" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006385" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2109" name="PlatformErrorsRaiseStableEnglishMessages(RoomClosed,&quot;The room is closed&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(RoomClosed,&quot;The room is closed&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1325393254" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.004192" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2110" name="PlatformErrorsRaiseStableEnglishMessages(RoomFull,&quot;The room is full&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(RoomFull,&quot;The room is full&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="885422853" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.003855" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2111" name="PlatformErrorsRaiseStableEnglishMessages(IncompatibleVersion,&quot;Game or card data versions are incompatible&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(IncompatibleVersion,&quot;Game or card data versions are incompatible&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="533574947" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.005772" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2112" name="PlatformErrorsRaiseStableEnglishMessages(RelayFailed,&quot;Unable to create the Relay connection&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(RelayFailed,&quot;Unable to create the Relay connection&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="875413586" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.006526" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2113" name="PlatformErrorsRaiseStableEnglishMessages(ConnectionFailed,&quot;Unable to connect to the host&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(ConnectionFailed,&quot;Unable to connect to the host&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="456108315" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.004052" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2114" name="PlatformErrorsRaiseStableEnglishMessages(Timeout,&quot;Connection timed out&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(Timeout,&quot;Connection timed out&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1034617503" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:33Z" duration="0.003238" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2115" name="PlatformErrorsRaiseStableEnglishMessages(HostLeft,&quot;The host disconnected. The match has ended.&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(HostLeft,&quot;The host disconnected. The match has ended.&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="743111827" result="Passed" start-time="2026-11-07 04:11:33Z" end-time="2026-11-07 04:11:34Z" duration="0.002521" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2116" name="PlatformErrorsRaiseStableEnglishMessages(ServiceUnavailable,&quot;Online services are temporarily unavailable&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(ServiceUnavailable,&quot;Online services are temporarily unavailable&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="262297640" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.002838" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2117" name="PlatformErrorsRaiseStableEnglishMessages(InvalidInput,&quot;The name or deck is invalid&quot;)" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlatformErrorsRaiseStableEnglishMessages(InvalidInput,&quot;The name or deck is invalid&quot;)" methodname="PlatformErrorsRaiseStableEnglishMessages" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1506846474" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.003436" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2093" name="PlayerNamesAreCopiedAndClearedOnLeave" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.PlayerNamesAreCopiedAndClearedOnLeave" methodname="PlayerNamesAreCopiedAndClearedOnLeave" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1503813054" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.008885" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2099" name="ReconnectAcceptsAnExistingLockedMatch" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ReconnectAcceptsAnExistingLockedMatch" methodname="ReconnectAcceptsAnExistingLockedMatch" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1292443144" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.006465" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2096" name="ReconnectingObserverCanAwaitOwnedOperationSynchronously" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ReconnectingObserverCanAwaitOwnedOperationSynchronously" methodname="ReconnectingObserverCanAwaitOwnedOperationSynchronously" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1460577317" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.007032" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2098" name="ReconnectingObserverLeaveOwnsOperationBeforeSdkStarts" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ReconnectingObserverLeaveOwnsOperationBeforeSdkStarts" methodname="ReconnectingObserverLeaveOwnsOperationBeforeSdkStarts" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="206273855" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.008135" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2069" name="RefreshSkipsWhileBusyAndWithinRefreshInterval" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.RefreshSkipsWhileBusyAndWithinRefreshInterval" methodname="RefreshSkipsWhileBusyAndWithinRefreshInterval" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1167764187" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.004122" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2082" name="ThrowingErrorObserverPreservesEntryFailureCleanupState" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ThrowingErrorObserverPreservesEntryFailureCleanupState" methodname="ThrowingErrorObserverPreservesEntryFailureCleanupState" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="284137685" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.008132" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2079" name="ThrowingErrorObserverPreservesLeaveErrorAndRetry" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.ThrowingErrorObserverPreservesLeaveErrorAndRetry" methodname="ThrowingErrorObserverPreservesLeaveErrorAndRetry" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1857101112" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.007191" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2091" name="TimedOutCreateCleansMembershipAndReturnsToBrowsing" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.TimedOutCreateCleansMembershipAndReturnsToBrowsing" methodname="TimedOutCreateCleansMembershipAndReturnsToBrowsing" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="418212412" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.028172" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2080" name="TimedOutLeaveRetainsMembershipForRetry" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.TimedOutLeaveRetainsMembershipForRetry" methodname="TimedOutLeaveRetainsMembershipForRetry" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="1171455953" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:34Z" duration="0.037028" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2094" name="TransientReconnectFailureRetainsRoomAndRetries" fullname="FYP.UA.Networking.Tests.UAOnlineSessionTests.TransientReconnectFailureRetainsRoomAndRetries" methodname="TransientReconnectFailureRetainsRoomAndRetries" classname="FYP.UA.Networking.Tests.UAOnlineSessionTests" runstate="Runnable" seed="2137099461" result="Passed" start-time="2026-11-07 04:11:34Z" end-time="2026-11-07 04:11:35Z" duration="1.012595" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2119" name="UAReconnectTests" fullname="FYP.UA.Networking.Tests.UAReconnectTests" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="46" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:36Z" duration="0.907172" total="46" passed="46" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2162" name="AutomaticReconnectRequestSendFailureEndsSafely" fullname="FYP.UA.Networking.Tests.UAReconnectTests.AutomaticReconnectRequestSendFailureEndsSafely" methodname="AutomaticReconnectRequestSendFailureEndsSafely" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1973055245" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.023930" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2167" name="BattleBindingAllowsAttackIntentRetryAfterCommandRejection" fullname="FYP.UA.Networking.Tests.UAReconnectTests.BattleBindingAllowsAttackIntentRetryAfterCommandRejection" methodname="BattleBindingAllowsAttackIntentRetryAfterCommandRejection" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="255736536" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.492607" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2168" name="BattleBindingHydratesSnapshotReceivedBeforeSceneBinding" fullname="FYP.UA.Networking.Tests.UAReconnectTests.BattleBindingHydratesSnapshotReceivedBeforeSceneBinding" methodname="BattleBindingHydratesSnapshotReceivedBeforeSceneBinding" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1720683439" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.025117" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2170" name="BattleBindingIgnoresCoordinatorCallbacksAfterDispose" fullname="FYP.UA.Networking.Tests.UAReconnectTests.BattleBindingIgnoresCoordinatorCallbacksAfterDispose" methodname="BattleBindingIgnoresCoordinatorCallbacksAfterDispose" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="203536505" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.007873" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2169" name="BattleBindingInitialHydrationPreservesLaterRecoveryLatch" fullname="FYP.UA.Networking.Tests.UAReconnectTests.BattleBindingInitialHydrationPreservesLaterRecoveryLatch" methodname="BattleBindingInitialHydrationPreservesLaterRecoveryLatch" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="796240054" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.105791" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="2157" name="ClientRequestSnapshotUsesStoredGrantWithoutExposingRawWire" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ClientRequestSnapshotUsesStoredGrantWithoutExposingRawWire" methodname="ClientRequestSnapshotUsesStoredGrantWithoutExposingRawWire" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1487437913" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.002007" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2158" name="ClientTemporaryTransportLossRestartsAndAutomaticallyRequestsRecovery" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ClientTemporaryTransportLossRestartsAndAutomaticallyRequestsRecovery" methodname="ClientTemporaryTransportLossRestartsAndAutomaticallyRequestsRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="134779760" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.001511" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2139" name="DisconnectRetainsSeatPausesMatchAndLeavesNextConnectionUnbound" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DisconnectRetainsSeatPausesMatchAndLeavesNextConnectionUnbound" methodname="DisconnectRetainsSeatPausesMatchAndLeavesNextConnectionUnbound" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1464289625" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.004407" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2161" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.007751" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2159" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery(False)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery(False)" methodname="DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1838176540" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.001421" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2160" name="DuplicateClientDisconnectDoesNotAbortPendingRecovery(True)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateClientDisconnectDoesNotAbortPendingRecovery(True)" methodname="DuplicateClientDisconnectDoesNotAbortPendingRecovery" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1578298962" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.001026" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2126" name="DuplicateDisconnectActivationDoesNotExtendGrace" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateDisconnectActivationDoesNotExtendGrace" methodname="DuplicateDisconnectActivationDoesNotExtendGrace" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1152577090" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.002240" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2154" name="DuplicateDisconnectAndCallbacksAfterDisposeAreIdempotent" fullname="FYP.UA.Networking.Tests.UAReconnectTests.DuplicateDisconnectAndCallbacksAfterDisposeAreIdempotent" methodname="DuplicateDisconnectAndCallbacksAfterDisposeAreIdempotent" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="222239921" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.000873" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2124" name="ExpiredWrongMalformedOtherSeatAndReplayTokensAreRejected" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ExpiredWrongMalformedOtherSeatAndReplayTokensAreRejected" methodname="ExpiredWrongMalformedOtherSeatAndReplayTokensAreRejected" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="334510653" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.000794" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2123" name="GraceStartsAtDisconnectAndIncludesExactThirtySecondBoundary" fullname="FYP.UA.Networking.Tests.UAReconnectTests.GraceStartsAtDisconnectAndIncludesExactThirtySecondBoundary" methodname="GraceStartsAtDisconnectAndIncludesExactThirtySecondBoundary" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="54568865" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.001333" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2120" name="GrantsUseDistinctStrict128BitTokensWithoutRetainingRawToken" fullname="FYP.UA.Networking.Tests.UAReconnectTests.GrantsUseDistinctStrict128BitTokensWithoutRetainingRawToken" methodname="GrantsUseDistinctStrict128BitTokensWithoutRetainingRawToken" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="412388786" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.003303" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2165" name="IntentionalHostEndAlsoNotifiesAnUnboundReconnectCandidate" fullname="FYP.UA.Networking.Tests.UAReconnectTests.IntentionalHostEndAlsoNotifiesAnUnboundReconnectCandidate" methodname="IntentionalHostEndAlsoNotifiesAnUnboundReconnectCandidate" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="825256459" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.004647" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2164" name="IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart" fullname="FYP.UA.Networking.Tests.UAReconnectTests.IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart" methodname="IntentionalHostEndIsTypedAndClientNeverAttemptsMigrationOrRestart" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="790695506" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.001791" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2155" name="InvalidRevisionOrExpiredRequestEndsSafelyWithoutPollution" fullname="FYP.UA.Networking.Tests.UAReconnectTests.InvalidRevisionOrExpiredRequestEndsSafelyWithoutPollution" methodname="InvalidRevisionOrExpiredRequestEndsSafelyWithoutPollution" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1029329364" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.003437" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2121" name="LostRefreshKeepsPreviousGrantUntilOriginalDeadlineAndConsumesBoth" fullname="FYP.UA.Networking.Tests.UAReconnectTests.LostRefreshKeepsPreviousGrantUntilOriginalDeadlineAndConsumesBoth" methodname="LostRefreshKeepsPreviousGrantUntilOriginalDeadlineAndConsumesBoth" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1431452313" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.000972" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2166" name="ProductionBattleBindingUsesCoordinatorAndDisablesInMemoryHost" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ProductionBattleBindingUsesCoordinatorAndDisablesInMemoryHost" methodname="ProductionBattleBindingUsesCoordinatorAndDisablesInMemoryHost" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="459522255" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.036429" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 1: step None -> None, cues=
+[UACombatAnimation] Revision 1: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="2140" name="RebindAtomicallyMapsSeatSendsCurrentPrivateSnapshotAndRotates" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindAtomicallyMapsSeatSendsCurrentPrivateSnapshotAndRotates" methodname="RebindAtomicallyMapsSeatSendsCurrentPrivateSnapshotAndRotates" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="372303743" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.018243" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2145" name="RebindOmitsEmptyAttackEndQueueWhileNestedSessionContinues" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindOmitsEmptyAttackEndQueueWhileNestedSessionContinues" methodname="RebindOmitsEmptyAttackEndQueueWhileNestedSessionContinues" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1617848295" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.023383" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2141" name="RebindPreservesSelectedLifeTriggerBeforeActivationConfirmation" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindPreservesSelectedLifeTriggerBeforeActivationConfirmation" methodname="RebindPreservesSelectedLifeTriggerBeforeActivationConfirmation" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="455980365" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.049483" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2144" name="RebindRestoresAttackEndQueueWithoutReplayingProcessedSource" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindRestoresAttackEndQueueWithoutReplayingProcessedSource" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.015205" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2142" name="RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(False)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(False)" methodname="RebindRestoresAttackEndQueueWithoutReplayingProcessedSource" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1435553776" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.008941" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2143" name="RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(True)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindRestoresAttackEndQueueWithoutReplayingProcessedSource(True)" methodname="RebindRestoresAttackEndQueueWithoutReplayingProcessedSource" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="775058134" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.002302" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2153" name="RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.004572" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2151" name="RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(4,False)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(4,False)" methodname="RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="622949648" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.002325" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2152" name="RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(3,True)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority(3,True)" methodname="RebindSendFailureOrDisconnectDuringResultNeverLeavesAuthority" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1381451646" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:35Z" duration="0.000566" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2136" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:36Z" duration="0.011761" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2128" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="275431111" result="Passed" start-time="2026-11-07 04:11:35Z" end-time="2026-11-07 04:11:36Z" duration="0.007645" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2129" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:null,\&quot;lastKnownRevision\&quot;:0}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:null,\&quot;lastKnownRevision\&quot;:0}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="2049348426" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000405" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2130" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:\&quot;0\&quot;}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:\&quot;0\&quot;}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="728691272" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000125" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2131" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0,\&quot;extra\&quot;:true}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0,\&quot;extra\&quot;:true}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1109165234" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000204" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2132" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;token\&quot;:\&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\&quot;,\&quot;lastKnownRevision\&quot;:0}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;token\&quot;:\&quot;bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\&quot;,\&quot;lastKnownRevision\&quot;:0}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="184549128" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.001172" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2133" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{'version':1,'kind':2,'token':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','lastKnownRevision':0}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{'version':1,'kind':2,'token':'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','lastKnownRevision':0}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1932024445" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000090" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2134" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,/*x*/\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,/*x*/\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="71386746" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000064" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2135" name="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0,}&quot;)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson(&quot;{\&quot;version\&quot;:1,\&quot;kind\&quot;:2,\&quot;token\&quot;:\&quot;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&quot;,\&quot;lastKnownRevision\&quot;:0,}&quot;)" methodname="ReconnectCodecRejectsAmbiguousMissingAndNonStandardJson" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="757005829" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000054" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2137" name="ReconnectCodecRejectsInvalidUtf8OversizeAndInvalidValues" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsInvalidUtf8OversizeAndInvalidValues" methodname="ReconnectCodecRejectsInvalidUtf8OversizeAndInvalidValues" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1053639128" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.006010" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2138" name="ReconnectCodecRejectsMalformedShapeMatrixForEveryKind" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRejectsMalformedShapeMatrixForEveryKind" methodname="ReconnectCodecRejectsMalformedShapeMatrixForEveryKind" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1013154475" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.004014" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2127" name="ReconnectCodecRoundTripsEveryExactTypedShape" fullname="FYP.UA.Networking.Tests.UAReconnectTests.ReconnectCodecRoundTripsEveryExactTypedShape" methodname="ReconnectCodecRoundTripsEveryExactTypedShape" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1334271586" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.007154" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2150" name="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.019381" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2146" name="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(SelectingInitialLife,0,1,0)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(SelectingInitialLife,0,1,0)" methodname="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="424882754" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.005529" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2147" name="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(AwaitingBlockDecision,1,1,0)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(AwaitingBlockDecision,1,1,0)" methodname="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1657363524" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.004971" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2148" name="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(SelectingBlocker,1,1,0)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(SelectingBlocker,1,1,0)" methodname="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1926460654" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.003429" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2149" name="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(AdjustingImpactLife,2,2,1)" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats(AdjustingImpactLife,2,2,1)" methodname="RecoveryRestoresApprovedOpaqueLifeReservationsForBothSeats" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="2109565401" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.003588" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2122" name="RefreshWindowRetainsOnlyLatestTwoHashesWithoutExtendingGrace" fullname="FYP.UA.Networking.Tests.UAReconnectTests.RefreshWindowRetainsOnlyLatestTwoHashesWithoutExtendingGrace" methodname="RefreshWindowRetainsOnlyLatestTwoHashesWithoutExtendingGrace" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="923475072" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000897" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2156" name="StaleRevisionStillReturnsTheCurrentViewerSnapshot" fullname="FYP.UA.Networking.Tests.UAReconnectTests.StaleRevisionStillReturnsTheCurrentViewerSnapshot" methodname="StaleRevisionStillReturnsTheCurrentViewerSnapshot" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="516819184" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.004448" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2125" name="SuccessfulRebindRotatesToANewDormantToken" fullname="FYP.UA.Networking.Tests.UAReconnectTests.SuccessfulRebindRotatesToANewDormantToken" methodname="SuccessfulRebindRotatesToANewDormantToken" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1770242100" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.001003" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2163" name="SuddenHostDropWithoutEndMessageTimesOutClientSafely" fullname="FYP.UA.Networking.Tests.UAReconnectTests.SuddenHostDropWithoutEndMessageTimesOutClientSafely" methodname="SuddenHostDropWithoutEndMessageTimesOutClientSafely" classname="FYP.UA.Networking.Tests.UAReconnectTests" runstate="Runnable" seed="1130307942" result="Passed" start-time="2026-11-07 04:11:36Z" end-time="2026-11-07 04:11:36Z" duration="0.000935" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

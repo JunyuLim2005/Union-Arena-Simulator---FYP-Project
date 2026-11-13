@@ -1,0 +1,526 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-pc02bt
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-pc02bt
+  m_GUID: 05e54b06add878d4689e1d34a20f36b3
+  m_SerializeEntries:
+  - m_GUID: 06eed63a876b19247ab40c771b377628
+    m_Address: images/PC02BT_NIK-2-010PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0fc8d5887c1849945b9aa8ee02e47ed1
+    m_Address: "images/PC02BT_NIK-2-043PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 136aa97384d50bf46994a5a82925d30c
+    m_Address: images/PC02BT_NIK-2-002PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 16aeb98e113a13b449be737cc533de74
+    m_Address: images/PC02BT_NIK-2-001PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 18db81b974fa311458dfa0caf63c7a6a
+    m_Address: "images/PC02BT_NIK-2-045PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1a438be962469ce479b732843a2c8485
+    m_Address: images/PC02BT_NIK-AP02
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1a6718a1066a96f44b581d340984fced
+    m_Address: "images/PC02BT_NIK-2-006PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1cd8ef88881ad28498bb07d4c75be5a2
+    m_Address: "images/PC02BT_NIK-2-003PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1d13040fda8aa444bae667104b0fc641
+    m_Address: images/PC02BT_NIK-2-029PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1ffc8911daf74304287f25e9393a5e15
+    m_Address: images/PC02BT_NIK-2-003PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 222dd2db52d93ac40a6edfbcbcf1ce39
+    m_Address: images/PC02BT_NIK-2-026PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 27c11854af051274e87d2767815e288a
+    m_Address: images/PC02BT_NIK-2-023PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2b482f4f47774254486871667e157381
+    m_Address: images/PC02BT_NIK-2-014PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2d002a0a3ccf8f64d88bba4d48505aad
+    m_Address: images/PC02BT_NIK-2-039PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 356d0415c97c6164e9dcc7c3927f9bd8
+    m_Address: "images/PC02BT_NIK-2-048PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 38899bb9e06f0344e899bbd419346520
+    m_Address: "images/PC02BT_NIK-2-025PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3ae3f7796a0ac1b4e8f3ef11c2d893e1
+    m_Address: images/PC02BT_NIK-2-017PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3cc2533684bcee646a8272bf514f83ef
+    m_Address: images/PC02BT_NIK-2-012PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d0e3296d3a0a27438a210f069cf9255
+    m_Address: images/PC02BT_NIK-2-035PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3dddda4c60fbd3b42b9ba15d7a1afb4a
+    m_Address: images/PC02BT_NIK-2-047PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3e550136188c16045b74cda38b8af695
+    m_Address: images/PC02BT_NIK-2-042PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 40cb069b09e6f7c448de48a8c30870b0
+    m_Address: images/PC02BT_NIK-2-040PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 40d43554bf016b3488d3ed97887f39eb
+    m_Address: "images/PC02BT_NIK-2-011PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 43ab9071ce8bf4640a4151f662fdfbeb
+    m_Address: "images/PC02BT_NIK-2-015PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 486ee1c2a2e908448999f2dfba10b139
+    m_Address: images/PC02BT_NIK-2-025PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4960dcd87d32997458b0dfe63d360744
+    m_Address: images/PC02BT_NIK-2-038PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4c21fa9547e2944438a2c6a31d68b8e8
+    m_Address: images/PC02BT_NIK-2-005PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 51c9c49b84baae14b9ca032645508558
+    m_Address: images/PC02BT_NIK-2-019PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5217dd81e681d0043ab8a5b5bfd1d820
+    m_Address: images/PC02BT_NIK-2-006PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 52defff1f4d9aaf45b3b54bfafc3cbdd
+    m_Address: images/PC02BT_NIK-2-051PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 53fd65415a0617648aa1536fbf6f3560
+    m_Address: images/PC02BT_NIK-2-008PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 57e994517c0e4484c9ec4e0cf36a7384
+    m_Address: "images/PC02BT_NIK-2-040PcSR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5b43e3be29453f94bbbb3a5977c79f8f
+    m_Address: "images/PC02BT_NIK-2-029PcC\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5d181652f4bd3e94488ea3f7b3a465b3
+    m_Address: images/PC02BT_NIK-2-037PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5fbbd4f913d6b924d92bebc379a418b4
+    m_Address: images/PC02BT_NIK-2-021PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 62f895b65422c5c439e9ca4f934e8fab
+    m_Address: images/PC02BT_NIK-2-032PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 63c7c14ed26b66f439a2410103c08608
+    m_Address: "images/PC02BT_NIK-2-028PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 643d99b7e444de4498c191e46bf7c978
+    m_Address: images/PC02BT_NIK-2-043PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7223914d17ea49747a7cb38dbef6671a
+    m_Address: images/PC02BT_NIK-2-050PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 746804aec97a9004bb6d18a092065130
+    m_Address: images/PC02BT_NIK-2-013PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 76ac74aaade76a046b89b0e6553ff8e5
+    m_Address: images/PC02BT_NIK-2-011PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 77814a469c20d4344b076d3d9b578707
+    m_Address: "images/PC02BT_NIK-2-015PcSR\u2605\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 778f0d80849862f49a2cfa9508579f89
+    m_Address: images/PC02BT_NIK-AP03
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 81ea6810e50da904f92289b9a9265a4e
+    m_Address: images/PC02BT_NIK-2-015PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 830eb8f47fd2a364e9258171936087dd
+    m_Address: images/PC02BT_NIK-2-007PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 833e20346a6344c498e7d65099879ff8
+    m_Address: "images/PC02BT_NIK-2-022PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8459ff01d9c10034da734bf10c2cb193
+    m_Address: "images/PC02BT_NIK-2-004PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 85654ba761aa461498c1c6807d75006b
+    m_Address: images/PC02BT_NIK-2-046PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 875bf71fcf991db4eaadf05c2e2cfefe
+    m_Address: "images/PC02BT_NIK-2-035PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8ae3432d7ca97ed46a96308d32e5be38
+    m_Address: images/PC02BT_NIK-2-016PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8be66e618474d5443ae4aaabe08fc4ab
+    m_Address: images/PC02BT_NIK-2-030PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 904f83cc432bc9b4e8a14db2b40df09f
+    m_Address: images/PC02BT_NIK-2-048PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 95a476bf18946d9489153cc2df7f5289
+    m_Address: "images/PC02BT_NIK-2-031PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d1b0772e3849ad4c88ba0b769c7b91c
+    m_Address: images/PC02BT_NIK-2-041PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d80b26e85ba9d64ab024234964f1da5
+    m_Address: images/PC02BT_NIK-2-033PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9e93d8bf114c40541934248bdf8319c5
+    m_Address: images/PC02BT_NIK-2-049PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a10e476f691c7064ca6bf9d733c55a45
+    m_Address: images/PC02BT_NIK-2-018PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a2d1590eb4bee6a448739ffe42adb6d7
+    m_Address: images/PC02BT_NIK-2-004PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a3b2d2525da091341b19560abb7c9a5b
+    m_Address: "images/PC02BT_NIK-2-037PcSR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a5d4c1ed35dd207438359ef9e627f1d1
+    m_Address: "images/PC02BT_NIK-2-019PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a7c1e8606377656429c245f318eff079
+    m_Address: images/PC02BT_NIK-2-009PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a947ec963601d7e46b99d7abc80ecf48
+    m_Address: images/PC02BT_NIK-2-024PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ab23c9469e940134f981215e1218fd85
+    m_Address: "images/PC02BT_NIK-2-036PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aea3d9370aefdf4489f822a2a7285e65
+    m_Address: "images/PC02BT_NIK-2-050PcSR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b37ef600f3504584893a0262cf343530
+    m_Address: images/PC02BT_NIK-2-028PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b7301ffa97c189244910fc9a9d172387
+    m_Address: "images/PC02BT_NIK-2-008PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bb5edd984ee1cde40a69cbd85cd7f2fc
+    m_Address: images/PC02BT_NIK-2-031PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: be0500cda3c7ea7448fc33edd6534f66
+    m_Address: images/PC02BT_NIK-2-022PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bf491a729d5a0e0468b9358371fd6e19
+    m_Address: images/PC02BT_NIK-2-045PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c24af33b398fbbe4b89cb391f8991ce1
+    m_Address: images/PC02BT_NIK-2-036PcSR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c312642aec5ef17449d4dc13cb4b6d74
+    m_Address: "images/PC02BT_NIK-2-014PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cec443e3da6da6345a872cff01fb9fe1
+    m_Address: images/PC02BT_NIK-AP06
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d6a96e9a3ad6e8c4db7d6997348d15dd
+    m_Address: images/PC02BT_NIK-2-034PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d8b3c453148dd6643b39b565daa186e7
+    m_Address: images/PC02BT_NIK-2-027PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dbc761f104000754eb366d5218655958
+    m_Address: "images/PC02BT_NIK-2-044PcR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: de9ffbbdbefe44c47a7db5c1d0f79145
+    m_Address: "images/PC02BT_NIK-2-036PcSR\u2605\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e58f313e06669c04ba08a55f954775e4
+    m_Address: images/PC02BT_NIK-2-020PcC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e6bffa19d3069214dadaff65d6cbb82d
+    m_Address: images/PC02BT_NIK-AP05
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e720b7670b0fcba4786aa339bf468775
+    m_Address: "images/PC02BT_NIK-2-032PcC\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ee6790892ed486542bb022ba51193321
+    m_Address: images/PC02BT_NIK-2-044PcR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef3d94552051748418b831db1eea2355
+    m_Address: images/PC02BT_NIK-AP04
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f41863504f0c59b429f5f1696bd19a92
+    m_Address: images/PC02BT_NIK-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f5ab24c009fa1f846958b6929a28ef07
+    m_Address: "images/PC02BT_NIK-2-005PcSR\u2605\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fe1d4a2e15ab8cd4ab38a719bb7a6eea
+    m_Address: "images/PC02BT_NIK-2-017PcSR\u2605"
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: a0e714fa3b1ed2a4cb69a84de0a90fd3, type: 2}

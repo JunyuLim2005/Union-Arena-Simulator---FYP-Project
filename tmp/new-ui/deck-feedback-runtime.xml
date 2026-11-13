@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.9982935">
+  <test-suite type="TestSuite" id="2226" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1107" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.998294" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2218" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.968412" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="26768" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2219" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.943664" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2220" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.905192" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2221" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.821148" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2222" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1050" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.792576" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1158" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="367" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.729722" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1184" name="EmptySavedDeckDropdownShowsSentenceCaseSentinel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EmptySavedDeckDropdownShowsSentenceCaseSentinel" methodname="EmptySavedDeckDropdownShowsSentenceCaseSentinel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1016097294" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:41Z" duration="0.404051" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1204" name="RejectedDeckSaveShowsExactErrorAndKeepsDeckCount" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RejectedDeckSaveShowsExactErrorAndKeepsDeckCount" methodname="RejectedDeckSaveShowsExactErrorAndKeepsDeckCount" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="410539679" result="Passed" start-time="2026-11-06 11:53:41Z" end-time="2026-11-06 11:53:42Z" duration="0.125441" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[存档] 失败: Deck cannot be validated because the card database is unavailable.
+]]></output>
+                </test-case>
+                <test-case id="1185" name="SavedDeckNamedLikeEmptyPlaceholderCanBeDeleted" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SavedDeckNamedLikeEmptyPlaceholderCanBeDeleted" methodname="SavedDeckNamedLikeEmptyPlaceholderCanBeDeleted" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="254903656" result="Passed" start-time="2026-11-06 11:53:42Z" end-time="2026-11-06 11:53:42Z" duration="0.020771" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[读档] 卡组 No saved decks 读取成功，共 0 张
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

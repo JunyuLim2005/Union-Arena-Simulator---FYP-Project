@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: cards-uapr-cgh
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: cards-uapr-cgh
+  m_GUID: c219bd987d819ca4b8719267b43791ac
+  m_SerializeEntries:
+  - m_GUID: 037f011136914114c9f65605dca3bd32
+    m_Address: images/UAPR_CGH-2-066UR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 055683ff6a114124a8ece30d5f9e43a9
+    m_Address: images/UAPR_CGH-1-007OBC
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 241c72d5cff67b94f84511634870491d
+    m_Address: images/UAPR_CGH-P-002PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e66408c95ea906479978ce41f4e1279
+    m_Address: images/UAPR_CGH-AP02
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 47f05a29c8418ea4cb34afe55593e9df
+    m_Address: images/UAPR_CGH-P-003PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7278753784b04254fa7154c22989c496
+    m_Address: images/UAPR_CGH-P-001PR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 80b6c41fd3dd47a44b5ac570ddee623d
+    m_Address: images/UAPR_CGH-AP04
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9161056153c8c974280587af17df08ba
+    m_Address: images/UAPR_CGH-1-017UR
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 98b4c1364cf38954b842f02e7bf05c36
+    m_Address: images/UAPR_CGH-1-077R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b4c89ce17963cca48aa2323a34ae302d
+    m_Address: images/UAPR_CGH-AP03
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: be388a828f33c5e4ba7b5e520e688a35
+    m_Address: images/UAPR_CGH-1-016R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bfb97712b6308014dac3ee7915685f35
+    m_Address: images/UAPR_CGH-AP01
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: da003578a7b7e70458aae1dfc8f01c4c
+    m_Address: images/UAPR_CGH-2-019U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dc4c4fbb920751e4e902d903f11ed2b1
+    m_Address: images/UAPR_CGH-1-035R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: df275faaac7fce4429ff9bd722a165b7
+    m_Address: images/UAPR_CGH-1-091U
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fc48cc4d495bcd44aad97b8aa4cab29f
+    m_Address: images/UAPR_CGH-AP05
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fcb4057bb55c3ea42831bf94231f8581
+    m_Address: images/UAPR_CGH-2-004R
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - ua-card-images
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 97bb565fd51eaa2478936958eb4c6ad5, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: e411d79d3cb607c40b8b47735e40cb2b, type: 2}

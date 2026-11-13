@@ -164,11 +164,12 @@ namespace FYP.UA.MatchCore
                 if (card == null || card.Owner != player.Id ||
                     card.Zone != CardZone.Hand ||
                     (card.TopDefinition.CardType != CardType.Character &&
-                     card.TopDefinition.CardType != CardType.Field))
+                     card.TopDefinition.CardType != CardType.Field &&
+                     card.TopDefinition.CardType != CardType.Event))
                 {
                     AddMismatch(violations,
                         "PlayableHandInstanceIds[" + index + "]",
-                        "Playable id must identify a viewer-owned visible hand Character or Field.");
+                        "Playable id must identify a viewer-owned visible hand Character, Field or Event.");
                 }
             }
         }

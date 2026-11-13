@@ -31,12 +31,16 @@ namespace FYP.UA.MatchCore
             IEnumerable<PlayerSnapshotEvent> events,
             AttackEndQueueSnapshot pendingAttackEnd = null,
             IEnumerable<string> playableHandInstanceIds = null,
-            IEnumerable<string> activatableMainInstanceIds = null)
+            IEnumerable<string> activatableMainInstanceIds = null,
+            PlayerId? firstPlayer = null,
+            OpeningDuelSnapshot openingDuel = null)
         {
             MatchId = matchId ?? throw new ArgumentNullException(nameof(matchId));
             Revision = revision;
             TurnNumber = turnNumber;
             ActivePlayer = activePlayer;
+            FirstPlayer = firstPlayer ?? new PlayerId(0);
+            OpeningDuel = openingDuel;
             Phase = phase;
             AttackStep = attackStep;
             Outcome = outcome;
@@ -64,6 +68,9 @@ namespace FYP.UA.MatchCore
         public int TurnNumber { get; }
 
         public PlayerId ActivePlayer { get; }
+
+        public PlayerId FirstPlayer { get; }
+        public OpeningDuelSnapshot OpeningDuel { get; }
 
         public UAPhase Phase { get; }
 

@@ -1,0 +1,29 @@
+{
+  "run_id": "20261107T201608031Z-PlayMode",
+  "started_utc": "2026-11-07T20:16:08.0512004Z",
+  "platform": "PlayMode",
+  "project": "C:\\Users\\Inori\\Unity\\FYP",
+  "unity": "D:\\Unity\\6000.3.9f1\\Editor\\Unity.exe",
+  "filter": "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry;FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls;FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot;FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback",
+  "graphics": true,
+  "arguments": [
+    "-batchmode",
+    "-projectPath",
+    "C:\\Users\\Inori\\Unity\\FYP",
+    "-runTests",
+    "-testPlatform",
+    "PlayMode",
+    "-testResults",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\results.xml",
+    "-logFile",
+    "C:\\Users\\Inori\\Unity\\FYP\\Test Case Result\\_report83_raw\\20261107T201608031Z-PlayMode\\Editor.log",
+    "-testFilter",
+    "FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Shinji079RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei080RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNormalRaidDropTests.Rei105RaidHonoursEnergyLineDropWithoutForcedFrontMove;FYP.UA.Networking.Tests.ReportNetworkCasesTests.InvalidConnectionReportsFailureAndCanRetry;FYP.UA.Networking.Tests.ReportNetworkCasesTests.UnavailableEndpointShowsFailureAndReenablesConnectionControls;FYP.UA.Networking.Tests.ReportInterfaceCasesTests.LegalLocalSelectionsAreOutlinedAndInvalidSelectionsAreNot;FYP.UA.Networking.Tests.ReportInterfaceCasesTests.RejectedGameplayActionHasUnderstandableVisibleFeedback"
+  ],
+  "git_commit": "f9575602d8dca28e3f6d7252c44dd1cba2406c64",
+  "working_tree_dirty": true,
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "architecture": true,
+  "manifest_sha256": "BE139D59C871D12F2FC8306291563EABEB18AA0BBB1AB6B433E802BC969E1AC3",
+  "font_fingerprint_policy": "The two dynamic TMP font assets exclude generated glyph/kerning/atlas caches from authored-source hashes; full before/after cache hashes are separately retained. Source TTFs and authored font configuration remain hashed."
+}

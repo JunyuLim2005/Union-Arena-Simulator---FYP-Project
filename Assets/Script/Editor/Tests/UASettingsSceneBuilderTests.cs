@@ -142,7 +142,9 @@ namespace FYP.UA.EditorTests
             {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
                 AssetDatabase.ReleaseCachedFileHandles();
-                File.WriteAllBytes(CardContentBuildSceneOrder.SettingsScenePath, original);
+                string restorePath = CardContentBuildSceneOrder.SettingsScenePath + ".restore";
+                File.WriteAllBytes(restorePath, original);
+                File.Replace(restorePath, CardContentBuildSceneOrder.SettingsScenePath, null);
                 AssetDatabase.ImportAsset(CardContentBuildSceneOrder.SettingsScenePath);
             }
         }

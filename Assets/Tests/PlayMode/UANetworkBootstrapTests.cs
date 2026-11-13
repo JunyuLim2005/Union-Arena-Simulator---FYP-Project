@@ -1109,10 +1109,11 @@ namespace FYP.UA.Networking.Tests
         private IEnumerator OnlineBattleTerminationReturnsToLobby(bool hostLoss,
             bool viaMatchResult)
         {
+            var clock = new UANetworkCoordinatorTests.FakeReconnectClock();
             var compatibility = new UAOnlineCompatibility("test", 1, "rules", "cards");
             var platform = new BattleReturnPlatform(compatibility, !hostLoss);
             var transport = new FakeRoomTransport { IsHost = !hostLoss, IsClient = true };
-            UANetworkRoomSession room = CreateHostRoom(transport);
+            UANetworkRoomSession room = CreateHostRoom(transport, clock);
             var online = new UAOnlineSession(platform, compatibility, _ => room);
             Task initialize = online.InitializeAsync("Player");
             while (!initialize.IsCompleted) yield return null;
@@ -1121,6 +1122,7 @@ namespace FYP.UA.Networking.Tests
             {
                 online.RefreshRoomsAsync().GetAwaiter().GetResult();
                 online.JoinRoomAsync("room", CreateRoomDeck()).GetAwaiter().GetResult();
+                transport.ReceiveReconnect(0, UAReconnectMessage.Grant(new string('a', 32)));
             }
             else
             {
@@ -1179,7 +1181,14 @@ namespace FYP.UA.Networking.Tests
                 }
                 else
                 {
-                    if (hostLoss) transport.Disconnect(0);
+                    if (hostLoss)
+                    {
+                        transport.Disconnect(0);
+                        Assert.That(room.Coordinator.IsMatchEndedSafely, Is.False,
+                            "A network interruption must allow recovery before returning to the lobby.");
+                        clock.UtcNow += TimeSpan.FromSeconds(31);
+                        room.Tick();
+                    }
                     else room.Coordinator.EndMatch("Host ended the match");
                     Assert.That(room.Coordinator.IsMatchEndedSafely, Is.True);
                     ownerType.GetMethod("Update", BindingFlags.Instance |
@@ -1324,12 +1333,13 @@ namespace FYP.UA.Networking.Tests
 #endif
         }
 
-        private UANetworkRoomSession CreateHostRoom(FakeRoomTransport transport)
+        private UANetworkRoomSession CreateHostRoom(FakeRoomTransport transport,
+            IUAReconnectClock clock = null)
         {
             return new UANetworkRoomSession(transport, CreateRoomDeck(),
                 ids => ids.SequenceEqual(CreateRoomDeck().CardIds) ? CreateRoomDeck() : null,
                 (host, client) => MatchSetupEngine.Create("bootstrap-test", host, client, 1414),
-                () => new UAReconnectService());
+                () => clock == null ? new UAReconnectService() : new UAReconnectService(clock));
         }
 
         private UANetworkRoomSession CreateClientRoom(FakeRoomTransport transport)
@@ -1781,6 +1791,8 @@ namespace FYP.UA.Networking.Tests
                 ClientDisconnected?.Invoke(clientId);
             public void ReceiveRoom(ulong clientId, UARoomMessage message) =>
                 RoomMessageReceived?.Invoke(clientId, message);
+            public void ReceiveReconnect(ulong clientId, UAReconnectMessage message) =>
+                ReconnectMessageReceived?.Invoke(clientId, message);
             public void Dispose() => Disposed = true;
         }
 

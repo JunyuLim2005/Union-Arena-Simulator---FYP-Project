@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Passed" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.8725875">
+  <test-suite type="TestSuite" id="2285" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1155" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.872588" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2275" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1098" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.843716" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="29280" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2276" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1098" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.813225" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2277" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1098" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.762088" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2280" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1094" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.750212" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2281" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1094" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.742268" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1189" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="375" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:35:00Z" duration="4.703700" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1208" name="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" methodname="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="274368262" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:34:56Z" duration="0.304459" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1206" name="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" methodname="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1673860611" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:34:56Z" duration="0.009509" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1210" name="LocalEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.LocalEventCardIsPresentedBeforeEffectChoices" methodname="LocalEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1094080453" result="Passed" start-time="2026-11-16 13:34:56Z" end-time="2026-11-16 13:34:58Z" duration="2.111005" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1211" name="OpponentEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentEventCardIsPresentedBeforeEffectChoices" methodname="OpponentEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1169062559" result="Passed" start-time="2026-11-16 13:34:58Z" end-time="2026-11-16 13:35:00Z" duration="2.106819" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1207" name="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" methodname="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2102389505" result="Passed" start-time="2026-11-16 13:35:00Z" end-time="2026-11-16 13:35:00Z" duration="0.057782" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

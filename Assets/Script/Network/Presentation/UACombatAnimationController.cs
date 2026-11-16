@@ -17,7 +17,9 @@ internal enum UACombatAnimationCueType
     Draw,
     Entry,
     Retirement,
-    ReturnToDeck
+    ReturnToDeck,
+    EventPlay,
+    TriggerActivation
 }
 
 internal sealed class UAReturnToDeckAnimationItem
@@ -60,7 +62,8 @@ internal sealed class UACombatAnimationCue
         CardZone? entrySourceZone = null,
         CardZone? retirementSourceZone = null,
         int retirementSourceSlot = -1,
-        IEnumerable<UAReturnToDeckAnimationItem> returnToDeckItems = null)
+        IEnumerable<UAReturnToDeckAnimationItem> returnToDeckItems = null,
+        string presentedDefinitionId = null)
     {
         Type = type;
         AttackingPlayer = attackingPlayer;
@@ -75,6 +78,7 @@ internal sealed class UACombatAnimationCue
         EntrySourceZone = entrySourceZone;
         RetirementSourceZone = retirementSourceZone;
         RetirementSourceSlot = retirementSourceSlot;
+        PresentedDefinitionId = presentedDefinitionId;
         ReturnToDeckItems = new ReadOnlyCollection<
             UAReturnToDeckAnimationItem>((returnToDeckItems ??
                 Enumerable.Empty<UAReturnToDeckAnimationItem>()).ToArray());
@@ -99,6 +103,7 @@ internal sealed class UACombatAnimationCue
     internal CardZone? RetirementSourceZone { get; }
 
     internal int RetirementSourceSlot { get; }
+    internal string PresentedDefinitionId { get; }
 
     internal IReadOnlyList<UAReturnToDeckAnimationItem> ReturnToDeckItems
     {
@@ -422,6 +427,9 @@ public sealed class UACombatAnimationController : MonoBehaviour
     private Transform playerEnergy;
     private Transform opponentEnergy;
     private Transform returnEffectSelectionRoot;
+    private Func<string, string> cardArtResolver;
+
+    internal void ConfigureCardArt(Func<string, string> resolveArt) => cardArtResolver = resolveArt;
 
     internal bool IsPlaying => runner != null;
 
@@ -484,6 +492,22 @@ public sealed class UACombatAnimationController : MonoBehaviour
         {
             if (cue == null)
                 continue;
+            if (cue.Type == UACombatAnimationCueType.EventPlay || cue.Type == UACombatAnimationCueType.TriggerActivation)
+            {
+                EnsureOverlay();
+                UACombatVisualProxy proxy = CreateReturnFallbackProxy(cue.SourceKeys.Single(),
+                    cue.AttackingPlayer.Value == localPlayerSeat ? playerHand : opponentHand, null);
+                proxy.Rect.sizeDelta = new Vector2(240f, 336f);
+                proxy.Rect.localScale = Vector3.one;
+                proxy.Group.alpha = 0f;
+                proxy.Image.color = Color.white;
+                proxy.Image.preserveAspect = true;
+                proxy.Rect.gameObject.SetActive(true);
+                proxy.Image.gameObject.AddComponent<CardArtBinder>()
+                    .Bind(proxy.Image, cardArtResolver?.Invoke(cue.PresentedDefinitionId));
+                prepared.Add(new UACombatPreparedCue(cue, new[] { proxy }));
+                continue;
+            }
             if (cue.Type == UACombatAnimationCueType.ReturnToDeck)
             {
                 UACombatPreparedCue returnCue = PrepareReturnToDeck(
@@ -667,6 +691,10 @@ public sealed class UACombatAnimationController : MonoBehaviour
                         break;
                     case UACombatAnimationCueType.Entry:
                         yield return PlayEntry(cue);
+                        break;
+                    case UACombatAnimationCueType.EventPlay:
+                    case UACombatAnimationCueType.TriggerActivation:
+                        yield return PlayCardPresentation(cue);
                         break;
                     case UACombatAnimationCueType.Retirement:
                         yield return PlayRetirement(cue);
@@ -961,6 +989,36 @@ public sealed class UACombatAnimationController : MonoBehaviour
             return overlay.InverseTransformPoint(anchor.position);
         return new Vector2(overlay.rect.xMin * 0.72f,
             (local ? overlay.rect.yMin : overlay.rect.yMax) * 0.72f);
+    }
+
+    private IEnumerator PlayCardPresentation(UACombatPreparedCue prepared)
+    {
+        UACombatVisualProxy proxy = prepared.Proxies.Single();
+        CardArtBinder binder = proxy.Image.GetComponent<CardArtBinder>();
+        float artDeadline = Time.unscaledTime + 5f;
+        while (binder != null && binder.IsLoading && Time.unscaledTime < artDeadline)
+            yield return null;
+        bool trigger = prepared.Cue.Type == UACombatAnimationCueType.TriggerActivation;
+        Vector2 start = trigger ? RevealedLifePosition(prepared.Cue.AttackingPlayer) : EntrySourcePosition(prepared.Cue);
+        var color = trigger ? new Color(1f, .74f, .12f, 1f) : new Color(.35f, .86f, 1f, 1f);
+        string title = prepared.Cue.AttackingPlayer.Value == localPlayerSeat ? "YOUR EVENT" : "OPPONENT'S EVENT";
+        if (trigger) title = "OPPONENT'S TRIGGER";
+        StartCoroutine(Popup(title, new Vector2(0, 205), color, 2.1f));
+        if (proxy.Image.sprite == null)
+            StartCoroutine(Popup(prepared.Cue.PresentedDefinitionId, Vector2.zero, color, 2.1f));
+        yield return Animate(.3f, t =>
+        {
+            proxy.Rect.anchoredPosition = Vector2.Lerp(start, Vector2.zero, EaseOut(t));
+            proxy.Group.alpha = t;
+        });
+        yield return Animate(1.5f, _ => { });
+        Vector2 destination = trigger ? Vector2.zero : OutsidePosition(prepared.Cue.AttackingPlayer);
+        yield return Animate(.3f, t =>
+        {
+            proxy.Rect.anchoredPosition = Vector2.Lerp(Vector2.zero, destination, EaseOut(t));
+            proxy.Group.alpha = 1f - t;
+        });
+        proxy.Rect.gameObject.SetActive(false);
     }
 
     private IEnumerator PlayEntry(UACombatPreparedCue prepared)

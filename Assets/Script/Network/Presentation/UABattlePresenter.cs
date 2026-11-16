@@ -127,6 +127,7 @@ public sealed class UABattlePresenter : MonoBehaviour
     private UACombatPreparedSequence deferredTriggerSequence;
     private UACombatPreparedSequence deferredDrawSequence;
     private UACombatPreparedSequence deferredEntrySequence;
+    private readonly Dictionary<long, List<UACombatAnimationCue>> pendingCardPresentations = new();
     private UACombatPreparedSequence deferredBlockSequence;
     private UACombatPreparedSequence deferredRetirementSequence;
     private UACombatPreparedSequence deferredReturnToDeckSequence;
@@ -200,6 +201,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDestroy()
     {
+        pendingCardPresentations.Clear();
         if (openingDuelPanel != null)
         {
             if (Application.isPlaying) Destroy(openingDuelPanel); else DestroyImmediate(openingDuelPanel);
@@ -242,6 +244,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void OnDisable()
     {
+        pendingCardPresentations.Clear();
         openingDuelPanel?.Hide();
         if (openingDuelPanel != null) openingDuelPanel.enabled = false;
         if (matchResultDialog != null)
@@ -454,6 +457,7 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     public void BeginRecovery()
     {
+        pendingCardPresentations.Clear();
         ClearReadOnlyInspection();
         recoveryInProgress = true;
         animationInteractionDeferred = false;
@@ -494,6 +498,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             ClearReadOnlyInspection();
             ResetConfirmationPanelsForLifecycle();
             pendingPlayCardSounds.Clear();
+            pendingCardPresentations.Clear();
             battleAudio?.ResetPresentation();
             animationInteractionDeferred = false;
             ClearDeferredReturnToDeck();
@@ -563,6 +568,12 @@ public sealed class UABattlePresenter : MonoBehaviour
             returnToDeckEvents.Remove(revision);
         IReadOnlyList<UACombatAnimationCue> drawCues =
             Array.Empty<UACombatAnimationCue>();
+        pendingCardPresentations.TryGetValue(snapshot.Revision, out List<UACombatAnimationCue> cardPresentations);
+        UACombatAnimationCue[] cardCues = !recovery && latestAcceptedSnapshot != null &&
+            isActiveAndEnabled && !recoveryInProgress && cardPresentations != null
+                ? cardPresentations.ToArray() : Array.Empty<UACombatAnimationCue>();
+        foreach (long revision in pendingCardPresentations.Keys.Where(value => value <= snapshot.Revision).ToArray())
+            pendingCardPresentations.Remove(revision);
         IReadOnlyList<UACombatAnimationCue> entryCues = !recovery &&
             latestAcceptedSnapshot != null && isActiveAndEnabled &&
             !recoveryInProgress
@@ -660,6 +671,9 @@ public sealed class UABattlePresenter : MonoBehaviour
 
         ReconcileSnapshotVisuals(snapshot);
         HashSet<string> desired = desiredVisualKeys;
+        UACombatPreparedSequence preparedCard = cardCues.Length == 0 ? null
+            : combatAnimation?.Prepare(cardCues, ResolveCombatVisual);
+        if (preparedCard != null) deferredEntrySequence = preparedCard;
 
         // Entry faces and hand destinations must be authoritative before
         // capture; retain the last deck back until this sequence is prepared.
@@ -717,7 +731,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             recoveryInProgress = false;
         if (deferAnyPanel)
         {
-            if (deferredReturnToDeckSequence != null)
+            if (deferredReturnToDeckSequence != null || preparedCard != null)
             {
                 animationInteractionDeferred = true;
                 inputAdapter?.SetInputEnabled(false);
@@ -755,6 +769,10 @@ public sealed class UABattlePresenter : MonoBehaviour
         {
             if (combatAnimation != null)
             {
+                if (preparedCard != null)
+                    combatAnimation.Enqueue(preparedCard,
+                        () => CompleteCardPresentation(preparedCard),
+                        () => CompleteCardPresentation(preparedCard));
                 if (preparedAnimation != null)
                 {
                     combatAnimation.Enqueue(preparedAnimation,
@@ -1255,6 +1273,13 @@ public sealed class UABattlePresenter : MonoBehaviour
         entryFaceOwners.Clear();
     }
 
+    private void CompleteCardPresentation(UACombatPreparedSequence sequence)
+    {
+        if (deferredEntrySequence != sequence) return;
+        deferredEntrySequence = null;
+        PresentLatestPanelsAfterAnimations();
+    }
+
     private void CompletePresentationCue(UACombatPreparedSequence sequence,
         UACombatAnimationCue cue,
         IReadOnlyDictionary<string, Image> entries,
@@ -1434,6 +1459,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             matchResultDialog.HideForLifecycle();
         ClearReadOnlyInspection();
         pendingPlayCardSounds.Clear();
+        pendingCardPresentations.Clear();
         battleAudio?.ResetPresentation();
         animationInteractionDeferred = false;
         ClearDeferredReturnToDeck();
@@ -1485,6 +1511,7 @@ public sealed class UABattlePresenter : MonoBehaviour
             opponentRevealedLife);
         combatAnimation?.ConfigureEntryAnchors(playerHand, opponentHand,
             playerOutside, opponentOutside, playerRemoved, opponentRemoved);
+        combatAnimation?.ConfigureCardArt(ResolveDefinitionArt);
         combatAnimation?.ConfigureReturnToDeckAnchors(
             playerDeck, opponentDeck, playerHand, opponentHand,
             playerFrontLine, opponentFrontLine,
@@ -1514,12 +1541,30 @@ public sealed class UABattlePresenter : MonoBehaviour
                 continue;
             eventRevision = item.Revision;
             eventIndex = item.EventIndex;
-            if (item.EventType == MatchEventType.CardPlayed &&
-                (string.Equals(item.Payload, "field", StringComparison.Ordinal) ||
-                 string.Equals(item.Payload, "event", StringComparison.Ordinal)))
+            if (item.EventType == MatchEventType.CardPlayed)
             {
-                pendingPlayCardSounds.TryGetValue(item.Revision, out int count);
-                pendingPlayCardSounds[item.Revision] = count + 1;
+                bool eventPlay = PublicCardPresentationPayload.TryDecode(item.Payload, out _, out _);
+                if (eventPlay || item.Payload == "field" || item.Payload == "event")
+                {
+                    pendingPlayCardSounds.TryGetValue(item.Revision, out int count);
+                    pendingPlayCardSounds[item.Revision] = count + 1;
+                }
+            }
+            if ((item.EventType == MatchEventType.CardPlayed || item.EventType == MatchEventType.TriggerActivated) &&
+                PublicCardPresentationPayload.TryDecode(item.Payload, out int owner, out string definition))
+            {
+                bool trigger = item.EventType == MatchEventType.TriggerActivated;
+                if (!trigger || owner != localPlayerSeat)
+                {
+                    if (!pendingCardPresentations.TryGetValue(item.Revision, out List<UACombatAnimationCue> presentations))
+                        pendingCardPresentations[item.Revision] = presentations = new List<UACombatAnimationCue>();
+                    presentations.Add(new UACombatAnimationCue(trigger
+                            ? UACombatAnimationCueType.TriggerActivation : UACombatAnimationCueType.EventPlay,
+                        new PlayerId(owner), new PlayerId(owner),
+                        new[] { "card-presentation:" + item.Revision + ":" + item.EventIndex },
+                        entrySourceZone: trigger ? CardZone.RevealedLife : CardZone.Hand,
+                        presentedDefinitionId: definition));
+                }
             }
             if (item.EventType == MatchEventType.BlockDeclared)
             {
@@ -1816,15 +1861,8 @@ public sealed class UABattlePresenter : MonoBehaviour
                 boundArtAddresses.Remove(image);
             return;
         }
-        if (definitionArtResolver == null)
-            return;
-        if (!artCache.TryGetValue(definitionId, out string address) ||
-            string.IsNullOrWhiteSpace(address))
-        {
-            address = definitionArtResolver.Resolve(definitionId);
-            if (!string.IsNullOrWhiteSpace(address))
-                artCache[definitionId] = address;
-        }
+        if (definitionArtResolver == null) return;
+        string address = ResolveDefinitionArt(definitionId);
         if (image != null &&
             (!boundArtAddresses.TryGetValue(image, out string boundAddress) ||
              !string.Equals(boundAddress, address, StringComparison.Ordinal)))
@@ -1834,6 +1872,19 @@ public sealed class UABattlePresenter : MonoBehaviour
             binder.Bind(image, address);
             boundArtAddresses[image] = address;
         }
+    }
+
+    private string ResolveDefinitionArt(string definitionId)
+    {
+        if (definitionArtResolver == null) return null;
+        if (!artCache.TryGetValue(definitionId, out string address) ||
+            string.IsNullOrWhiteSpace(address))
+        {
+            address = definitionArtResolver.Resolve(definitionId);
+            if (!string.IsNullOrWhiteSpace(address))
+                artCache[definitionId] = address;
+        }
+        return address;
     }
 
     private int ReconcileLayers(GameObject visual, string groupName,
@@ -2102,12 +2153,23 @@ public sealed class UABattlePresenter : MonoBehaviour
 
     private void UpdateActionableOutlines(PlayerSnapshot snapshot)
     {
-        // Attack presentation intentionally shares the Graphic Outline and
-        // has already applied its state above; actionable state is main-phase
-        // only so it must not clear attack/block/life-selection outlines.
-        if (snapshot == null || snapshot.Phase != UAPhase.Main)
-            return;
+        // Persistent card borders also identify the current attacker.
+        // Blocker and life selections use their separate face outlines.
         ClearActionableOutlines();
+        if (snapshot == null || !isActiveAndEnabled || recoveryInProgress ||
+            snapshot.Outcome != MatchOutcome.InProgress)
+            return;
+        if (snapshot.Phase == UAPhase.Attack && snapshot.PendingAttack != null)
+        {
+            PendingAttackSnapshot attack = snapshot.PendingAttack;
+            CardSnapshot attacker = snapshot.Players.FirstOrDefault(player =>
+                player.Id == attack.AttackingPlayer)?.FrontLine.Cards.FirstOrDefault(card =>
+                    card.InstanceId == attack.AttackerInstanceId);
+            string key = SafeKey(attacker?.InstanceId, null);
+            if (key != null && visuals.TryGetValue(key, out GameObject visual) && visual != null)
+                visual.GetComponent<UAActionableCardOutline>()?.SetState(ActionableOutlineState.Attacking);
+            return;
+        }
         if (!CanPresentMainActions(snapshot))
             return;
 

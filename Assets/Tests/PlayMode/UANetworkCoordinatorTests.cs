@@ -131,6 +131,58 @@ namespace FYP.UA.Networking.Tests
         }
 
         [Test]
+        public void RemoteTriggerActivationPresentationReachesBothViewers()
+        {
+            MatchState state = CreateState();
+            Assert.That(MatchSetupEngine.DecideMulligan(state, new PlayerId(0), false).Accepted, Is.True);
+            Assert.That(MatchSetupEngine.DecideMulligan(state, new PlayerId(1), false).Accepted, Is.True);
+            state.PendingDecision = null;
+            state.Phase = UAPhase.Attack;
+            state.AttackStep = AttackStep.TriggerCheck;
+            CardState attacker = state.Player(0).Hand[0];
+            state.Player(0).Hand.RemoveAt(0);
+            attacker.Zone = CardZone.FrontLine;
+            attacker.Slot = 0;
+            state.Player(0).FrontLine.Add(attacker);
+            CardState trigger = state.Player(1).Life[0];
+            state.Player(1).Life.RemoveAt(0);
+            trigger.Zone = CardZone.RevealedLife;
+            trigger.Slot = -1;
+            state.Player(1).RevealedLife.Add(trigger);
+            state.PendingAttack = new PendingAttackState(new PlayerId(0), new PlayerId(1), attacker.TopInstanceId);
+            state.PendingTriggerCheck = new TriggerCheckState(new PlayerId(0), new PlayerId(1), new[] { trigger.TopInstanceId });
+            UATriggerEngine.BeginTriggerCheck(state);
+            MatchStateInvariantValidator.AssertValid(state);
+            var transport = new FakeLanTransport();
+            using var coordinator = new UANetworkCoordinator(transport, state);
+            Assert.That(coordinator.StartHost(7777), Is.True);
+            transport.Connect(1);
+            EffectSessionState choose = state.PendingEffectSession;
+            transport.ReceiveCommand(1, Command(state, "choose-trigger", new ChooseCardsCommand(choose.Id,
+                choose.CandidateTokens)));
+            Assert.That(transport.Rejections, Is.Empty);
+            EffectSessionState confirm = state.PendingEffectSession;
+            Assert.That(confirm.RuleId, Is.EqualTo(UATriggerEngine.LifeTriggerActivationRuleId));
+            transport.Snapshots.Clear();
+            transport.ReceiveCommand(1, Command(state, "activate-trigger",
+                new ChooseOptionCommand(confirm.Id, confirm.CandidateTokens.Single())));
+            Assert.That(transport.Rejections, Is.Empty);
+            Assert.That(transport.Snapshots.Select(sent => sent.ClientId), Is.EqualTo(new[] { 0UL, 1UL }));
+            foreach (SentPayload sent in transport.Snapshots)
+            {
+                Assert.That(NetworkDtoMapper.TryDeserializeSnapshot(sent.Payload,
+                    out _, out IReadOnlyList<MatchEvent> events), Is.True);
+                MatchEvent activated = events.Single(item => item.EventType == MatchEventType.TriggerActivated);
+                Assert.That(PublicCardPresentationPayload.TryDecode(activated.Payload,
+                    out int owner, out string definition), Is.True);
+                Assert.That(owner, Is.EqualTo(1));
+                Assert.That(definition, Is.EqualTo(trigger.TopDefinition.CardId));
+                Assert.That(activated.Payload, Does.Not.Contain(confirm.Id));
+                Assert.That(activated.Payload, Does.Not.Contain(trigger.TopInstanceId));
+            }
+        }
+
+        [Test]
         public void HostStartsWithoutStateAndInitializesExactlyOnce()
         {
             var transport = new FakeLanTransport();

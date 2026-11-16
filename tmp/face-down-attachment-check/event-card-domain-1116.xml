@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="14" result="Passed" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.2042434">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1591" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.204243" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2889" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="943" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.183408" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="27440" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2890" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="943" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.174765" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2891" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="943" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.167271" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2894" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="882" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.158988" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2895" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="882" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.150403" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2259" name="PlayAndMovementTests" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.140949" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2265" name="AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" methodname="AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="2080490297" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.047448" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2260" name="CharacterPlayUsesPersistentEnergyAndRestsOneAp" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.CharacterPlayUsesPersistentEnergyAndRestsOneAp" methodname="CharacterPlayUsesPersistentEnergyAndRestsOneAp" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1816859162" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.019972" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2267" name="EventResolvesToOutsideInsteadOfRemovalArea" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.EventResolvesToOutsideInsteadOfRemovalArea" methodname="EventResolvesToOutsideInsteadOfRemovalArea" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1328237102" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.005949" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2273" name="ExplicitMoveSlotPlacesCardInRequestedEmptySlot" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ExplicitMoveSlotPlacesCardInRequestedEmptySlot" methodname="ExplicitMoveSlotPlacesCardInRequestedEmptySlot" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="2005908162" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.006643" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2261" name="ExplicitPlaySlotPlacesCardInRequestedEmptySlot" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ExplicitPlaySlotPlacesCardInRequestedEmptySlot" methodname="ExplicitPlaySlotPlacesCardInRequestedEmptySlot" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="2056090395" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.001395" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2270" name="FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" methodname="FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1524160047" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.008804" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2266" name="FieldCanOnlyBePlayedRestedToEnergyLine" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FieldCanOnlyBePlayedRestedToEnergyLine" methodname="FieldCanOnlyBePlayedRestedToEnergyLine" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1924521338" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.005095" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2268" name="FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" methodname="FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="520586317" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.007492" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2262" name="InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" methodname="InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1255606458" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.006138" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2272" name="NonStepFrontToEnergyMoveRejectsAtomically" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.NonStepFrontToEnergyMoveRejectsAtomically" methodname="NonStepFrontToEnergyMoveRejectsAtomically" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="648607617" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.003018" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2271" name="OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" methodname="OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="797908839" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.001567" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2264" name="PrintedZeroTotalDoesNotRequireColoredEnergy" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.PrintedZeroTotalDoesNotRequireColoredEnergy" methodname="PrintedZeroTotalDoesNotRequireColoredEnergy" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="623960060" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.001566" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2269" name="ReplacementReturnsEveryPhysicalCardToItsOwnOwner" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ReplacementReturnsEveryPhysicalCardToItsOwnOwner" methodname="ReplacementReturnsEveryPhysicalCardToItsOwnOwner" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1300809262" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.003245" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2263" name="WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" methodname="WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="2013610265" result="Passed" start-time="2026-11-16 13:39:42Z" end-time="2026-11-16 13:39:42Z" duration="0.003971" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

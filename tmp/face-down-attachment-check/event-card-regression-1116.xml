@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="20" result="Passed" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:40:40Z" end-time="2026-11-16 13:41:06Z" duration="25.8434833">
+  <test-suite type="TestSuite" id="2287" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1157" result="Passed" start-time="2026-11-16 13:40:40Z" end-time="2026-11-16 13:41:06Z" duration="25.843483" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="2277" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1100" result="Passed" start-time="2026-11-16 13:40:40Z" end-time="2026-11-16 13:41:06Z" duration="25.816429" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="38824" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="2278" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1100" result="Passed" start-time="2026-11-16 13:40:40Z" end-time="2026-11-16 13:41:06Z" duration="25.808196" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2279" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1100" result="Passed" start-time="2026-11-16 13:40:40Z" end-time="2026-11-16 13:41:06Z" duration="25.798937" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2282" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1096" result="Passed" start-time="2026-11-16 13:40:41Z" end-time="2026-11-16 13:41:06Z" duration="25.789826" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2283" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1096" result="Passed" start-time="2026-11-16 13:40:41Z" end-time="2026-11-16 13:41:06Z" duration="25.781936" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1189" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="377" result="Passed" start-time="2026-11-16 13:40:41Z" end-time="2026-11-16 13:41:06Z" duration="25.558793" total="20" passed="20" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1301" name="CancelledDrawRestoresLatestEffectPanelExactlyOnce" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CancelledDrawRestoresLatestEffectPanelExactlyOnce" methodname="CancelledDrawRestoresLatestEffectPanelExactlyOnce" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="157205693" result="Passed" start-time="2026-11-16 13:40:41Z" end-time="2026-11-16 13:40:43Z" duration="1.984062" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1327" name="CancelledEntryRestoresFacesDrawAndLatestPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CancelledEntryRestoresFacesDrawAndLatestPanel" methodname="CancelledEntryRestoresFacesDrawAndLatestPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1104561204" result="Passed" start-time="2026-11-16 13:40:43Z" end-time="2026-11-16 13:40:44Z" duration="0.133975" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1314" name="CharacterEntryFinishesBeforeLatestEffectPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CharacterEntryFinishesBeforeLatestEffectPanel" methodname="CharacterEntryFinishesBeforeLatestEffectPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="651041109" result="Passed" start-time="2026-11-16 13:40:44Z" end-time="2026-11-16 13:40:45Z" duration="1.213256" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1316" name="EntryAndDrawShareOneSequenceBeforePanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EntryAndDrawShareOneSequenceBeforePanel" methodname="EntryAndDrawShareOneSequenceBeforePanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1933319706" result="Passed" start-time="2026-11-16 13:40:45Z" end-time="2026-11-16 13:40:48Z" duration="2.709246" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1212" name="EventPresentationWaitsForLoadedCardArtAndReleasesIt" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EventPresentationWaitsForLoadedCardArtAndReleasesIt" methodname="EventPresentationWaitsForLoadedCardArtAndReleasesIt" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="632416628" result="Passed" start-time="2026-11-16 13:40:48Z" end-time="2026-11-16 13:40:50Z" duration="2.578143" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1208" name="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" methodname="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2057794896" result="Passed" start-time="2026-11-16 13:40:50Z" end-time="2026-11-16 13:40:50Z" duration="0.009794" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1206" name="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" methodname="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1380570266" result="Passed" start-time="2026-11-16 13:40:50Z" end-time="2026-11-16 13:40:50Z" duration="0.007621" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1210" name="LocalEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.LocalEventCardIsPresentedBeforeEffectChoices" methodname="LocalEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1213760133" result="Passed" start-time="2026-11-16 13:40:50Z" end-time="2026-11-16 13:40:52Z" duration="2.106411" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1299" name="NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes" methodname="NewerEffectSnapshotStaysHiddenUntilQueuedDrawCompletes" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1877766151" result="Passed" start-time="2026-11-16 13:40:52Z" end-time="2026-11-16 13:40:54Z" duration="1.715401" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1332" name="NewMatchCancelsEntryWithoutOpeningOldPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.NewMatchCancelsEntryWithoutOpeningOldPanel" methodname="NewMatchCancelsEntryWithoutOpeningOldPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="696411826" result="Passed" start-time="2026-11-16 13:40:54Z" end-time="2026-11-16 13:40:54Z" duration="0.014635" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1321" name="OlderEntryCompletionCannotOpenPanelBeforeQueuedEntry" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OlderEntryCompletionCannotOpenPanelBeforeQueuedEntry" methodname="OlderEntryCompletionCannotOpenPanelBeforeQueuedEntry" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="98672036" result="Passed" start-time="2026-11-16 13:40:54Z" end-time="2026-11-16 13:40:56Z" duration="2.405088" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1211" name="OpponentEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentEventCardIsPresentedBeforeEffectChoices" methodname="OpponentEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1662055146" result="Passed" start-time="2026-11-16 13:40:56Z" end-time="2026-11-16 13:40:58Z" duration="2.104544" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1207" name="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" methodname="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1489879281" result="Passed" start-time="2026-11-16 13:40:58Z" end-time="2026-11-16 13:40:58Z" duration="0.007954" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1214" name="RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce" methodname="RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1990136410" result="Passed" start-time="2026-11-16 13:40:58Z" end-time="2026-11-16 13:40:58Z" duration="0.005777" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1330" name="RecoveryCancelsEntryWithoutOpeningOldPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryCancelsEntryWithoutOpeningOldPanel" methodname="RecoveryCancelsEntryWithoutOpeningOldPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1577977438" result="Passed" start-time="2026-11-16 13:40:58Z" end-time="2026-11-16 13:40:58Z" duration="0.011986" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1213" name="RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" methodname="RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1770906453" result="Passed" start-time="2026-11-16 13:40:58Z" end-time="2026-11-16 13:40:58Z" duration="0.011505" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1379" name="RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel" methodname="RecoveryCancelsReturnWithoutReplayingOrOpeningStalePanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1975333495" result="Passed" start-time="2026-11-16 13:40:58Z" end-time="2026-11-16 13:41:01Z" duration="2.039039" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing ReturnToDeck with 2 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1331" name="RecoverySnapshotCancelsEntryWithoutOpeningOldPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoverySnapshotCancelsEntryWithoutOpeningOldPanel" methodname="RecoverySnapshotCancelsEntryWithoutOpeningOldPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="972441364" result="Passed" start-time="2026-11-16 13:41:01Z" end-time="2026-11-16 13:41:01Z" duration="0.011808" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1334" name="RetirementCompletesBeforeEntryDrawAndLatestPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RetirementCompletesBeforeEntryDrawAndLatestPanel" methodname="RetirementCompletesBeforeEntryDrawAndLatestPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="157908706" result="Passed" start-time="2026-11-16 13:41:01Z" end-time="2026-11-16 13:41:04Z" duration="3.930388" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Retirement with 1 proxy/proxies.
+[UACombatAnimation] Enqueued 2 cue(s); running=True.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1375" name="ReturnAnimationFreezesSourceDeckCountPanelAndInput" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReturnAnimationFreezesSourceDeckCountPanelAndInput" methodname="ReturnAnimationFreezesSourceDeckCountPanelAndInput" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1288534451" result="Passed" start-time="2026-11-16 13:41:04Z" end-time="2026-11-16 13:41:06Z" duration="1.820892" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing ReturnToDeck with 2 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

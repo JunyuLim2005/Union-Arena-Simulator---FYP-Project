@@ -1,0 +1,600 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="87" result="Passed" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.7607723">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1600" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.760772" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2899" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="952" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.732171" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="32308" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="2900" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="952" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.719659" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2901" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="952" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.707317" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2904" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="891" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.696077" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2905" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="891" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.685507" total="87" passed="87" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2259" name="PlayAndMovementTests" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.156265" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2265" name="AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" methodname="AcceptedZeroApPlaysRecordCharacterFieldEventAndRaidNames" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="313911620" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.050695" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2260" name="CharacterPlayUsesPersistentEnergyAndRestsOneAp" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.CharacterPlayUsesPersistentEnergyAndRestsOneAp" methodname="CharacterPlayUsesPersistentEnergyAndRestsOneAp" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1258632584" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.026335" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2267" name="EventResolvesToOutsideInsteadOfRemovalArea" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.EventResolvesToOutsideInsteadOfRemovalArea" methodname="EventResolvesToOutsideInsteadOfRemovalArea" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1754969705" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.005817" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2273" name="ExplicitMoveSlotPlacesCardInRequestedEmptySlot" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ExplicitMoveSlotPlacesCardInRequestedEmptySlot" methodname="ExplicitMoveSlotPlacesCardInRequestedEmptySlot" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1499413003" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.008499" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2261" name="ExplicitPlaySlotPlacesCardInRequestedEmptySlot" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ExplicitPlaySlotPlacesCardInRequestedEmptySlot" methodname="ExplicitPlaySlotPlacesCardInRequestedEmptySlot" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="70659562" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002351" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2270" name="FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" methodname="FailedFullLinePlayDoesNotRemoveOccupantOrRestAp" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1738717039" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.010582" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2266" name="FieldCanOnlyBePlayedRestedToEnergyLine" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FieldCanOnlyBePlayedRestedToEnergyLine" methodname="FieldCanOnlyBePlayedRestedToEnergyLine" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="829579764" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.004993" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2268" name="FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" methodname="FullLinePlayMovesChosenOccupantToRemovalBeforeEntry" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1984895001" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.006946" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2262" name="InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" methodname="InvalidOrOccupiedExplicitPlaySlotRejectsAtomically" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1486059184" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.005137" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2272" name="NonStepFrontToEnergyMoveRejectsAtomically" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.NonStepFrontToEnergyMoveRejectsAtomically" methodname="NonStepFrontToEnergyMoveRejectsAtomically" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="2039731879" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002943" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2271" name="OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" methodname="OppositeDirectionMovesResolveSimultaneouslyWhenStepReturns" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="389650609" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.001961" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2264" name="PrintedZeroTotalDoesNotRequireColoredEnergy" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.PrintedZeroTotalDoesNotRequireColoredEnergy" methodname="PrintedZeroTotalDoesNotRequireColoredEnergy" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="28903123" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.001265" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2269" name="ReplacementReturnsEveryPhysicalCardToItsOwnOwner" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.ReplacementReturnsEveryPhysicalCardToItsOwnOwner" methodname="ReplacementReturnsEveryPhysicalCardToItsOwnOwner" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1644745218" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002927" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2263" name="WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" fullname="FYP.UA.MatchCore.Tests.PlayAndMovementTests.WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" methodname="WrongColoredEnergyRejectsWithoutRestingApOrMovingCard" classname="FYP.UA.MatchCore.Tests.PlayAndMovementTests" runstate="Runnable" seed="1860180302" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002951" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2679" name="TriggerAndVictoryTests" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="73" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:26Z" duration="0.510710" total="73" passed="73" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2704" name="ActiveColorSpecialAndRaidTriggersPauseInSerializableSessions" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveColorSpecialAndRaidTriggersPauseInSerializableSessions" methodname="ActiveColorSpecialAndRaidTriggersPauseInSerializableSessions" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="479837702" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.046373" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2711" name="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.021893" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2707" name="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(False,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(False,False)" methodname="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1509367383" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.010709" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2708" name="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(False,True)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(False,True)" methodname="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="608893754" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002947" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2709" name="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(True,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(True,False)" methodname="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="959157548" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.003462" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2710" name="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(True,True)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs(True,True)" methodname="ActiveTriggerChoiceRespectsYellowPreventionAndStillBuffs" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="2116608269" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002798" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2748" name="AmbiguousColorDoesNotOfferRemovalTargets" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.AmbiguousColorDoesNotOfferRemovalTargets" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.007908" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2746" name="AmbiguousColorDoesNotOfferRemovalTargets(&quot;&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.AmbiguousColorDoesNotOfferRemovalTargets(&quot;&quot;)" methodname="AmbiguousColorDoesNotOfferRemovalTargets" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="315415344" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.004417" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2747" name="AmbiguousColorDoesNotOfferRemovalTargets(&quot;赤1青1&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.AmbiguousColorDoesNotOfferRemovalTargets(&quot;赤1青1&quot;)" methodname="AmbiguousColorDoesNotOfferRemovalTargets" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1097040925" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002294" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2702" name="BlockedImpactRevealsTogetherBeforeDefenderChoosesNextCard" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.BlockedImpactRevealsTogetherBeforeDefenderChoosesNextCard" methodname="BlockedImpactRevealsTogetherBeforeDefenderChoosesNextCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1736336401" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.008422" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2703" name="BlockedImpactWaitsForTriggerCompletionBeforeZeroLifeVictory" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.BlockedImpactWaitsForTriggerCompletionBeforeZeroLifeVictory" methodname="BlockedImpactWaitsForTriggerCompletionBeforeZeroLifeVictory" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1835836231" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.006386" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2736" name="BlueReturnsRaidTopToHandAndUnderlyingCardsOutside" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.BlueReturnsRaidTopToHandAndUnderlyingCardsOutside" methodname="BlueReturnsRaidTopToHandAndUnderlyingCardsOutside" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1106933995" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.014270" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2698" name="CancelAfterOneTriggerDeclinesOnlyTheRemainingTrigger" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.CancelAfterOneTriggerDeclinesOnlyTheRemainingTrigger" methodname="CancelAfterOneTriggerDeclinesOnlyTheRemainingTrigger" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="33497942" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.008191" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2735" name="ColorRemovalRechecksCurrentBpBeforeMutating" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalRechecksCurrentBpBeforeMutating" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.016428" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2733" name="ColorRemovalRechecksCurrentBpBeforeMutating(Red,2500)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalRechecksCurrentBpBeforeMutating(Red,2500)" methodname="ColorRemovalRechecksCurrentBpBeforeMutating" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1898635696" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.009633" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2734" name="ColorRemovalRechecksCurrentBpBeforeMutating(Blue,3500)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalRechecksCurrentBpBeforeMutating(Blue,3500)" methodname="ColorRemovalRechecksCurrentBpBeforeMutating" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1383640438" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.005325" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2732" name="ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.014047" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2730" name="ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold(Red,2500)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold(Red,2500)" methodname="ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1510929340" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.007237" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2731" name="ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold(Blue,3500)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold(Blue,3500)" methodname="ColorRemovalUsesCurrentBpAndRejectsTargetsAboveThreshold" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="836579930" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.005234" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2766" name="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.040668" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2763" name="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;missing&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;missing&quot;)" methodname="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="521369070" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.018561" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2764" name="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;wrong-line&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;wrong-line&quot;)" methodname="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="353765366" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.009851" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2765" name="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;line-shrunk&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation(&quot;line-shrunk&quot;)" methodname="ColorReplacementRejectsStaleOrWrongLineTokenWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="2080760132" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.010745" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2706" name="CompletedTriggerCanPrecedeSerializableTargetTrigger" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.CompletedTriggerCanPrecedeSerializableTargetTrigger" methodname="CompletedTriggerCanPrecedeSerializableTargetTrigger" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1302769000" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.003956" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2701" name="DecliningAllLifeTriggersChecksZeroLifeOnlyAfterWholeCheck" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.DecliningAllLifeTriggersChecksZeroLifeOnlyAfterWholeCheck" methodname="DecliningAllLifeTriggersChecksZeroLifeOnlyAfterWholeCheck" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1041574297" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.004259" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2727" name="EnergyLineRaidCanChooseToMoveIntoOpenFrontLine" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.EnergyLineRaidCanChooseToMoveIntoOpenFrontLine" methodname="EnergyLineRaidCanChooseToMoveIntoOpenFrontLine" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="520166758" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.006279" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2726" name="EnergyLineRaidCanStayWhenFrontLineIsFull" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.EnergyLineRaidCanStayWhenFrontLineIsFull" methodname="EnergyLineRaidCanStayWhenFrontLineIsFull" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="179358477" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.004176" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2700" name="FinalTriggerCanRestoreLifeBeforeLossCheck" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.FinalTriggerCanRestoreLifeBeforeLossCheck" methodname="FinalTriggerCanRestoreLifeBeforeLossCheck" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="931866773" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.002791" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2762" name="FullColorPlayLineChoosesOneStackAndRemovesItAtomically" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.FullColorPlayLineChoosesOneStackAndRemovesItAtomically" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.011792" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2760" name="FullColorPlayLineChoosesOneStackAndRemovesItAtomically(&quot;front&quot;,FrontLine)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.FullColorPlayLineChoosesOneStackAndRemovesItAtomically(&quot;front&quot;,FrontLine)" methodname="FullColorPlayLineChoosesOneStackAndRemovesItAtomically" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1443358158" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.006715" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2761" name="FullColorPlayLineChoosesOneStackAndRemovesItAtomically(&quot;energy&quot;,EnergyLine)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.FullColorPlayLineChoosesOneStackAndRemovesItAtomically(&quot;energy&quot;,EnergyLine)" methodname="FullColorPlayLineChoosesOneStackAndRemovesItAtomically" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="862097757" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.004053" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2728" name="FullFrontRaidMoveRequiresValidReplacementAtomically" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.FullFrontRaidMoveRequiresValidReplacementAtomically" methodname="FullFrontRaidMoveRequiresValidReplacementAtomically" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="214386561" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.007107" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2753" name="GreenOffersEligibleMulticolorHandCharacter" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenOffersEligibleMulticolorHandCharacter" methodname="GreenOffersEligibleMulticolorHandCharacter" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1644459510" result="Passed" start-time="2026-11-16 13:55:25Z" end-time="2026-11-16 13:55:25Z" duration="0.006092" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2752" name="GreenOffersOnlyEligibleHandCharactersAndBothLines" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenOffersOnlyEligibleHandCharactersAndBothLines" methodname="GreenOffersOnlyEligibleHandCharactersAndBothLines" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="561495740" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.005328" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2759" name="GreenPlaysActiveToSelectedLine" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenPlaysActiveToSelectedLine" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.014854" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2757" name="GreenPlaysActiveToSelectedLine(&quot;front&quot;,FrontLine)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenPlaysActiveToSelectedLine(&quot;front&quot;,FrontLine)" methodname="GreenPlaysActiveToSelectedLine" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="739353377" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.008277" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2758" name="GreenPlaysActiveToSelectedLine(&quot;energy&quot;,EnergyLine)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenPlaysActiveToSelectedLine(&quot;energy&quot;,EnergyLine)" methodname="GreenPlaysActiveToSelectedLine" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1567061493" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.005417" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2756" name="GreenRejectsStaleCardChoiceWithoutAdvancingSession" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenRejectsStaleCardChoiceWithoutAdvancingSession" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.028538" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2754" name="GreenRejectsStaleCardChoiceWithoutAdvancingSession(&quot;left-hand&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenRejectsStaleCardChoiceWithoutAdvancingSession(&quot;left-hand&quot;)" methodname="GreenRejectsStaleCardChoiceWithoutAdvancingSession" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="873969535" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.012162" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2755" name="GreenRejectsStaleCardChoiceWithoutAdvancingSession(&quot;energy-increased&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.GreenRejectsStaleCardChoiceWithoutAdvancingSession(&quot;energy-increased&quot;)" methodname="GreenRejectsStaleCardChoiceWithoutAdvancingSession" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="697874004" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.015141" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2722" name="ImmediateTriggerKindsResolveWithoutCallbacks" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ImmediateTriggerKindsResolveWithoutCallbacks" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.021333" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2720" name="ImmediateTriggerKindsResolveWithoutCallbacks(Get)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ImmediateTriggerKindsResolveWithoutCallbacks(Get)" methodname="ImmediateTriggerKindsResolveWithoutCallbacks" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="60309642" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.009857" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2721" name="ImmediateTriggerKindsResolveWithoutCallbacks(Draw)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.ImmediateTriggerKindsResolveWithoutCallbacks(Draw)" methodname="ImmediateTriggerKindsResolveWithoutCallbacks" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1474834525" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.009088" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2689" name="LegacyTriggerOrderAlsoPublishesTheActivatedCard" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.LegacyTriggerOrderAlsoPublishesTheActivatedCard" methodname="LegacyTriggerOrderAlsoPublishesTheActivatedCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="361742948" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.010479" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2705" name="MandatoryStartDrawFailureLosesButTriggerDrawFailureDoesNot" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.MandatoryStartDrawFailureLosesButTriggerDrawFailureDoesNot" methodname="MandatoryStartDrawFailureLosesButTriggerDrawFailureDoesNot" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="665145327" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.023987" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2695" name="MultipleLifeCardsRevealTogetherAndDefenderChoosesNextCard" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.MultipleLifeCardsRevealTogetherAndDefenderChoosesNextCard" methodname="MultipleLifeCardsRevealTogetherAndDefenderChoosesNextCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1232991535" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003482" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2697" name="MultipleTriggerTokensAreRejectedWithoutMutation" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.MultipleTriggerTokensAreRejectedWithoutMutation" methodname="MultipleTriggerTokensAreRejectedWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="2077578582" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.006918" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2719" name="NestedResumeRejectsMissingTriggerOutsideRaidStack" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.NestedResumeRejectsMissingTriggerOutsideRaidStack" methodname="NestedResumeRejectsMissingTriggerOutsideRaidStack" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="319430392" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003173" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2750" name="PurpleOffersEligibleMulticolorOutsideCharacter" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.PurpleOffersEligibleMulticolorOutsideCharacter" methodname="PurpleOffersEligibleMulticolorOutsideCharacter" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="600032899" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002449" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2749" name="PurpleOffersOnlyEligibleOutsideCharactersAndExcludesTriggerSource" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.PurpleOffersOnlyEligibleOutsideCharactersAndExcludesTriggerSource" methodname="PurpleOffersOnlyEligibleOutsideCharactersAndExcludesTriggerSource" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1743660450" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002746" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2751" name="PurplePlaysActiveToFrontAndWaitsForWhenPlayed" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.PurplePlaysActiveToFrontAndWaitsForWhenPlayed" methodname="PurplePlaysActiveToFrontAndWaitsForWhenPlayed" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1019291106" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.004434" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2690" name="RaidChoiceTokenCodecPreservesExistingOpaqueFormat" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodecPreservesExistingOpaqueFormat" methodname="RaidChoiceTokenCodecPreservesExistingOpaqueFormat" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="282702844" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.000583" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2694" name="RaidChoiceTokenCodecRejectsMalformedTokens" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodecRejectsMalformedTokens" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.001365" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2691" name="RaidChoiceTokenCodecRejectsMalformedTokens(&quot;&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodecRejectsMalformedTokens(&quot;&quot;)" methodname="RaidChoiceTokenCodecRejectsMalformedTokens" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1815199519" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.000195" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2692" name="RaidChoiceTokenCodecRejectsMalformedTokens(&quot;3|broken&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodecRejectsMalformedTokens(&quot;3|broken&quot;)" methodname="RaidChoiceTokenCodecRejectsMalformedTokens" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1957042010" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.000071" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2693" name="RaidChoiceTokenCodecRejectsMalformedTokens(&quot;999|0:|0:&quot;)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidChoiceTokenCodecRejectsMalformedTokens(&quot;999|0:|0:&quot;)" methodname="RaidChoiceTokenCodecRejectsMalformedTokens" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1817362672" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.000057" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2716" name="RaidTriggerAlwaysOffersHandAndSidelineWithoutLegalRaid" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidTriggerAlwaysOffersHandAndSidelineWithoutLegalRaid" methodname="RaidTriggerAlwaysOffersHandAndSidelineWithoutLegalRaid" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1688809224" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.015498" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2715" name="RaidTriggerChoiceCanAddRevealedCardToHand" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidTriggerChoiceCanAddRevealedCardToHand" methodname="RaidTriggerChoiceCanAddRevealedCardToHand" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1298879417" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.004313" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2717" name="RaidTriggerChoiceCanSendRevealedCardToSideline" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidTriggerChoiceCanSendRevealedCardToSideline" methodname="RaidTriggerChoiceCanSendRevealedCardToSideline" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1261880953" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003366" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2725" name="RaidTriggerNeverOffersPrintedRaidCharacterAsBase" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidTriggerNeverOffersPrintedRaidCharacterAsBase" methodname="RaidTriggerNeverOffersPrintedRaidCharacterAsBase" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="547493543" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.006288" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2718" name="RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck" methodname="RaidTriggerWaitsForWhenPlayedBeforeResumingTriggerCheck" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="306646366" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.013103" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2745" name="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.023981" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2741" name="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Red)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Red)" methodname="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1166354984" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.006822" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2742" name="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Blue)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Blue)" methodname="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="2123112079" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.004981" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2743" name="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Yellow)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(Yellow)" methodname="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1210365354" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.004927" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2744" name="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(null)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation(null)" methodname="RemovalTriggersRejectNewlyProtectedTargetsWithoutMutation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="100032605" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.005745" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="2714" name="RemovalTriggerTargetCommandSidelinesEnemyCharacter" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggerTargetCommandSidelinesEnemyCharacter" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.006749" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2712" name="RemovalTriggerTargetCommandSidelinesEnemyCharacter(Color)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggerTargetCommandSidelinesEnemyCharacter(Color)" methodname="RemovalTriggerTargetCommandSidelinesEnemyCharacter" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="700454587" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003187" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2713" name="RemovalTriggerTargetCommandSidelinesEnemyCharacter(Special)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.RemovalTriggerTargetCommandSidelinesEnemyCharacter(Special)" methodname="RemovalTriggerTargetCommandSidelinesEnemyCharacter" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1677762177" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002512" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2724" name="SameTriggerInstanceReopenedLaterGetsFreshSessionId" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.SameTriggerInstanceReopenedLaterGetsFreshSessionId" methodname="SameTriggerInstanceReopenedLaterGetsFreshSessionId" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="539554546" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.009227" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2696" name="SelectingOneImmediateTriggerReopensSelectionForTheOther" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.SelectingOneImmediateTriggerReopensSelectionForTheOther" methodname="SelectingOneImmediateTriggerReopensSelectionForTheOther" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1632261631" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003323" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2740" name="SpecialRetiresWithoutBpLimit" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.SpecialRetiresWithoutBpLimit" methodname="SpecialRetiresWithoutBpLimit" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="96705640" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002716" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2699" name="TargetTriggerFinishesBeforeNextTriggerPanelOpens" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TargetTriggerFinishesBeforeNextTriggerPanelOpens" methodname="TargetTriggerFinishesBeforeNextTriggerPanelOpens" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1445627074" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003365" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2688" name="TriggerActivationPublishesTheChosenPublicCard" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.022407" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2680" name="TriggerActivationPublishesTheChosenPublicCard(Draw,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Draw,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1561169772" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.003802" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2681" name="TriggerActivationPublishesTheChosenPublicCard(Active,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Active,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1239352098" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002292" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2682" name="TriggerActivationPublishesTheChosenPublicCard(Raid,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Raid,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1720134543" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002147" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2683" name="TriggerActivationPublishesTheChosenPublicCard(Final,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Final,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1221694324" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002117" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2684" name="TriggerActivationPublishesTheChosenPublicCard(Get,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Get,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="423534388" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002329" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2685" name="TriggerActivationPublishesTheChosenPublicCard(Color,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Color,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="741356265" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002045" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2686" name="TriggerActivationPublishesTheChosenPublicCard(Special,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Special,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1924302584" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002691" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2687" name="TriggerActivationPublishesTheChosenPublicCard(Draw,True)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Draw,True)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="278808073" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002820" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="2729" name="TriggerRaidStillChecksRequiredEnergyWithoutPayingAp" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerRaidStillChecksRequiredEnergyWithoutPayingAp" methodname="TriggerRaidStillChecksRequiredEnergyWithoutPayingAp" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1050117596" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.006401" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="2723" name="TriggerSessionsUseOneMonotonicSequenceAndRejectOldModal" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerSessionsUseOneMonotonicSequenceAndRejectOldModal" methodname="TriggerSessionsUseOneMonotonicSequenceAndRejectOldModal" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="622260777" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.008483" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2739" name="YellowRestsAnyBpTargetAndPreventsOneActivation" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.YellowRestsAnyBpTargetAndPreventsOneActivation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.008224" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2737" name="YellowRestsAnyBpTargetAndPreventsOneActivation(False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.YellowRestsAnyBpTargetAndPreventsOneActivation(False)" methodname="YellowRestsAnyBpTargetAndPreventsOneActivation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="231353280" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.004026" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="2738" name="YellowRestsAnyBpTargetAndPreventsOneActivation(True)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.YellowRestsAnyBpTargetAndPreventsOneActivation(True)" methodname="YellowRestsAnyBpTargetAndPreventsOneActivation" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1051673993" result="Passed" start-time="2026-11-16 13:55:26Z" end-time="2026-11-16 13:55:26Z" duration="0.002659" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

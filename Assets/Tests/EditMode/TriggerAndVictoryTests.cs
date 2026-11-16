@@ -10,6 +10,59 @@ namespace FYP.UA.MatchCore.Tests
         private readonly MatchCommandProcessor processor =
             new MatchCommandProcessor();
 
+        [TestCase(TriggerKind.Draw, false)]
+        [TestCase(TriggerKind.Active, false)]
+        [TestCase(TriggerKind.Raid, false)]
+        [TestCase(TriggerKind.Final, false)]
+        [TestCase(TriggerKind.Get, false)]
+        [TestCase(TriggerKind.Color, false)]
+        [TestCase(TriggerKind.Special, false)]
+        [TestCase(TriggerKind.Draw, true)]
+        public void TriggerActivationPublishesTheChosenPublicCard(TriggerKind kind, bool cancel)
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithTriggers(state, kind);
+            AddRemainingLife(state, 1);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-trigger", state.PendingEffectSession.CandidateTokens.Take(1));
+            CardState card = state.Player(1).RevealedLife.Single();
+            string definitionId = card.TopDefinition.CardId;
+            CommandResult result = ResolveLifeTrigger(state, "activate-trigger", card.TopInstanceId, cancel);
+            MatchEvent[] activations = result.Events.Where(item => item.EventType == MatchEventType.TriggerActivated).ToArray();
+            if (cancel)
+            {
+                Assert.That(activations, Is.Empty);
+                return;
+            }
+            Assert.That(activations, Has.Length.EqualTo(1));
+            Assert.That(PublicCardPresentationPayload.TryDecode(activations[0].Payload,
+                out int owner, out string publicDefinition), Is.True);
+            Assert.That(owner, Is.EqualTo(1));
+            Assert.That(publicDefinition, Is.EqualTo(definitionId));
+        }
+
+        [Test]
+        public void LegacyTriggerOrderAlsoPublishesTheActivatedCard()
+        {
+            MatchState state = CreateDirectDamageMatch(1);
+            ReplaceLifeWithTriggers(state, TriggerKind.Draw);
+            AddRemainingLife(state, 1);
+            OpenLifeSelection(state);
+            RevealSelectedLife(state, "reveal-legacy-trigger", state.PendingEffectSession.CandidateTokens.Take(1));
+            CardState card = state.Player(1).RevealedLife.Single();
+            var session = new EffectSessionState(state.NextSessionId("legacy-trigger"),
+                new PlayerId(1), 1, new[] { card.TopInstanceId }, EffectSessionKind.LifeTriggerOrder);
+            state.PendingEffectSession = session;
+            CommandResult result = Process(state, new PlayerId(1), "activate-legacy-trigger",
+                new OrderLifeTriggersCommand(session.Id, session.CandidateTokens));
+            Assert.That(result.Accepted, Is.True);
+            MatchEvent activation = result.Events.Single(item => item.EventType == MatchEventType.TriggerActivated);
+            Assert.That(PublicCardPresentationPayload.TryDecode(activation.Payload,
+                out int owner, out string definition), Is.True);
+            Assert.That(owner, Is.EqualTo(1));
+            Assert.That(definition, Is.EqualTo(card.TopDefinition.CardId));
+        }
+
         [Test]
         public void RaidChoiceTokenCodecPreservesExistingOpaqueFormat()
         {
@@ -53,6 +106,7 @@ namespace FYP.UA.MatchCore.Tests
                     selection.CandidateTokens));
 
             Assert.That(reveal.Accepted, Is.True);
+            Assert.That(reveal.Events.Any(item => item.EventType == MatchEventType.TriggerActivated), Is.False);
             Assert.That(state.Player(1).Life, Is.Empty);
             Assert.That(state.Player(1).RevealedLife, Has.Count.EqualTo(2));
             Assert.That(state.PendingEffectSession.RuleId,

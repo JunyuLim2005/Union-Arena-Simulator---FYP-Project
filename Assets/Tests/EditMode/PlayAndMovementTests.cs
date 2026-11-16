@@ -253,6 +253,11 @@ namespace FYP.UA.MatchCore.Tests
             Assert.That(player.Outside.Select(item => item.TopInstanceId),
                 Does.Contain(card.InstanceId));
             Assert.That(player.Removed, Is.Empty);
+            MatchEvent played = result.Events.Single(item => item.EventType == MatchEventType.CardPlayed);
+            Assert.That(PublicCardPresentationPayload.TryDecode(played.Payload, out int ownerSeat,
+                out string definitionId), Is.True);
+            Assert.That(ownerSeat, Is.EqualTo(0));
+            Assert.That(definitionId, Is.EqualTo(card.TopDefinition.CardId));
         }
 
         [Test]

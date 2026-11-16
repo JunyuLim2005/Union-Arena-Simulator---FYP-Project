@@ -25,7 +25,8 @@ namespace FYP.UA.MatchCore
         EffectChoiceResolved,
         CardsRevealed,
         MatchEnded,
-        CardsReturnedToDeck
+        CardsReturnedToDeck,
+        TriggerActivated
     }
 
     public sealed class MatchEvent
@@ -59,6 +60,31 @@ namespace FYP.UA.MatchCore
         public MatchEventType EventType { get; }
 
         public string Payload { get; }
+    }
+
+    public static class PublicCardPresentationPayload
+    {
+        public static string Encode(int ownerSeat, string definitionId)
+        {
+            if (ownerSeat < 0 || ownerSeat > 1 || string.IsNullOrWhiteSpace(definitionId))
+                throw new ArgumentException("A card presentation requires a valid player and public card definition.");
+            return "card|" + ownerSeat + "|" + Uri.EscapeDataString(definitionId);
+        }
+
+        public static bool TryDecode(string payload, out int ownerSeat, out string definitionId)
+        {
+            ownerSeat = -1;
+            definitionId = null;
+            string[] parts = (payload ?? string.Empty).Split('|');
+            if (parts.Length != 3 || (parts[0] != "card" && parts[0] != "event") ||
+                (parts[1] != "0" && parts[1] != "1"))
+                return false;
+            try { definitionId = Uri.UnescapeDataString(parts[2]); }
+            catch (UriFormatException) { return false; }
+            if (string.IsNullOrWhiteSpace(definitionId)) return false;
+            ownerSeat = parts[1] == "0" ? 0 : 1;
+            return true;
+        }
     }
 
     public sealed class CommandResult

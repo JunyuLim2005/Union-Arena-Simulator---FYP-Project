@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Failed(Child)" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.476032">
+  <test-suite type="TestSuite" id="2293" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1162" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.476032" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2283" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1105" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.459272" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="37440" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2284" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1105" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.451678" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2285" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1105" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.444940" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2288" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1101" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.438054" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2289" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1101" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.429089" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1189" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="382" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.411032" total="5" passed="0" failed="5" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1250" name="AttackerHighlightRestoresAfterRecoveryAndClearsWhenAttackerLeavesFrontLine" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.AttackerHighlightRestoresAfterRecoveryAndClearsWhenAttackerLeavesFrontLine" methodname="AttackerHighlightRestoresAfterRecoveryAndClearsWhenAttackerLeavesFrontLine" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="565994255" result="Failed" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.314708" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                    <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.AssertActionableOutline (UnityEngine.Transform root, System.String key, UnityEngine.Color expectedColor) [0x00021] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:11628
+at FYP.UA.Networking.Tests.UABattlePresenterTests.AttackerHighlightRestoresAfterRecoveryAndClearsWhenAttackerLeavesFrontLine () [0x00114] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:1702
+]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1249" name="CurrentAttackerStaysHighlightedForEitherViewer" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="4" result="Failed" site="Child" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.039112" total="4" passed="0" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="1245" name="CurrentAttackerStaysHighlightedForEitherViewer(0,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(0,0)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="776946550" result="Failed" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.007015" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.AssertActionableOutline (UnityEngine.Transform root, System.String key, UnityEngine.Color expectedColor) [0x00021] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:11628
+at FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer (System.Int32 localSeat, System.Int32 attackingSeat) [0x0018a] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:1675
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1246" name="CurrentAttackerStaysHighlightedForEitherViewer(0,1)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(0,1)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1082156212" result="Failed" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.006646" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.AssertActionableOutline (UnityEngine.Transform root, System.String key, UnityEngine.Color expectedColor) [0x00021] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:11628
+at FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer (System.Int32 localSeat, System.Int32 attackingSeat) [0x0018a] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:1675
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1247" name="CurrentAttackerStaysHighlightedForEitherViewer(1,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(1,0)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="808198157" result="Failed" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.011571" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.AssertActionableOutline (UnityEngine.Transform root, System.String key, UnityEngine.Color expectedColor) [0x00021] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:11628
+at FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer (System.Int32 localSeat, System.Int32 attackingSeat) [0x0018a] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:1675
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="1248" name="CurrentAttackerStaysHighlightedForEitherViewer(1,1)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(1,1)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1439215637" result="Failed" start-time="2026-11-16 13:44:34Z" end-time="2026-11-16 13:44:34Z" duration="0.006544" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: not null
+  But was:  null
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.Networking.Tests.UABattlePresenterTests.AssertActionableOutline (UnityEngine.Transform root, System.String key, UnityEngine.Color expectedColor) [0x00021] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:11628
+at FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer (System.Int32 localSeat, System.Int32 attackingSeat) [0x0018a] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UABattlePresenterTests.cs:1675
+]]></stack-trace>
+                    </failure>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

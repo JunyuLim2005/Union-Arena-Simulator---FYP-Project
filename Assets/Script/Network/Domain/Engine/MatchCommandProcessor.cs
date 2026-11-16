@@ -577,10 +577,13 @@ namespace FYP.UA.MatchCore
                 eventType = MatchEventType.CardPlayed;
                 payload = "field";
             }
-            else if (command is PlayEventCommand)
+            else if (command is PlayEventCommand playedEvent)
             {
                 eventType = MatchEventType.CardPlayed;
-                payload = "event";
+                CardState source = before.Players.SelectMany(player => player.Hand)
+                    .Single(card => card.TopInstanceId == playedEvent.HandInstanceId);
+                payload = PublicCardPresentationPayload.Encode(source.Controller.Value,
+                    source.TopDefinition.CardId);
             }
             else if (command is RaidCommand)
             {
@@ -675,6 +678,24 @@ namespace FYP.UA.MatchCore
                     1,
                     eventType,
                     payload));
+            }
+            EffectSessionState triggerSession = before.PendingEffectSession;
+            string activatedInstanceId = null;
+            if (command is ChooseOptionCommand &&
+                triggerSession?.RuleId == UATriggerEngine.LifeTriggerActivationRuleId)
+                activatedInstanceId = triggerSession.SourceInstanceId;
+            else if (command is OrderLifeTriggersCommand legacyTrigger &&
+                triggerSession?.Kind == EffectSessionKind.LifeTriggerOrder &&
+                triggerSession.TryResolveTokens(legacyTrigger.OrderedCandidateTokens, out string[] activatedIds) &&
+                activatedIds.Length == 1)
+                activatedInstanceId = activatedIds[0];
+            if (activatedInstanceId != null)
+            {
+                CardState activated = before.Player(triggerSession.Owner).RevealedLife.Single(card =>
+                    card.TopInstanceId == activatedInstanceId);
+                if (activated.TopDefinition.Trigger != TriggerKind.None)
+                    events.Add(new MatchEvent(after.Revision, events.Count, MatchEventType.TriggerActivated,
+                        PublicCardPresentationPayload.Encode(triggerSession.Owner.Value, activated.TopDefinition.CardId)));
             }
             foreach (PublicCardRevealState reveal in after.PublicCardReveals
                 .Skip(before.PublicCardReveals.Count))

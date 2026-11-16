@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="28" result="Failed(Child)" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.955426">
+  <test-suite type="TestSuite" id="2299" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1168" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.955426" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2289" name="FYP.UA.Networking.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.Networking.Tests.dll" runstate="Runnable" testcasecount="1111" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.930041" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="36500" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2290" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1111" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.921429" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2291" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="1111" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.913838" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2294" name="Networking" fullname="FYP.UA.Networking" runstate="Runnable" testcasecount="1107" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.904046" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2295" name="Tests" fullname="FYP.UA.Networking.Tests" runstate="Runnable" testcasecount="1107" result="Failed" site="Child" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.896555" total="28" passed="27" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="1189" name="UABattlePresenterTests" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="387" result="Passed" start-time="2026-11-16 13:58:54Z" end-time="2026-11-16 13:59:19Z" duration="24.499516" total="26" passed="26" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1325" name="CharacterEntryFinishesBeforeLatestEffectPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CharacterEntryFinishesBeforeLatestEffectPanel" methodname="CharacterEntryFinishesBeforeLatestEffectPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1811398294" result="Passed" start-time="2026-11-16 13:58:55Z" end-time="2026-11-16 13:58:56Z" duration="1.226744" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1218" name="ConsecutiveOpponentTriggersFinishBeforeLatestEffectPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ConsecutiveOpponentTriggersFinishBeforeLatestEffectPanel" methodname="ConsecutiveOpponentTriggersFinishBeforeLatestEffectPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="857864386" result="Passed" start-time="2026-11-16 13:58:56Z" end-time="2026-11-16 13:59:00Z" duration="4.209416" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing TriggerActivation with 1 proxy/proxies.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=True.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Playing TriggerActivation with 1 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1254" name="CurrentAttackerStaysHighlightedForEitherViewer" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:00Z" duration="0.146883" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1250" name="CurrentAttackerStaysHighlightedForEitherViewer(0,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(0,0)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1232636918" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:00Z" duration="0.035487" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step SelectingBlocker -> AttackEnd, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 4: step AttackEnd -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1251" name="CurrentAttackerStaysHighlightedForEitherViewer(0,1)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(0,1)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="779906564" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:00Z" duration="0.074481" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step SelectingBlocker -> AttackEnd, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 4: step AttackEnd -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1252" name="CurrentAttackerStaysHighlightedForEitherViewer(1,0)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(1,0)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="472100938" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:00Z" duration="0.016574" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step SelectingBlocker -> AttackEnd, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 4: step AttackEnd -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                  </test-case>
+                  <test-case id="1253" name="CurrentAttackerStaysHighlightedForEitherViewer(1,1)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.CurrentAttackerStaysHighlightedForEitherViewer(1,1)" methodname="CurrentAttackerStaysHighlightedForEitherViewer" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1785771537" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:00Z" duration="0.013501" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[[UACombatAnimation] Revision 2: step AwaitingBlockDecision -> SelectingBlocker, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Revision 3: step SelectingBlocker -> AttackEnd, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+[UACombatAnimation] Revision 4: step AttackEnd -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                  </test-case>
+                </test-suite>
+                <test-case id="1327" name="EntryAndDrawShareOneSequenceBeforePanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EntryAndDrawShareOneSequenceBeforePanel" methodname="EntryAndDrawShareOneSequenceBeforePanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1076709862" result="Passed" start-time="2026-11-16 13:59:00Z" end-time="2026-11-16 13:59:03Z" duration="2.714264" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 2 cue(s); running=False.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1213" name="EventPresentationWaitsForLoadedCardArtAndReleasesIt" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.EventPresentationWaitsForLoadedCardArtAndReleasesIt" methodname="EventPresentationWaitsForLoadedCardArtAndReleasesIt" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="508932942" result="Passed" start-time="2026-11-16 13:59:03Z" end-time="2026-11-16 13:59:06Z" duration="2.571290" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1208" name="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" methodname="FieldAndEventPlaySoundAfterMatchingAcceptedSnapshot" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1112722922" result="Passed" start-time="2026-11-16 13:59:06Z" end-time="2026-11-16 13:59:06Z" duration="0.009494" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1206" name="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" methodname="InitialSnapshotConsumesHistoricalFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="994890182" result="Passed" start-time="2026-11-16 13:59:06Z" end-time="2026-11-16 13:59:06Z" duration="0.006575" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1210" name="LocalEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.LocalEventCardIsPresentedBeforeEffectChoices" methodname="LocalEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="28399175" result="Passed" start-time="2026-11-16 13:59:06Z" end-time="2026-11-16 13:59:08Z" duration="2.103784" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1211" name="OpponentEventCardIsPresentedBeforeEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentEventCardIsPresentedBeforeEffectChoices" methodname="OpponentEventCardIsPresentedBeforeEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2065438451" result="Passed" start-time="2026-11-16 13:59:08Z" end-time="2026-11-16 13:59:10Z" duration="2.104233" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1212" name="OpponentTriggerShowsItsCardBeforeContinuingEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OpponentTriggerShowsItsCardBeforeContinuingEffectChoices" methodname="OpponentTriggerShowsItsCardBeforeContinuingEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="435855429" result="Passed" start-time="2026-11-16 13:59:10Z" end-time="2026-11-16 13:59:12Z" duration="2.103712" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing TriggerActivation with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1217" name="OwnTriggerDoesNotDelayLocalEffectChoices" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.OwnTriggerDoesNotDelayLocalEffectChoices" methodname="OwnTriggerDoesNotDelayLocalEffectChoices" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="2067444887" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.009350" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1207" name="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" methodname="PendingRecoverySnapshotConsumesFieldAndEventSoundsSilently" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="53782835" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.006862" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 4: step None -> None, cues=
+[UACombatAnimation] Revision 4: prepared cues=0.
+]]></output>
+                </test-case>
+                <test-case id="1215" name="RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" methodname="RecoveryCancelsEventPresentationAndConsumesHistoricalEvents" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="956401203" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.015049" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing EventPlay with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-case id="1216" name="RecoveryCancelsTriggerPresentationAndConsumesHistoricalEvents" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RecoveryCancelsTriggerPresentationAndConsumesHistoricalEvents" methodname="RecoveryCancelsTriggerPresentationAndConsumesHistoricalEvents" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="485766454" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.010970" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing TriggerActivation with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+]]></output>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1277" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.034367" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1272" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;ActiveTriggerTarget&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;ActiveTriggerTarget&quot;)" methodname="ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1107553101" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.006640" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1273" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;ColorTriggerTarget&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;ColorTriggerTarget&quot;)" methodname="ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="986346654" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.006528" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1274" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;SpecialTriggerTarget&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;SpecialTriggerTarget&quot;)" methodname="ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1425934218" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.004574" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1275" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;system.trigger.color.green&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;system.trigger.color.green&quot;)" methodname="ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1430042800" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.006258" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1276" name="ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;system.trigger.color.replace.front&quot;)" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReenableRestoresLifeTriggerTargetWithoutNewRevision(&quot;system.trigger.color.replace.front&quot;)" methodname="ReenableRestoresLifeTriggerTargetWithoutNewRevision" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="222452049" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.004839" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1452" name="ReservationOutlinesUseOpaqueBackTokensForEitherSeat" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.ReservationOutlinesUseOpaqueBackTokensForEitherSeat" methodname="ReservationOutlinesUseOpaqueBackTokensForEitherSeat" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="997854234" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:12Z" duration="0.015638" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1345" name="RetirementCompletesBeforeEntryDrawAndLatestPanel" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.RetirementCompletesBeforeEntryDrawAndLatestPanel" methodname="RetirementCompletesBeforeEntryDrawAndLatestPanel" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="347109220" result="Passed" start-time="2026-11-16 13:59:12Z" end-time="2026-11-16 13:59:16Z" duration="3.934446" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Revision 2: step None -> None, cues=
+[UACombatAnimation] Revision 2: prepared cues=0.
+[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing Retirement with 1 proxy/proxies.
+[UACombatAnimation] Enqueued 2 cue(s); running=True.
+[UACombatAnimation] Revision 3: step None -> None, cues=
+[UACombatAnimation] Revision 3: prepared cues=0.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+[UACombatAnimation] Playing Entry with 1 proxy/proxies.
+[UACombatAnimation] Playing Draw with 2 proxy/proxies.
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+                <test-case id="1447" name="SelectingBlockerMarksOnlyActiveCharactersAndCancelPasses" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.SelectingBlockerMarksOnlyActiveCharactersAndCancelPasses" methodname="SelectingBlockerMarksOnlyActiveCharactersAndCancelPasses" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="533527507" result="Passed" start-time="2026-11-16 13:59:16Z" end-time="2026-11-16 13:59:16Z" duration="0.011364" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1214" name="TriggerPresentationWaitsForLoadedCardArtAndReleasesIt" fullname="FYP.UA.Networking.Tests.UABattlePresenterTests.TriggerPresentationWaitsForLoadedCardArtAndReleasesIt" methodname="TriggerPresentationWaitsForLoadedCardArtAndReleasesIt" classname="FYP.UA.Networking.Tests.UABattlePresenterTests" runstate="Runnable" seed="1070207785" result="Passed" start-time="2026-11-16 13:59:16Z" end-time="2026-11-16 13:59:19Z" duration="2.560786" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[[UACombatAnimation] Enqueued 1 cue(s); running=False.
+[UACombatAnimation] Playing TriggerActivation with 1 proxy/proxies.
+There are no audio listeners in the scene. Please ensure there is always one audio listener in the scene
+[UACombatAnimation] Sequence completed.
+]]></output>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1975" name="UANetworkCoordinatorTests" fullname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" classname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" runstate="Runnable" testcasecount="35" result="Failed" site="Child" start-time="2026-11-16 13:59:19Z" end-time="2026-11-16 13:59:19Z" duration="0.197191" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-case id="1980" name="RemoteTriggerActivationPresentationReachesBothViewers" fullname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests.RemoteTriggerActivationPresentationReachesBothViewers" methodname="RemoteTriggerActivationPresentationReachesBothViewers" classname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" runstate="Runnable" seed="1297446330" result="Failed" label="Error" start-time="2026-11-16 13:59:19Z" end-time="2026-11-16 13:59:19Z" duration="0.009692" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <failure>
+                    <message><![CDATA[System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index]]></message>
+                    <stack-trace><![CDATA[  at System.Collections.Generic.List`1[T].get_Item (System.Int32 index) [0x00009] in <1eb9db207454431c84a47bcd81e79c37>:0 
+  at FYP.UA.Networking.Tests.UANetworkCoordinatorTests.RemoteTriggerActivationPresentationReachesBothViewers () [0x00060] in C:\Users\Inori\Unity\FYP\Assets\Tests\PlayMode\UANetworkCoordinatorTests.cs:145 
+  at (wrapper managed-to-native) System.Reflection.RuntimeMethodInfo.InternalInvoke(System.Reflection.RuntimeMethodInfo,object,object[],System.Exception&)
+  at System.Reflection.RuntimeMethodInfo.Invoke (System.Object obj, System.Reflection.BindingFlags invokeAttr, System.Reflection.Binder binder, System.Object[] parameters, System.Globalization.CultureInfo culture) [0x0006a] in <1eb9db207454431c84a47bcd81e79c37>:0 ]]></stack-trace>
+                  </failure>
+                </test-case>
+                <test-case id="1979" name="ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity" fullname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests.ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity" methodname="ReturnToDeckPresentationPayloadReachesBothViewersWithoutIdentity" classname="FYP.UA.Networking.Tests.UANetworkCoordinatorTests" runstate="Runnable" seed="1267558074" result="Passed" start-time="2026-11-16 13:59:19Z" end-time="2026-11-16 13:59:19Z" duration="0.152005" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                  <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

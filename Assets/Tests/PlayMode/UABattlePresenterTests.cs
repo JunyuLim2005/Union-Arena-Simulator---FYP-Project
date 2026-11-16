@@ -504,6 +504,204 @@ namespace FYP.UA.Networking.Tests
             Assert.That(audio.CardPlayCount, Is.Zero);
         }
 
+        [UnityTest]
+        public IEnumerator LocalEventCardIsPresentedBeforeEffectChoices() => EventCardPresentation(0);
+
+        [UnityTest]
+        public IEnumerator OpponentEventCardIsPresentedBeforeEffectChoices() => EventCardPresentation(1);
+
+        [UnityTest]
+        public IEnumerator OpponentTriggerShowsItsCardBeforeContinuingEffectChoices()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            var resolver = new RecordingArtResolver { Address = "-" };
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+            fixture.OpponentRevealed.localPosition = new Vector3(310f, 140f);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var activated = new MatchEvent(2, 1, MatchEventType.TriggerActivated, "card|1|DEF%2FTRIGGER");
+            fixture.Presenter.ApplyEvents(new[] { activated });
+            PlayerSnapshot after = Snapshot(2, Player(0), Player(1), effectSession: DrawEffect("after-trigger"));
+            fixture.Presenter.ApplySnapshot(after);
+            var controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True, "Show the opponent's activated life card.");
+            UACombatPreparedSequence sequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Assert.That(sequence.Cues.Single().Cue.Type.ToString(), Is.EqualTo("TriggerActivation"));
+            Assert.That(sequence.Cues.Single().Cue.AttackingPlayer.Value, Is.EqualTo(1));
+            Assert.That(view.IsOpen, Is.False);
+            Assert.That(resolver.Requests, Does.Contain("DEF/TRIGGER"));
+            fixture.Presenter.ApplyEvents(new[] { activated });
+            fixture.Presenter.ApplySnapshot(after);
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller, "queue"), Is.Empty);
+            yield return new WaitForSecondsRealtime(.45f);
+            UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+            Assert.That(proxy.Group.alpha, Is.GreaterThan(.9f));
+            Assert.That(proxy.Rect.anchoredPosition.magnitude, Is.LessThan(1f));
+            Assert.That(proxy.Rect.parent.GetComponentsInChildren<TMP_Text>()
+                .Any(label => label.text == "OPPONENT'S TRIGGER"), Is.True);
+            yield return FinishEntryQueue(controller);
+            Assert.That(view.IsOpen, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator EventPresentationWaitsForLoadedCardArtAndReleasesIt() => CardPresentationArt(false);
+
+        [UnityTest]
+        public IEnumerator TriggerPresentationWaitsForLoadedCardArtAndReleasesIt() => CardPresentationArt(true);
+
+        private IEnumerator CardPresentationArt(bool trigger)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            controller.ConfigureCardArt(_ => "-");
+            var cue = new UACombatAnimationCue(trigger ? UACombatAnimationCueType.TriggerActivation : UACombatAnimationCueType.EventPlay,
+                new PlayerId(trigger ? 1 : 0), new PlayerId(trigger ? 1 : 0), new[] { "card-art" },
+                entrySourceZone: trigger ? CardZone.RevealedLife : CardZone.Hand, presentedDefinitionId: "DEF/CARD");
+            UACombatPreparedSequence sequence = controller.Prepare(new[] { cue }, _ => null);
+            UACombatVisualProxy proxy = sequence.Cues.Single().Proxies.Single();
+            var loader = new DeferredArtLoader();
+            CardArtBinder binder = proxy.Image.GetComponent<CardArtBinder>();
+            SetField(binder, "provider", new CardSpriteProvider(loader));
+            const string address = "tests/event-art";
+            binder.Bind(proxy.Image, address);
+            controller.Enqueue(sequence);
+            yield return new WaitForSecondsRealtime(.45f);
+            Assert.That(proxy.Group.alpha, Is.Zero, "Wait for the public card face before showing it.");
+            Assert.That(loader.LoadCount(address), Is.EqualTo(1));
+
+            Texture2D texture = Track(new Texture2D(2, 2));
+            Sprite art = Track(Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero));
+            loader.Succeed(address, art);
+            yield return WaitUntil(() => proxy.Image.sprite == art);
+            yield return new WaitForSecondsRealtime(.45f);
+            Assert.That(proxy.Image.sprite, Is.SameAs(art));
+            Assert.That(proxy.Group.alpha, Is.GreaterThan(.9f));
+            yield return FinishEntryQueue(controller);
+            yield return WaitUntil(() => loader.ReleaseCount == 1);
+        }
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsEventPresentationAndConsumesHistoricalEvents() => CardPresentationRecovery(false);
+
+        [UnityTest]
+        public IEnumerator RecoveryCancelsTriggerPresentationAndConsumesHistoricalEvents() => CardPresentationRecovery(true);
+
+        private IEnumerator CardPresentationRecovery(bool trigger)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            SetField(fixture.Presenter, "definitionArtResolver", new RecordingArtResolver { Address = "-" });
+            MatchEventType type = trigger ? MatchEventType.TriggerActivated : MatchEventType.CardPlayed;
+            string payload = trigger ? "card|1|DEF%2FTRIGGER" : "event|0|DEF%2FEVENT";
+            var used = new MatchEvent(1, 1, type, payload);
+            fixture.Presenter.ApplyEvents(new[] { used });
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.False, "Initial history must be consumed silently.");
+
+            used = new MatchEvent(2, 1, type, payload);
+            fixture.Presenter.ApplyEvents(new[] { used });
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                effectSession: DrawEffect("stale")));
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(view.IsOpen, Is.False);
+            fixture.Presenter.BeginRecovery();
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(3, 1, type, payload)
+            });
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(3, Player(0), Player(1),
+                effectSession: DrawEffect("recovered")));
+            Assert.That(controller.IsPlaying, Is.False);
+            Assert.That(controller.LiveProxyCount, Is.Zero);
+            Assert.That(GetField<IDictionary>(fixture.Presenter, "pendingCardPresentations"), Is.Empty);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            Assert.That(view.Request.SessionId, Is.EqualTo("recovered"));
+            yield return null;
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OwnTriggerDoesNotDelayLocalEffectChoices()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            fixture.Presenter.ApplyEvents(new[]
+            {
+                new MatchEvent(2, 1, MatchEventType.TriggerActivated, "card|0|DEF%2FTRIGGER")
+            });
+            fixture.Presenter.ApplySnapshot(Snapshot(2, Player(0), Player(1),
+                effectSession: DrawEffect("local-trigger")));
+            Assert.That(fixture.Presenter.GetComponent<UACombatAnimationController>().IsPlaying, Is.False);
+            Assert.That(view.IsOpen, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ConsecutiveOpponentTriggersFinishBeforeLatestEffectPanel()
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            SetField(fixture.Presenter, "definitionArtResolver", new RecordingArtResolver { Address = "-" });
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            for (int revision = 2; revision <= 3; revision++)
+            {
+                fixture.Presenter.ApplyEvents(new[]
+                {
+                    new MatchEvent(revision, 1, MatchEventType.TriggerActivated, "card|1|DEF%2FTRIGGER" + revision)
+                });
+                fixture.Presenter.ApplySnapshot(Snapshot(revision, Player(0), Player(1),
+                    effectSession: DrawEffect("after-" + revision)));
+            }
+            var controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current")
+                .Cues.Single().Cue.PresentedDefinitionId, Is.EqualTo("DEF/TRIGGER2"));
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller, "queue")
+                .Single().Cues.Single().Cue.PresentedDefinitionId, Is.EqualTo("DEF/TRIGGER3"));
+            yield return new WaitForSecondsRealtime(2.3f);
+            Assert.That(controller.IsPlaying, Is.True);
+            Assert.That(view.IsOpen, Is.False);
+            Assert.That(GetField<UACombatPreparedSequence>(controller, "current")
+                .Cues.Single().Cue.PresentedDefinitionId, Is.EqualTo("DEF/TRIGGER3"));
+            yield return FinishEntryQueue(controller);
+            Assert.That(view.OpenCount, Is.EqualTo(1));
+            Assert.That(view.Request.SessionId, Is.EqualTo("after-3"));
+        }
+
+        private IEnumerator EventCardPresentation(int owner)
+        {
+            PresenterFixture fixture = CreateEntryPresenterFixture();
+            RecordingEffectCardView view = BindDrawEffectView(fixture);
+            var resolver = new RecordingArtResolver { Address = "-" };
+            SetField(fixture.Presenter, "definitionArtResolver", resolver);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1)));
+            var used = new MatchEvent(2, 1, MatchEventType.CardPlayed,
+                "event|" + owner + "|DEF%2FEVENT");
+            fixture.Presenter.ApplyEvents(new[] { used });
+            CardSnapshot card = Card("played-event", "DEF/EVENT", null, owner, CardZone.Outside, 0);
+            PlayerSnapshot after = Snapshot(2,
+                owner == 0 ? Player(0, outside: Zone(card)) : Player(0),
+                owner == 1 ? Player(1, outside: Zone(card)) : Player(1),
+                effectSession: DrawEffect("event-choice"));
+            fixture.Presenter.ApplySnapshot(after);
+            var controller = fixture.Presenter.GetComponent<UACombatAnimationController>();
+            Assert.That(controller.IsPlaying, Is.True, "An accepted event card must have a visible presentation.");
+            var sequence = GetField<UACombatPreparedSequence>(controller, "current");
+            Assert.That(sequence.Cues.Single().Cue.Type.ToString(), Is.EqualTo("EventPlay"));
+            Assert.That(sequence.Cues.Single().Cue.AttackingPlayer.Value, Is.EqualTo(owner));
+            Assert.That(view.IsOpen, Is.False, "Show the event before its effect choices.");
+            Assert.That(resolver.Requests, Does.Contain("DEF/EVENT"));
+            fixture.Presenter.ApplyEvents(new[] { used });
+            fixture.Presenter.ApplySnapshot(after);
+            Assert.That(GetField<Queue<UACombatPreparedSequence>>(controller, "queue"), Is.Empty,
+                "Duplicate delivery must not present the event again.");
+            yield return new WaitForSecondsRealtime(.45f);
+            Assert.That(sequence.Cues.Single().Proxies.Single().Group.alpha, Is.GreaterThan(.9f));
+            yield return FinishEntryQueue(controller);
+            Assert.That(view.IsOpen, Is.True);
+        }
+
         [Test]
         public void RecoveryAndDuplicateFieldEventsStaySilentOrPlayOnce()
         {
@@ -1539,6 +1737,73 @@ namespace FYP.UA.Networking.Tests
                 .Single(item => item.enabled);
             Assert.That(outline.effectColor,
                 Is.EqualTo(new Color(1f, 0.74f, 0.12f, 1f)));
+        }
+
+        [TestCase(0, 0)]
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        [TestCase(1, 1)]
+        public void CurrentAttackerStaysHighlightedForEitherViewer(int localSeat, int attackingSeat)
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(fixture.Presenter);
+            fixture.Presenter.ConfigureLocalPlayer(new PlayerId(localSeat));
+            CardSnapshot attacker = Card("attacker", "DEF/SAME", null, attackingSeat,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            CardSnapshot other = Card("other", "DEF/SAME", null, attackingSeat,
+                CardZone.FrontLine, 1);
+            var pending = new PendingAttackSnapshot(new PlayerId(attackingSeat),
+                new PlayerId(1 - attackingSeat), "attacker", null, 1);
+            Transform front = attackingSeat == localSeat ? fixture.PlayerFront : fixture.OpponentFront;
+            long revision = 0;
+            foreach (AttackStep step in new[] { AttackStep.AwaitingBlockDecision,
+                AttackStep.SelectingBlocker, AttackStep.AttackEnd })
+            {
+                fixture.Presenter.ApplySnapshot(Snapshot(++revision,
+                    attackingSeat == 0 ? Player(0, front: Zone(attacker, other)) : Player(0),
+                    attackingSeat == 1 ? Player(1, front: Zone(attacker, other)) : Player(1),
+                    UAPhase.Attack, new PlayerId(attackingSeat), pendingAttack: pending,
+                    attackStep: step));
+                AssertActionableOutline(front, "attacker", new Color32(255, 96, 64, 255));
+                AssertNoEnabledOutline(front, "other");
+            }
+
+            fixture.Presenter.ApplySnapshot(Snapshot(++revision,
+                attackingSeat == 0 ? Player(0, front: Zone(attacker, other)) : Player(0),
+                attackingSeat == 1 ? Player(1, front: Zone(attacker, other)) : Player(1),
+                UAPhase.Attack, new PlayerId(attackingSeat)));
+            AssertNoEnabledOutline(front, "attacker");
+        }
+
+        [Test]
+        public void AttackerHighlightRestoresAfterRecoveryAndClearsWhenAttackerLeavesFrontLine()
+        {
+            PresenterFixture fixture = CreatePresenterFixture();
+            UseProductionBattleCardPrefab(fixture.Presenter);
+            var adapter = fixture.Presenter.gameObject.AddComponent<UAInputCommandAdapter>();
+            adapter.Configure(_ => { }, 0);
+            SetField(fixture.Presenter, "inputAdapter", adapter);
+            CardSnapshot attacker = Card("attacker", "DEF/ATTACKER", null, 1,
+                CardZone.FrontLine, 0, CardOrientation.Rested);
+            var pending = new PendingAttackSnapshot(new PlayerId(1), new PlayerId(0),
+                "attacker", null, 1);
+            fixture.Presenter.ApplySnapshot(Snapshot(1, Player(0), Player(1, front: Zone(attacker)),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+            adapter.SetInputEnabled(false);
+            AssertActionableOutline(fixture.OpponentFront, "attacker", new Color32(255, 96, 64, 255));
+            fixture.Presenter.BeginRecovery();
+            AssertNoEnabledOutline(fixture.OpponentFront, "attacker");
+            fixture.Presenter.ApplyRecoverySnapshot(Snapshot(2, Player(0), Player(1, front: Zone(attacker)),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.AwaitingBlockDecision));
+            AssertActionableOutline(fixture.OpponentFront, "attacker", new Color32(255, 96, 64, 255));
+
+            fixture.Presenter.ApplySnapshot(Snapshot(3, Player(0),
+                Player(1, outside: Zone(Card("attacker", "DEF/ATTACKER", null, 1, CardZone.Outside, 0))),
+                UAPhase.Attack, new PlayerId(1), pendingAttack: pending,
+                attackStep: AttackStep.AttackEnd));
+            AssertNoEnabledOutline(fixture.OpponentOutside, "attacker");
         }
 
         [Test]

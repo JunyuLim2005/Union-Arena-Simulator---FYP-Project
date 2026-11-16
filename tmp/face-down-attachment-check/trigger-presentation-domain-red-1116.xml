@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="5" result="Failed(Child)" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.2015291">
+  <test-suite type="TestSuite" id="1000" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="1596" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.201529" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="2895" name="FYP.UA.MatchCore.Tests.dll" fullname="C:/Users/Inori/Unity/FYP/Library/ScriptAssemblies/FYP.UA.MatchCore.Tests.dll" runstate="Runnable" testcasecount="948" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.178029" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="27520" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="2896" name="FYP" fullname="FYP" runstate="Runnable" testcasecount="948" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.166018" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="2897" name="UA" fullname="FYP.UA" runstate="Runnable" testcasecount="948" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.153391" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="2900" name="MatchCore" fullname="FYP.UA.MatchCore" runstate="Runnable" testcasecount="887" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.141296" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestSuite" id="2901" name="Tests" fullname="FYP.UA.MatchCore.Tests" runstate="Runnable" testcasecount="887" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.129751" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-suite type="TestFixture" id="2679" name="TriggerAndVictoryTests" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="69" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.120229" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <failure>
+                  <message><![CDATA[One or more child tests had errors]]></message>
+                </failure>
+                <test-suite type="ParameterizedMethod" id="2685" name="TriggerActivationPublishesTheChosenPublicCard" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" testcasecount="5" result="Failed" site="Child" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.106917" total="5" passed="1" failed="4" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <failure>
+                    <message><![CDATA[One or more child tests had errors]]></message>
+                  </failure>
+                  <test-case id="2680" name="TriggerActivationPublishesTheChosenPublicCard(Draw,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Draw,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="1693169707" result="Failed" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.079423" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: property Length equal to 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard (FYP.UA.MatchCore.TriggerKind kind, System.Boolean cancel) [0x000b6] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\TriggerAndVictoryTests.cs:34
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2681" name="TriggerActivationPublishesTheChosenPublicCard(Active,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Active,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="466712617" result="Failed" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.003750" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: property Length equal to 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard (FYP.UA.MatchCore.TriggerKind kind, System.Boolean cancel) [0x000b6] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\TriggerAndVictoryTests.cs:34
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2682" name="TriggerActivationPublishesTheChosenPublicCard(Raid,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Raid,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="581573761" result="Failed" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.003850" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: property Length equal to 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard (FYP.UA.MatchCore.TriggerKind kind, System.Boolean cancel) [0x000b6] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\TriggerAndVictoryTests.cs:34
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2683" name="TriggerActivationPublishesTheChosenPublicCard(Final,False)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Final,False)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="617285525" result="Failed" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.002588" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <failure>
+                      <message><![CDATA[  Expected: property Length equal to 1
+  But was:  0
+]]></message>
+                      <stack-trace><![CDATA[at FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard (FYP.UA.MatchCore.TriggerKind kind, System.Boolean cancel) [0x000b6] in C:\Users\Inori\Unity\FYP\Assets\Tests\EditMode\TriggerAndVictoryTests.cs:34
+]]></stack-trace>
+                    </failure>
+                  </test-case>
+                  <test-case id="2684" name="TriggerActivationPublishesTheChosenPublicCard(Draw,True)" fullname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests.TriggerActivationPublishesTheChosenPublicCard(Draw,True)" methodname="TriggerActivationPublishesTheChosenPublicCard" classname="FYP.UA.MatchCore.Tests.TriggerAndVictoryTests" runstate="Runnable" seed="230663512" result="Passed" start-time="2026-11-16 13:52:12Z" end-time="2026-11-16 13:52:12Z" duration="0.004912" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/Inori/AppData/LocalLow/DefaultCompany/FYP\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

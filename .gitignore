@@ -80,3 +80,20 @@ crashlytics-build.properties
 /Assets/RemoteContent/UA-Cards/data/
 /ServerData/
 /CardContentPublish/
+
+# Local task scratch files, previews and staged builds
+/tmp/
+/.superpowers/
+/BuildStaging/
+/TestResults-*.xml
+/*.slnx
+
+# Unity test and recovery scenes
+/Assets/InitTestScene*.unity
+/Assets/InitTestScene*.unity.meta
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]

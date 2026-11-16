@@ -145,7 +145,29 @@ namespace FYP.CardContent
                 return false;
             }
 
-            return Caching.IsVersionCached(new CachedAssetBundle(record.Name, hash));
+            return IsCachedBundlePresent(new CachedAssetBundle(record.Name, hash));
+        }
+
+        private static bool IsCachedBundlePresent(CachedAssetBundle cacheKey)
+        {
+            if (!Caching.IsVersionCached(cacheKey))
+            {
+                return false;
+            }
+
+            var paths = new List<string>();
+            Caching.GetAllCachePaths(paths);
+            foreach (string path in paths)
+            {
+                // Unity 6 stores each named bundle version in name/hash/__data and __info.
+                string versionPath = Path.Combine(path, cacheKey.name, cacheKey.hash.ToString());
+                if (File.Exists(Path.Combine(versionPath, "__data")) &&
+                    File.Exists(Path.Combine(versionPath, "__info")))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public async Task<CardContentBackendResult> StageBundleAsync(
@@ -166,7 +188,7 @@ namespace FYP.CardContent
             }
 
             var cacheKey = new CachedAssetBundle(record.Name, hash);
-            if (Caching.IsVersionCached(cacheKey))
+            if (IsCachedBundlePresent(cacheKey))
             {
                 Report(progress, record.SizeBytes, record.SizeBytes);
                 return CardContentBackendResult.Success();
@@ -186,11 +208,17 @@ namespace FYP.CardContent
                     if (!activeTemporaryPaths.Add(temporaryPath))
                         throw new StageFailureException(CardContentBackendStatus.CacheFailure, "This bundle is already being staged.");
                     ownsPart = true;
+                    if (Caching.IsVersionCached(cacheKey) && !IsCachedBundlePresent(cacheKey) &&
+                        !Caching.ClearCachedVersion(cacheKey.name, cacheKey.hash))
+                    {
+                        throw new StageFailureException(CardContentBackendStatus.CacheFailure,
+                            "Could not clear the incomplete bundle cache entry.");
+                    }
                 }
 
                 temporaryPath = await new ResumableBundleDownload().DownloadAsync(record, stagingRoot, progress, cancellationToken);
                 await ImportIntoCacheAsync(temporaryPath, cacheKey, cancellationToken);
-                if (!Caching.IsVersionCached(cacheKey))
+                if (!IsCachedBundlePresent(cacheKey))
                 {
                     throw new StageFailureException(CardContentBackendStatus.CacheFailure, "Unity did not register the staged AssetBundle in its cache.");
                 }

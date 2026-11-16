@@ -127,6 +127,63 @@ namespace FYP.CardContent.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StageBundleAsync_ReimportsDeletedDataAfterCacheIsReopened()
+        {
+            Cache originalCache = Caching.currentCacheForWriting;
+            string cachePath = Path.Combine(temporaryRoot, "cache");
+            Directory.CreateDirectory(cachePath);
+            var selector = new UnityCardContentCacheSelector();
+            try
+            {
+                selector.SelectForWriting(cachePath);
+                using (var server = new LoopbackHttpServer())
+                using (var backend = Backend())
+                {
+                    server.Add("/bundle", bundleBytes);
+                    CardBundleRecord record = Record(server.UriFor("/bundle"), bundleBytes.Length, Sha256(bundleBytes), bundleHash);
+                    Task<CardContentBackendResult> initial = backend.StageBundleAsync(record, null, CancellationToken.None);
+                    yield return Await(initial);
+                    Assert.That(initial.Result.IsSuccess, Is.True, initial.Result.ErrorMessage);
+                    foreach (string removedPart in new[] { "__data", "__info", "version-directory" })
+                    {
+                        string[] cachedFiles = Directory.GetFiles(cachePath, "__data", SearchOption.AllDirectories);
+                        Assert.That(cachedFiles, Has.Length.EqualTo(1));
+                        string versionDirectory = Path.GetDirectoryName(cachedFiles[0]);
+                        if (removedPart == "version-directory")
+                        {
+                            StringAssert.StartsWith(Path.GetFullPath(cachePath) + Path.DirectorySeparatorChar,
+                                Path.GetFullPath(versionDirectory));
+                            Directory.Delete(versionDirectory, true);
+                        }
+                        else
+                        {
+                            File.Delete(Path.Combine(versionDirectory, removedPart));
+                        }
+                        Caching.currentCacheForWriting = originalCache;
+                        Assert.That(Caching.RemoveCache(Caching.GetCacheByPath(cachePath)), Is.True);
+                        selector.SelectForWriting(cachePath);
+
+                        Assert.That(backend.IsBundleCached(record), Is.False, removedPart);
+                        int requestsBeforeRepair = server.RequestCount;
+                        Task<CardContentBackendResult> repaired = backend.StageBundleAsync(record, null, CancellationToken.None);
+                        yield return Await(repaired);
+                        Assert.That(repaired.Result.IsSuccess, Is.True, repaired.Result.ErrorMessage);
+                        Assert.That(server.RequestCount, Is.GreaterThan(requestsBeforeRepair));
+                        Assert.That(Directory.GetFiles(cachePath, "__data", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+                        Assert.That(backend.IsBundleCached(record), Is.True);
+                    }
+                }
+            }
+            finally
+            {
+                Caching.ClearAllCachedVersions(bundleName);
+                Caching.currentCacheForWriting = originalCache;
+                Cache cache = Caching.GetCacheByPath(cachePath);
+                if (cache.valid) Caching.RemoveCache(cache);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StageBundleAsync_ReportsIntegrityFailureForWrongSizeShaOrHash()
         {
             using (var server = new LoopbackHttpServer())
